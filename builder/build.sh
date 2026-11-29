@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# loraham-images — host-side build orchestrator (root, native arm64 runner).
+# loraham-images — host-side build orchestrator (root, native runner of the image's arch).
 # grow -> stage -> provision (nspawn --boot) -> verify marker -> disarm -> seal ->
 # shrink -> Gate A2 (throwaway copy) -> compress -> size report.
 #
@@ -12,17 +12,17 @@ _repo="$(cd "$_here/.." && pwd)"
 # shellcheck source=lib.sh
 . "$_here/lib.sh"
 require_root
-assert_host_arm64
 trap cleanup_image EXIT INT TERM   # tear down any loop/mount left by a failed phase
 
 VARIANT="${1:?usage: build.sh <lite|desktop>}"
 WORK="${WORK:-$_repo/work}"; OUT="${OUT:-$_repo/out}"
 mkdir -p "$WORK" "$OUT"
-CAP=2147483648   # 2 GiB GitHub Release single-asset cap
 
 # ---- load config -----------------------------------------------------------
 load_env "$_repo/config/onboarding-defaults.env"
 load_env "$_repo/config/$VARIANT.env"
+platform_load          # ARCH, partitions, BOOT_DIR, CAP from the variant's PLATFORM (lib.sh)
+assert_host_arch
 : "${BASE_STREAM:?}"; : "${GROW_MB:?}"; : "${OPERATOR_USER:?}"; : "${OPERATOR_PASSWORD:?}"
 
 disk_report "$WORK"
@@ -61,14 +61,14 @@ xz -dc "$XZ" > "$IMG"; rm -f "$XZ"
 log "grow: append ${GROW_MB} MiB sparse"
 truncate -s "+${GROW_MB}M" "$IMG"
 attach_loop "$IMG"
-parted -s "$IMG" resizepart 2 100% || parted -s "$IMG" unit '%' resizepart 2 100
+parted -s "$IMG" resizepart "$ROOT_PART" 100% || parted -s "$IMG" unit '%' resizepart "$ROOT_PART" 100
 detach_image
 attach_loop "$IMG"
-fsck_checked "${LOOPDEV}p2"
-resize2fs "${LOOPDEV}p2"
+fsck_checked "${LOOPDEV}p${ROOT_PART}"
+resize2fs "${LOOPDEV}p${ROOT_PART}"
 # verify geometry + free space
-gsz="$(blockdev --getsize64 "${LOOPDEV}p2")"
-log "grown p2 size: $gsz bytes"
+gsz="$(blockdev --getsize64 "${LOOPDEV}p${ROOT_PART}")"
+log "grown p${ROOT_PART} size: $gsz bytes"
 detach_image
 group_end
 
@@ -78,7 +78,7 @@ ROOT="$WORK/mnt"
 attach_loop "$IMG"
 mount_image "$ROOT"
 "$_here/resolve-base.sh" --verify-mounted "$ROOT"
-assert_guest_arm64 "$ROOT"
+assert_guest_arch "$ROOT"
 
 # overlay (firstboot + growroot programs + units + generated boot README later)
 # TWO --no-preserve attributes, for TWO reasons. Do not "restore" either:
@@ -145,7 +145,7 @@ render_doc(){
       -e "s#@KEYBOARD@#${KEYBOARD:-gb}#g" \
       "$src"
 }
-render_doc > "$ROOT/boot/firmware/README.txt"
+render_doc > "$ROOT$BOOT_DIR/README.txt"
 render_doc > "$ROOT/etc/motd"
 
 # Wi-Fi power-save disable drop-in (§2.9) — Lite only (container never detects wifi).
@@ -368,9 +368,8 @@ SLIM_REPORT="$OUT/logs-$VARIANT/lhpc-slim.log"
 if [ -s "$SLIM_REPORT" ]; then
   head_room=$(( CAP - sz ))
   {
-    printf 'final %s: %s bytes (%s) — cap %s, headroom %s\n' \
-           "$(basename "$FINAL")" "$sz" "$(numfmt --to=iec "$sz")" \
-           "$(numfmt --to=iec "$CAP")" "$(numfmt --to=iec "$head_room")"
+    printf 'final %s: %s bytes — cap %s bytes, headroom %s bytes\n' \
+           "$(basename "$FINAL")" "$sz" "$CAP" "$head_room"
   } >> "$SLIM_REPORT"
   # Surface the guest's warnings as real run annotations. slim.sh cannot do this itself: inside
   # the nspawn console every line carries a systemd prefix, and the runner only honours a workflow
@@ -383,13 +382,11 @@ if [ -s "$SLIM_REPORT" ]; then
   # Soft gate: announce the squeeze while there is still room to act. The hard cap below stays
   # fail-closed; this one only warns.
   if [ "$head_room" -lt $((250 * 1024 * 1024)) ]; then
-    warn "$VARIANT image headroom $(numfmt --to=iec "$head_room") is under 250 MiB — review $SLIM_REPORT"
-    printf '::warning::%s image headroom %s under 250 MiB — review slim-report-%s.txt\n' \
-           "$VARIANT" "$(numfmt --to=iec "$head_room")" "$VARIANT"
+    warn "$VARIANT image headroom $head_room bytes (cap $CAP bytes) is under 250 MiB — review $SLIM_REPORT"
+    printf '::warning::%s image headroom %s bytes (cap %s bytes) under 250 MiB — review slim-report-%s.txt\n' \
+           "$VARIANT" "$head_room" "$CAP" "$VARIANT"
   fi
 fi
-if [ "$sz" -gt "$CAP" ]; then
-  die "final $VARIANT asset $sz bytes EXCEEDS the 2 GiB cap ($CAP) — reduce transient data / improve build"
-fi
+size_gate "$sz"
 group_end
 log "BUILD OK: $FINAL ($sz bytes)"

@@ -15,6 +15,7 @@ _repo="$(cd "$_here/.." && pwd)"
 require_root
 
 SEALED="${1:?sealed image}"; VARIANT="${2:?variant}"
+platform_load          # ROOT_PART / BOOT_PART / BOOT_DIR from the variant's PLATFORM (absent = pi)
 WORK="${WORK:-$_repo/work}"; OUT="${OUT:-$_repo/out}"
 mkdir -p "$WORK" "$OUT/logs-$VARIANT"
 COPY="$WORK/$VARIANT.gatea2.img"
@@ -24,10 +25,7 @@ ROOT="$WORK/mnt-a2"; mkdir -p "$ROOT"
 host_net_fp(){ ip -o addr show 2>/dev/null | awk '{print $2,$4}'; ip -o route show 2>/dev/null; }
 HOST_BEFORE="$(host_net_fp)"
 
-# MNT_ROOT/MNT_BOOT are read by lib.sh's detach_image/cleanup_image, not here.
-# shellcheck disable=SC2034
-mount_copy(){ attach_loop "$COPY"; mount "${LOOPDEV}p2" "$ROOT"; MNT_ROOT="$ROOT";
-              mkdir -p "$ROOT/boot/firmware"; mount "${LOOPDEV}p1" "$ROOT/boot/firmware"; MNT_BOOT="$ROOT/boot/firmware"; }
+mount_copy(){ attach_loop "$COPY"; mount_image "$ROOT"; }
 group_begin "Gate A2: prepare throwaway copy + inject CI-only harness"
 # Peak disk lands HERE, not at the one require_free before decompression: --reflink=auto gets
 # no reflink on ext4, so this is a full second copy, and the throwaway is then grown by 2G.
@@ -45,8 +43,8 @@ trap 'set +e; cleanup_image; rm -f "$COPY"' EXIT
 # for device PKI etc. (the ENOSPC failure this guards against was found on real hardware).
 log "growing throwaway copy (+2G) to simulate first-boot root expansion"
 truncate -s +2G "$COPY"
-attach_loop "$COPY"; parted -s "$COPY" resizepart 2 100%; detach_image
-attach_loop "$COPY"; fsck_checked "${LOOPDEV}p2"; resize2fs "${LOOPDEV}p2"; detach_image
+attach_loop "$COPY"; parted -s "$COPY" resizepart "$ROOT_PART" 100%; detach_image
+attach_loop "$COPY"; fsck_checked "${LOOPDEV}p${ROOT_PART}"; resize2fs "${LOOPDEV}p${ROOT_PART}"; detach_image
 
 mount_copy
 

@@ -78,9 +78,16 @@ if [ "${PLATFORM:-pi}" = pc ]; then
   printf '%s\n' "$listen" | grep -qv -E '^(127\.0\.0\.1|\[::1\]):' \
     && row_bad P5 "console listens beyond loopback: ${listen//$'\n'/ }"
   # P6 no NM profile in AP mode, whatever its name (mode=ap inside the keyfile's [wifi] section), stored or in memory
+  # (a directory or keyfile it cannot read is a P6 row too: unread is not "no AP profile")
   apf=""
-  for f in /etc/NetworkManager/system-connections/* /run/NetworkManager/system-connections/*; do
-    [ -f "$f" ] && awk '/^\[/{s=$0} s=="[wifi]" && $0=="mode=ap"{ap=1} END{exit !ap}' "$f" && apf="$apf $f"
+  for d in /etc/NetworkManager/system-connections /run/NetworkManager/system-connections; do
+    [ -e "$d" ] || continue
+    [ -r "$d" ] && [ -x "$d" ] || { row_bad P6 "cannot list $d"; continue; }
+    for f in "$d"/*; do
+      [ -f "$f" ] || continue
+      rc=0; awk '/^\[/{s=$0} s=="[wifi]" && $0=="mode=ap"{ap=1} END{exit !ap}' "$f" || rc=$?
+      case $rc in 0) apf="$apf $f" ;; 1) ;; *) row_bad P6 "cannot read $f" ;; esac
+    done
   done
   [ -n "$apf" ] && row_bad P6 "NM profile in AP mode:$apf"
   # P7 no NetworkManager client: pc reaches a lost box over its wired LAN; with nmcli present the AP rows

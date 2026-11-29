@@ -49,7 +49,11 @@ G|dies: pc desktop-only package installed (P2)|builder/ci-assert.sh|[ "$(dpkg-qu
 G|dies: pc desktop/slim file present (P3)|builder/ci-assert.sh|[ -e "$f" ] && row_bad P3 "$f present"
 G|dies: pc no console certificate read (P4)|builder/ci-assert.sh|[ -n "$san" ] || row_bad P4 "no console certificate read on 127.0.0.1:$PORT"
 G|dies: pc nothing listens on the console port (P5)|builder/ci-assert.sh|[ -n "$listen" ] || row_bad P5 "nothing listens on :$PORT"
-G|dies: pc NM profile in AP mode, any name (P6)|builder/ci-assert.sh|[ -f "$f" ] && awk '/^\[/{s=$0} s=="[wifi]" && $0=="mode=ap"{ap=1} END{exit !ap}' "$f" && apf="$apf $f"
+G|dies: pc NM profile in AP mode, any name (P6)|builder/ci-assert.sh|[ -e "$d" ] || continue
+G|dies: pc NM profile in AP mode, any name (P6)|builder/ci-assert.sh|[ -r "$d" ] && [ -x "$d" ] || { row_bad P6 "cannot list $d"; continue; }
+G|dies: pc NM profile in AP mode, any name (P6)|builder/ci-assert.sh|[ -f "$f" ] || continue
+G|dies: pc NM profile in AP mode, any name (P6)|builder/ci-assert.sh|rc=0; awk '/^\[/{s=$0} s=="[wifi]" && $0=="mode=ap"{ap=1} END{exit !ap}' "$f" || rc=$?
+G|dies: pc NM profile in AP mode, any name (P6)|builder/ci-assert.sh|case $rc in 0) apf="$apf $f" ;; 1) ;; *) row_bad P6 "cannot read $f" ;; esac
 G|dies: pc NM profile in AP mode, any name (P6)|builder/ci-assert.sh|[ -n "$apf" ] && row_bad P6 "NM profile in AP mode:$apf"
 G|OPEN: lite probing 127.0.0.1 instead of the AP address is not shown to fail|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then ADDR="10.42.0.1"; else ADDR="127.0.0.1"; fi
 G|dies: sshd listen state disagreeing with SSH_ENABLE fails either side|builder/ci-assert.sh|if [ "${SSH_ENABLE:-off}" = "on" ]; then

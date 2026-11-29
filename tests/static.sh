@@ -102,6 +102,13 @@ bash tests/provision-gates.sh || exit 1
 python3 tests/variant-gates.py || exit 1
 python3 tests/variant-gates.py --self-test || exit 1
 
+echo "== ci-assert pc block: every absence check goes through path_state =="
+# A file test elsewhere in the block would read a path it cannot search as absent; path_state says unknown.
+_pcft="$(sed -n '/^if \[ "${PLATFORM:-pi}" = pc \]; then$/,/^fi$/p' builder/ci-assert.sh | sed '/^  path_state(){/,/; }$/d' \
+  | grep -nE '(\[\[?|(^|[;&|({ ]|then |do )test) +(! +)?-([abcdefghkprsuwxGLNOS]) |-(nt|ot|ef) ')"
+[ -z "$_pcft" ] || { echo "  a file test outside path_state (block line: text):"; echo "$_pcft"; exit 1; }
+echo "  ok"
+
 echo "== variant envs: the values the builder reads from config/<variant>.env =="
 # $1 = variant, $2 = key -> the value load_env sets (empty when unset)
 # shellcheck disable=SC2016  # the child shell expands its own variables

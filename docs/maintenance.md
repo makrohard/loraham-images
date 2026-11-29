@@ -21,8 +21,11 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   GUI loads, recovery sshd on all interfaces wherever `SSH_ENABLE=on` (both variants today),
   no stack web-UI page proxied (console listener only; pages are set per radio after Hardware setup), daemon start refused, fresh device PKI,
   swap fixture, firstboot idempotent — plus the **cold-reboot** gate + host-netns-unchanged; on a pc
-  image also: no AP profile or Wi-Fi panel polkit rule, no desktop-only packages or files, no AP
-  address in the console certificate, the console on loopback only
+  image also: the three NetworkManager profile directories (/etc/NetworkManager/system-connections,
+  /usr/lib/NetworkManager/system-connections, /run/NetworkManager/system-connections) hold no entry
+  and can be inspected, no Wi-Fi panel polkit rule, no desktop-only packages or files (a path or
+  package it cannot check fails too), no AP address in the console certificate, the console on
+  loopback only
 - seal: no build-boot state ships: `/var/log/journal` empty (the persistent journal would keep the
   build boot's), no `/var/lib/systemd/timers/stamp-*`, no `chrony.drift`, no `/etc/vnc/updateid`
 - seal: root has no password login (an empty root field is locked to `!`, then the field must start

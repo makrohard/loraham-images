@@ -45,16 +45,22 @@ G|dies: unbuilt desktop GUI component -> rc 1 -> provision dies|builder/check-co
 G|dies: absent mandatory component -> rc 1 -> provision dies|builder/check-composition.py|if comp.id not in skippable:
 G|none: value use, reviewed|builder/check-composition.py|row = {"stack": stack.id, "component": comp.id, "pin": pin, "gui_optional_here": comp.id in skippable}
 G|OPEN: a pc image skipping P1-P7 passes silently; Pi entering fails|builder/ci-assert.sh|if [ "${PLATFORM:-pi}" = pc ]; then
-G|dies: pc desktop-only package installed (P2)|builder/ci-assert.sh|[ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ] && row_bad P2 "$p installed"
-G|dies: pc desktop/slim file present (P3)|builder/ci-assert.sh|[ -e "$f" ] && row_bad P3 "$f present"
+G|dies: pc path present or not inspectable (P1 P3 P6)|builder/ci-assert.sh|if [ -e "$p" ] || [ -L "$p" ]; then echo present; return; fi
+G|dies: pc path present or not inspectable (P1 P3 P6)|builder/ci-assert.sh|while p=${p%/*}; [ -n "$p" ] && ! [ -e "$p" ] && ! [ -L "$p" ]; do :; done
+G|dies: pc path present or not inspectable (P1 P3 P6)|builder/ci-assert.sh|if [ -L "$p" ] && ! [ -e "$p" ]; then echo unknown; return; fi
+G|dies: pc path present or not inspectable (P1 P3 P6)|builder/ci-assert.sh|if [ ! -d "${p:-/}" ] || [ -x "${p:-/}" ]; then echo absent; else echo unknown; fi; }
+G|dies: pc file present or not inspectable (P1 P3)|builder/ci-assert.sh|need_absent(){ case $(path_state "$2") in absent) ;; present) row_bad "$1" "$3 present" ;;
+S|dies: pc desktop-only package installed or not queryable (P2)|builder/ci-assert.sh|rc=0; st="$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" || rc=$?
+G|dies: pc desktop-only package installed or not queryable (P2)|builder/ci-assert.sh|case $rc in
+G|dies: pc desktop-only package installed or not queryable (P2)|builder/ci-assert.sh|0) [ "$st" = installed ] && row_bad P2 "$p installed" ;;
+G|dies: pc desktop-only package installed or not queryable (P2)|builder/ci-assert.sh|1) ;;
+G|dies: pc NetworkManager keyfile present or unreadable (P6)|builder/ci-assert.sh|case $(path_state "$d") in
+G|dies: pc NetworkManager keyfile present or unreadable (P6)|builder/ci-assert.sh|absent) ;;
+G|dies: pc NetworkManager keyfile present or unreadable (P6)|builder/ci-assert.sh|unknown) row_bad P6 "cannot reach $d" ;;
+G|dies: pc NetworkManager keyfile present or unreadable (P6)|builder/ci-assert.sh|if [ "$rc" != 0 ]; then row_bad P6 "cannot list $d"
+G|dies: pc NetworkManager keyfile present or unreadable (P6)|builder/ci-assert.sh|elif [ -n "$names" ]; then row_bad P6 "NetworkManager keyfile(s) in $d: ${names//$'\n'/ }"; fi ;;
 G|dies: pc no console certificate read (P4)|builder/ci-assert.sh|[ -n "$san" ] || row_bad P4 "no console certificate read on 127.0.0.1:$PORT"
 G|dies: pc nothing listens on the console port (P5)|builder/ci-assert.sh|[ -n "$listen" ] || row_bad P5 "nothing listens on :$PORT"
-G|dies: pc NM profile in AP mode, any name (P6)|builder/ci-assert.sh|[ -e "$d" ] || continue
-G|dies: pc NM profile in AP mode, any name (P6)|builder/ci-assert.sh|[ -r "$d" ] && [ -x "$d" ] || { row_bad P6 "cannot list $d"; continue; }
-G|dies: pc NM profile in AP mode, any name (P6)|builder/ci-assert.sh|[ -f "$f" ] || continue
-G|dies: pc NM profile in AP mode, any name (P6)|builder/ci-assert.sh|rc=0; awk '/^\[/{s=$0} s=="[wifi]" && $0=="mode=ap"{ap=1} END{exit !ap}' "$f" || rc=$?
-G|dies: pc NM profile in AP mode, any name (P6)|builder/ci-assert.sh|case $rc in 0) apf="$apf $f" ;; 1) ;; *) row_bad P6 "cannot read $f" ;; esac
-G|dies: pc NM profile in AP mode, any name (P6)|builder/ci-assert.sh|[ -n "$apf" ] && row_bad P6 "NM profile in AP mode:$apf"
 G|OPEN: lite probing 127.0.0.1 instead of the AP address is not shown to fail|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then ADDR="10.42.0.1"; else ADDR="127.0.0.1"; fi
 G|dies: sshd listen state disagreeing with SSH_ENABLE fails either side|builder/ci-assert.sh|if [ "${SSH_ENABLE:-off}" = "on" ]; then
 G|OPEN: desktop skipping the labwc/CA block passes silently; lite entering fails|builder/ci-assert.sh|if [ "${VARIANT:-}" = desktop ]; then

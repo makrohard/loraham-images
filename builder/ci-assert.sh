@@ -55,16 +55,31 @@ ok "web + nginx user units active"
 # Every row is checked and the block fails once with the list of failed rows, so a kill on the
 # Gate A2 copy shows exactly its own rows (PARTC plan K1-K8).
 if [ "${PLATFORM:-pi}" = pc ]; then
+  # path_state P: present | absent | unknown (an ancestor it cannot search, or an ancestor link it cannot
+  # resolve: unread is not absent). The only file test of this block (tests/static.sh holds the rest to it).
+  path_state(){ local p=$1
+    if [ -e "$p" ] || [ -L "$p" ]; then echo present; return; fi
+    while p=${p%/*}; [ -n "$p" ] && ! [ -e "$p" ] && ! [ -L "$p" ]; do :; done
+    if [ -L "$p" ] && ! [ -e "$p" ]; then echo unknown; return; fi
+    if [ ! -d "${p:-/}" ] || [ -x "${p:-/}" ]; then echo absent; else echo unknown; fi; }
+  # need_absent ROW PATH WHAT: a row when WHAT is present or cannot be checked
+  need_absent(){ case $(path_state "$2") in absent) ;; present) row_bad "$1" "$3 present" ;;
+    *) row_bad "$1" "cannot check $3 ($2)" ;; esac; }
   # P1 no AP profile, no Wi-Fi panel polkit rule (LHPC bootstrap-deps writes it unless --no-network-controls)
   grep -qsx 'id=lhpc-ap' /etc/NetworkManager/system-connections/* && row_bad P1 "NM profile lhpc-ap present"
-  [ -e /etc/polkit-1/rules.d/49-lhpc-network.rules ] && row_bad P1 "Wi-Fi panel polkit rule present"
-  # P2 no desktop-only packages
+  need_absent P1 /etc/polkit-1/rules.d/49-lhpc-network.rules "Wi-Fi panel polkit rule"
+  # P2 no desktop-only packages (dpkg-query rc 1 = no such package; any other rc = it cannot tell)
   for p in python3-markdown libnss3-tools; do
-    [ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ] && row_bad P2 "$p installed"
+    rc=0; st="$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" || rc=$?
+    case $rc in
+      0) [ "$st" = installed ] && row_bad P2 "$p installed" ;;
+      1) ;;
+      *) row_bad P2 "cannot query $p (dpkg-query rc $rc)" ;;
+    esac
   done
   # P3 no desktop or slim files
   for f in /etc/xdg/labwc /usr/local/bin/mdview /usr/share/applications/mdview.desktop /usr/local/sbin/lhpc-slim; do
-    [ -e "$f" ] && row_bad P3 "$f present"
+    need_absent P3 "$f" "$f"
   done
   # P4 the console certificate names no AP address
   san="$(openssl s_client -connect "127.0.0.1:$PORT" </dev/null 2>/dev/null \
@@ -77,19 +92,19 @@ if [ "${PLATFORM:-pi}" = pc ]; then
   [ -n "$listen" ] || row_bad P5 "nothing listens on :$PORT"
   printf '%s\n' "$listen" | grep -qv -E '^(127\.0\.0\.1|\[::1\]):' \
     && row_bad P5 "console listens beyond loopback: ${listen//$'\n'/ }"
-  # P6 no NM profile in AP mode, whatever its name (mode=ap inside the keyfile's [wifi] section), stored or in memory
-  # (a directory or keyfile it cannot read is a P6 row too: unread is not "no AP profile")
-  apf=""
-  for d in /etc/NetworkManager/system-connections /run/NetworkManager/system-connections; do
-    [ -e "$d" ] || continue
-    [ -r "$d" ] && [ -x "$d" ] || { row_bad P6 "cannot list $d"; continue; }
-    for f in "$d"/*; do
-      [ -f "$f" ] || continue
-      rc=0; awk '/^\[/{s=$0} s=="[wifi]" && $0=="mode=ap"{ap=1} END{exit !ap}' "$f" || rc=$?
-      case $rc in 0) apf="$apf $f" ;; 1) ;; *) row_bad P6 "cannot read $f" ;; esac
-    done
+  # P6 no NetworkManager profile of any kind: pc's network is networkd/netplan (and P7 fails on nmcli), so any
+  # entry in the three keyfile directories of nm-settings-keyfile(5) is a row, and so is a directory it cannot
+  # reach or list (unread is not "no profile"). `ls -b`: a name made of a newline still prints.
+  for d in /etc/NetworkManager/system-connections /usr/lib/NetworkManager/system-connections \
+      /run/NetworkManager/system-connections; do
+    case $(path_state "$d") in
+      absent) ;;
+      unknown) row_bad P6 "cannot reach $d" ;;
+      *) rc=0; names="$(ls -Ab -- "$d")" || rc=$?
+        if [ "$rc" != 0 ]; then row_bad P6 "cannot list $d"
+        elif [ -n "$names" ]; then row_bad P6 "NetworkManager keyfile(s) in $d: ${names//$'\n'/ }"; fi ;;
+    esac
   done
-  [ -n "$apf" ] && row_bad P6 "NM profile in AP mode:$apf"
   # P7 no NetworkManager client: pc reaches a lost box over its wired LAN; with nmcli present the AP rows
   # and the B1 radio kills must be re-measured
   command -v nmcli >/dev/null 2>&1 && row_bad P7 "nmcli present: re-measure the AP rows and the B1 radio kills"

@@ -40,7 +40,9 @@ FAIL-CLOSED POSITIONS (a form outside these lists is a STOP: exit 2 `STOP file:l
       wait -p and `-v` of test / [ / [[ are literal; declare/local/typeset -n stop;
   (4) eval stops; `ov`'s first argument is literal;
   (5) Python: eval exec compile globals locals vars __import__ importlib.import_module, get/set/del/hasattr with a
-      non-str name, subprocess / os.system with a computed command stop;
+      non-str name, subprocess / os.system (popen exec* spawn*) with a computed command stop; so do an import-as or
+      from-import of subprocess os builtins importlib, such a module, runner or builtin used as a value, getattr on
+      one; a Python binding under a key gate is tainted;
   (6) workflow `${{ }}`: context paths (matrix inputs github env steps needs job runner), literals, == != && || !
       < > <= >= ( ) , and always success failure cancelled fromJSON contains startsWith endsWith format;
   (7) quoted text: a code position (trap, bash/sh -c (-lc ...), su/runuser -c, bash/sh -s + heredoc, python3 -c,
@@ -111,6 +113,14 @@ GH_FUNCS = {"always", "success", "failure", "cancelled", "fromJSON", "contains",
 GH_TOK = re.compile(r"\s+|'(?:[^']|'')*'|-?\d+(?:\.\d+)?|==|!=|<=|>=|&&|\|\||[!()<>,]"
                     r"|[A-Za-z_][\w-]*(?:\.(?:[A-Za-z_][\w-]*|\*))*")
 PY_STOP = {"eval", "exec", "compile", "globals", "locals", "vars", "__import__"}
+# (5) the sink modules and their command runners: only `import subprocess` / `import os` and a direct call
+# `subprocess.<f>(...)` / `os.system(...)` are followed; any other binding of them (import-as, from-import, a
+# module, runner or PY_STOP builtin used as a value, getattr on a sink module) stops.
+PY_MODS = {"subprocess", "os", "builtins", "__builtins__", "importlib"}
+PY_RUN = {"subprocess": re.compile(r"(run|call|check_call|check_output|Popen|getoutput|getstatusoutput)\Z"),
+          "os": re.compile(r"(system|popen|exec\w*|spawn\w*|posix_spawnp?)\Z"),
+          "builtins": re.compile("(" + "|".join(sorted(PY_STOP)) + r")\Z")}
+PY_RUN["__builtins__"] = PY_RUN["builtins"]
 
 
 class Fatal(Exception):
@@ -1117,7 +1127,18 @@ class Scan:
                         self.pred.add(c.func)
                 for tree, _ in f.py:
                     for node in ast.walk(tree):
-                        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.For, ast.comprehension, ast.NamedExpr)):
+                        # a binding under a tainted gate is tainted, in every branch (as the shell side)
+                        gate = [node.test] if isinstance(node, (ast.If, ast.While)) else \
+                            [node.iter] if isinstance(node, ast.For) else \
+                            [i.context_expr for i in node.items] if isinstance(node, ast.With) else \
+                            [node.subject] if isinstance(node, ast.Match) else []
+                        if any(self.py_t(f, g) or self.py_ident(g) for g in gate):
+                            body = [n for b in ("body", "orelse") for n in getattr(node, b, [])] + \
+                                [n for c in getattr(node, "cases", []) for n in c.body]
+                            f.local_d.update(n.id for st in body for n in ast.walk(st)
+                                             if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store))
+                        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.For, ast.comprehension,
+                                             ast.NamedExpr)):
                             val = getattr(node, "value", None) or getattr(node, "iter", None)
                             if val is not None and (self.py_t(f, val) or self.py_litset(val)):
                                 for t in (node.targets if isinstance(node, ast.Assign) else [node.target]):
@@ -1177,8 +1198,21 @@ class Scan:
         return isinstance(e, (ast.Tuple, ast.List, ast.Set, ast.Dict)) and self.py_ident(e)
 
     def py_rows(self, f, tree, off, add):
+        calls = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+        owners = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
         for node in ast.walk(tree):
             tests = []
+            ln = getattr(node, "lineno", 1) + off
+            if isinstance(node, ast.Import) and any(a.asname and a.name.split(".")[0] in PY_MODS for a in node.names):
+                f.stop(ln, "Python import of a sink module under another name")
+            if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] in PY_MODS:
+                f.stop(ln, "Python from-import of a sink module")
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and id(node) not in calls and (
+                    node.id in PY_STOP or (node.id in PY_MODS and id(node) not in owners)):
+                f.stop(ln, f"Python {node.id} used as a value")
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and id(node) not in calls and \
+                    node.value.id in PY_RUN and PY_RUN[node.value.id].match(node.attr):
+                f.stop(ln, f"Python {node.value.id}.{node.attr} used as a value")
             if isinstance(node, (ast.If, ast.While, ast.IfExp, ast.Assert)):
                 tests = [node.test]
             elif isinstance(node, ast.comprehension):
@@ -1208,7 +1242,12 @@ class Scan:
                         not (len(node.args) > 1 and isinstance(node.args[1], ast.Constant)
                              and isinstance(node.args[1].value, str)):
                     f.stop(node.lineno + off, f"Python {fname}() with a computed name")
-                if owner == "subprocess" or (owner, fname) == ("os", "system"):
+                if isinstance(fn, ast.Name) and fname in ("getattr", "setattr", "delattr", "hasattr") and node.args \
+                        and isinstance(node.args[0], ast.Name) and node.args[0].id in PY_MODS:
+                    f.stop(node.lineno + off, f"Python {fname}() on a sink module")
+                if owner in ("builtins", "__builtins__") and fname in PY_STOP:
+                    f.stop(node.lineno + off, f"Python {owner}.{fname}()")
+                if owner == "subprocess" or (owner == "os" and PY_RUN["os"].match(fname or "")):
                     a0 = node.args[0] if node.args else None
                     if not (isinstance(a0, ast.Constant) or (isinstance(a0, (ast.List, ast.Tuple)) and a0.elts
                                                              and isinstance(a0.elts[0], ast.Constant))):

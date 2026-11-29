@@ -82,20 +82,20 @@ attach_loop() {
   local img="$1"
   LOOPDEV="$(losetup --find --show --partscan "$img")" || die "losetup failed for $img"
   udevadm settle 2>/dev/null || sleep 1
-  [ -b "${LOOPDEV}p2" ] || die "partition ${LOOPDEV}p2 did not appear"
-  log "attached $img -> $LOOPDEV (p1=${LOOPDEV}p1 p2=${LOOPDEV}p2)"
+  [ -b "${LOOPDEV}p${ROOT_PART}" ] || die "partition ${LOOPDEV}p${ROOT_PART} did not appear"
+  log "attached $img -> $LOOPDEV (p${BOOT_PART}=${LOOPDEV}p${BOOT_PART} p${ROOT_PART}=${LOOPDEV}p${ROOT_PART})"
 }
 
-# Mount p2 at <root> and p1 at <root>/boot/firmware (kept for maintainer scripts).
+# Mount the root partition at <root> and the boot partition at <root>$BOOT_DIR (kept for maintainer scripts).
 mount_image() {
   local root="$1"
   MNT_ROOT="$root"
   mkdir -p "$root"
-  mount "${LOOPDEV}p2" "$root" || die "mount p2 failed"
-  MNT_BOOT="$root/boot/firmware"
+  mount "${LOOPDEV}p${ROOT_PART}" "$root" || die "mount p${ROOT_PART} failed"
+  MNT_BOOT="$root$BOOT_DIR"
   mkdir -p "$MNT_BOOT"
-  mount "${LOOPDEV}p1" "$MNT_BOOT" || die "mount p1 (boot) failed"
-  log "mounted p2 -> $root , p1 -> $MNT_BOOT"
+  mount "${LOOPDEV}p${BOOT_PART}" "$MNT_BOOT" || die "mount p${BOOT_PART} (boot) failed"
+  log "mounted p${ROOT_PART} -> $root , p${BOOT_PART} -> $MNT_BOOT"
 }
 
 # Detach explicitly (in addition to the EXIT trap) so a phase can re-attach cleanly.
@@ -135,16 +135,37 @@ detach_image() {
   MNT_BOOT=""; MNT_ROOT=""; LOOPDEV=""
 }
 
-# ---- arch assertions (§corr-net) ------------------------------------------
-assert_host_arm64() {
-  local a; a="$(uname -m)"
-  [ "$a" = "aarch64" ] || die "host arch is $a, expected aarch64 (native arm64 runner required)"
-  log "host arch aarch64 OK"
+# ---- platform (pi | pc) ----------------------------------------------------
+# PLATFORM comes from config/<variant>.env; absent or empty = pi. This case is the only place the
+# per-platform values live: architecture, partition numbers, boot mount and the hard size cap in
+# bytes (pi: 2 GiB, GitHub's release-asset limit; pc: 1.9 GB = 1900000000, GB = 10^9 bytes).
+# Every script that touches partitions, arch or size calls it after the variant env is loaded.
+platform_load() {
+  local p="${1:-${PLATFORM:-pi}}"
+  case "$p" in
+    pi) ARCH=arm64 UNAME_M=aarch64 ROOT_PART=2 BOOT_PART=1 BOOT_DIR=/boot/firmware CAP=2147483648 ;;
+    pc) ARCH=amd64 UNAME_M=x86_64 ROOT_PART=1 BOOT_PART=15 BOOT_DIR=/boot/efi CAP=1900000000 ;;
+    *) die "unknown PLATFORM '$p' (expected pi or pc)" ;;
+  esac
 }
-# Assert the mounted guest root is arm64 (dpkg architecture + a sample ELF).
-assert_guest_arm64() {
+
+# Hard size gate (fail-closed): the compressed asset ($1 bytes) must not exceed the platform's CAP.
+size_gate() {
+  local sz="$1"
+  [ "$sz" -le "$CAP" ] \
+    || die "final ${VARIANT:-image} asset $sz bytes EXCEEDS the cap of $CAP bytes — reduce transient data / improve build"
+}
+
+# ---- arch assertions (§corr-net) ------------------------------------------
+assert_host_arch() {
+  local a; a="$(uname -m)"
+  [ "$a" = "$UNAME_M" ] || die "host arch is $a, expected $UNAME_M (native $ARCH runner required)"
+  log "host arch $UNAME_M OK"
+}
+# Assert the mounted guest root is the platform's arch (dpkg architecture).
+assert_guest_arch() {
   local root="$1" arch
   arch="$(chroot "$root" dpkg --print-architecture 2>/dev/null || true)"
-  [ "$arch" = "arm64" ] || die "guest dpkg arch is '$arch', expected arm64"
-  log "guest arch arm64 OK"
+  [ "$arch" = "$ARCH" ] || die "guest dpkg arch is '$arch', expected $ARCH"
+  log "guest arch $ARCH OK"
 }

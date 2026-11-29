@@ -3,7 +3,8 @@
 A checklist for the repo owner. What CI enforces vs. what is manual, plus the honest limits.
 
 ## What the build gates enforce (per variant, in CI)
-- base sha256 verified before use; codename=trixie + arch=arm64 + layout verified on the mount
+- base sha256 verified before use; codename=trixie + the platform's arch (arm64 on the Pi variants) + layout
+  verified on the mount
 - `bootstrap-deps.sh --dry-run` (Lite: any nonzero fails; exit 6 = GUI leaked)
 - Lite GUI package count == 0 in the sealed rootfs
 - `auto-install` reported no failed/blocked stack (GUI/optional skips allowed)
@@ -28,9 +29,17 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   `lhpc-recovery-ap` armed and requiring nothing (a failed expansion must still leave a way in)
 - static gate (`tests/static.sh`, before any build): shellcheck + `bash -n`; the real
   `lhpc-config.txt` parser against valid/misspelled/invalid input; strict phase-boundary detach
-  under injected unmount/losetup failures; recovery-AP persisted-profile handling; and the
-  device-suffix derivation being identical in `lhpc-firstboot` and `lhpc-recovery-ap`
-- final compressed size ≤ 2 GiB (hard, fail-closed); a **soft warning** fires below 250 MiB of headroom
+  under injected unmount/losetup failures; recovery-AP persisted-profile handling; the
+  device-suffix derivation being identical in `lhpc-firstboot` and `lhpc-recovery-ap`; and the
+  per-platform builder values + size cap (`tests/platform.sh`)
+- final compressed size ≤ the platform's cap (hard, fail-closed): 2 GiB (2147483648 bytes) on `pi`,
+  1.9 GB (1900000000 bytes, GB = 10^9) on `pc`; a **soft warning** fires below 250 MiB of headroom
+
+## Platform key
+
+`PLATFORM=pi|pc` in `config/<variant>.env` (absent = `pi`) selects the builder's per-platform values:
+architecture, root and boot partition numbers, boot mount and size cap. They live in one place,
+`platform_load` in `builder/lib.sh`; build, shrink, Gate A2 and the base check read them from there.
 
 ## Version numbers
 

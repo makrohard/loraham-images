@@ -69,6 +69,15 @@ done
 psk="$(sed -n 's/^AP_PSK=//p' config/onboarding-defaults.env)"
 [ "${#psk}" -ge 8 ] || { echo "  AP_PSK '$psk' < 8 chars"; exit 1; }
 echo "  AP_PSK length ok (${#psk})"
+# PLATFORM picks the builder's arch, partitions and size cap (lib.sh platform_load): every variant
+# env says pi or pc, or nothing (= pi), and the Pi variants say pi.
+for f in config/*.env; do
+  case "$(sed -n 's/^PLATFORM=//p' "$f")" in pi|pc|'') : ;; *) echo "  $f: PLATFORM not pi or pc"; exit 1 ;; esac
+done
+for v in lite desktop; do
+  [ "$(sed -n 's/^PLATFORM=//p' "config/$v.env")" = pi ] || { echo "  config/$v.env: PLATFORM is not pi"; exit 1; }
+done
+echo "  PLATFORM values ok"
 
 echo "== workflow present + arm64 pinned =="
 grep -q 'runs-on: ubuntu-24.04-arm' .github/workflows/build-images.yml || { echo "  runner not arm64"; exit 1; }
@@ -83,6 +92,8 @@ fi
 echo "  ok"
 
 bash tests/detach.sh || exit 1
+
+bash tests/platform.sh || exit 1
 
 echo "== device-suffix derivation is identical in both files =="
 # lhpc-<sfx> (firstboot) and lhpc-recovery-<sfx> must name the SAME device. These two SUFFIX=

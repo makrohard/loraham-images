@@ -1064,14 +1064,18 @@ class Scan:
                     self.wrap[fn] = 1 + shifts
 
     def structure(self):
-        for _ in range(3):
+        """The "$@" forwarders, to a fixpoint (the set only grows, so the loop ends)."""
+        while True:
+            before = len(self.fwd)
             for fn, body in self.funcs.items():
-                for f, c in body:
+                for _, c in body:
                     prog = c.fwdprog[0] if c.fwdprog else c.pname
                     if c.kind == "cmd" and prog and prog not in FS | BUILTIN | MSG and \
                             (prog not in self.funcs or prog in self.wrap or prog in self.fwd) and \
                             any(p[0] == "V" and p[1] == "@" for w in c.words[c.cw + 1:] for p in flat(w.parts)):
                         self.fwd.add(fn)
+            if len(self.fwd) == before:
+                return
 
     # the taint fixpoint
     def taint(self):
@@ -1081,7 +1085,7 @@ class Scan:
                 for name, val in c.assigns:
                     if val.lit() is not None and IDENT.match(val.lit()):
                         self.ident_assigned.add(name)
-        for _ in range(20):
+        while True:  # every set only grows, so the loop ends
             before = self.size()
             for f in self.files:
                 for kind, name, val in f.outputs:

@@ -91,3 +91,7 @@
 1|builder/lib.sh|+|python3 - <<'PY'\nimport os\nprint(os.environ["VARIANT"] == "lite")\nPY
 1|builder/provision.sh|+|as_op bash -lc '[ "$VARIANT" = lite ]'
 0|builder/build.sh|+|cp -a \\n  "$src" /x
+2|tests/data/variant-gates.txt|~|X|test tests/parser.sh: boot dir from image.env (config read from BOOT_DIR)| => X| |
+1|builder/ci-assert.sh|~|as_op "$LHPC" status > /tmp/st.txt => as_op lhpc status > /tmp/st.txt
+1|builder/lib.sh|+|w1() { w2 "$@"; }\nw2() { w3 "$@"; }\nw3() { w4 "$@"; }\nw4() { x "$@"; }\nw1 "$VARIANT"
+1|builder/lib.sh|+|[ "$a1" = x ] && :\na1=$a2\na2=$a3\na3=$a4\na4=$a5\na5=$a6\na6=$a7\na7=$a8\na8=$a9\na9=$a10\na10=$a11\na11=$a12\na12=$a13\na13=$a14\na14=$a15\na15=$a16\na16=$a17\na17=$a18\na18=$a19\na19=$a20\na20=$a21\na21=$a22\na22=$VARIANT

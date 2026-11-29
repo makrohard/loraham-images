@@ -116,23 +116,7 @@ fi
 # baked config for firstboot + provision
 install -d -m0755 "$ROOT/etc/lhpc"
 cp "$_repo/config/onboarding-defaults.env" "$ROOT/etc/lhpc/onboarding-defaults.env"
-cat > "$ROOT/etc/lhpc/image.env" <<EOF
-VARIANT=$VARIANT
-BOOTSTRAP_GUI=${BOOTSTRAP_GUI:-}
-WIFI_MODE=${WIFI_MODE:-ap}
-EXPOSE_SCOPE=${EXPOSE_SCOPE:-none}
-PROXY_MODE=${PROXY_MODE:-none}
-SSH_ENABLE=${SSH_ENABLE:-off}
-OPERATOR_USER=$OPERATOR_USER
-OPERATOR_PASSWORD=$OPERATOR_PASSWORD
-LHPC_RESOLVED_SHA=$LHPC_SHA
-EXPECTED_LHPC_SHA=${EXPECTED_LHPC_SHA:-}
-WORKFLOW_RUN_ID=${WORKFLOW_RUN_ID:-}
-IMAGE_BUILD_COMMIT=${IMAGE_BUILD_COMMIT:-}
-BASE_URL=$BASE_URL
-BASE_SHA256=$BASE_SHA256
-CONSOLE_PORT=${CONSOLE_PORT:-8443}
-EOF
+image_env_write "$ROOT"   # lib.sh: the Pi text unchanged; pc adds BOOT_DIR + PLATFORM
 
 # boot-partition README + MOTD, rendered from the SINGLE source (no drift).
 render_doc(){
@@ -234,6 +218,7 @@ cp -a "$ROOT/etc/lhpc-image.json" "$OUT/logs-$VARIANT/" 2>/dev/null || true
 # marker is the pass criterion, NOT the exit code
 [ -f "$ROOT/var/lib/lhpc/.provisioned" ] || { detach_image; die "provisioning marker absent — build failed"; }
 log "provisioning marker present"
+pc_binaries_held "$ROOT/var/log/lhpc-versions.log"   # lib.sh: pc only
 group_end
 
 # ---- build-time assertion: AP DHCP/NAT deps present ------------------------

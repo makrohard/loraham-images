@@ -1,0 +1,13 @@
+tests/golden/ holds expected outputs that tests/platform.sh compares byte for byte.
+
+image-env-<case>.txt = the Pi /etc/lhpc/image.env text that builder/lib.sh image_env_write must keep
+unchanged. Each golden comes from the base text (the image.env heredoc of builder/build.sh at v0.14.4,
+0420efe :116-130), never from image_env_write itself, rendered with the matching fixture
+tests/fixtures/image-env-<case>.env (a value for every variable the writer reads):
+
+  { echo 'cat <<EOF'; git show 0420efe:builder/build.sh | sed -n 116,130p; echo EOF; } \
+    | env -i $(cat tests/fixtures/image-env-<case>.env) bash --norc > tests/golden/image-env-<case>.txt
+
+Cases: pi-defaults (VARIANT=lite, every `:-` defaulted variable unset) and pi-set (VARIANT=desktop, every
+variable set to a non-default value). A golden changes only together with a reviewed change of the Pi
+image.env text.

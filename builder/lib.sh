@@ -260,6 +260,51 @@ wait_online_ok() {
   log "assert OK: systemd-networkd-wait-online as the $p platform needs it"
 }
 
+# image_env_write ROOT: the baked config firstboot and ci-assert read (/etc/lhpc/image.env). The Pi text
+# is today's, byte for byte (tests/platform.sh renders it against tests/golden/); a pc image adds its
+# boot mount (firstboot reads lhpc-config.txt there) and PLATFORM (step_regdomain's pc branch).
+image_env_write() {
+  local f="$1/etc/lhpc/image.env"
+  cat > "$f" <<EOF
+VARIANT=$VARIANT
+BOOTSTRAP_GUI=${BOOTSTRAP_GUI:-}
+WIFI_MODE=${WIFI_MODE:-ap}
+EXPOSE_SCOPE=${EXPOSE_SCOPE:-none}
+PROXY_MODE=${PROXY_MODE:-none}
+SSH_ENABLE=${SSH_ENABLE:-off}
+OPERATOR_USER=$OPERATOR_USER
+OPERATOR_PASSWORD=$OPERATOR_PASSWORD
+LHPC_RESOLVED_SHA=$LHPC_SHA
+EXPECTED_LHPC_SHA=${EXPECTED_LHPC_SHA:-}
+WORKFLOW_RUN_ID=${WORKFLOW_RUN_ID:-}
+IMAGE_BUILD_COMMIT=${IMAGE_BUILD_COMMIT:-}
+BASE_URL=$BASE_URL
+BASE_SHA256=$BASE_SHA256
+CONSOLE_PORT=${CONSOLE_PORT:-8443}
+EOF
+  if [ "${PLATFORM:-pi}" = pc ]; then
+    printf 'BOOT_DIR=%s\nPLATFORM=pc\n' "$BOOT_DIR" >> "$f"
+  fi
+}
+
+# pc_binaries_held LOG: a pc image carries no binaries of its own; provision installs the daemon and
+# MeshCom from lhpc-binaries' prebuilt x86 artifacts. LOG is provision's `lhpc status --versions`
+# report. Each component's line is found by its id as the first word and must carry the binary
+# channel's fields by name (` built_from=<sha12>` and ` pin=`), never by column: the state word
+# before them is a padded field of one or two words. The Pi is not checked here (no change there).
+pc_binaries_held() {
+  local log="$1" id line
+  [ "${PLATFORM:-pi}" = pc ] || return 0
+  [ -s "$log" ] || die "pc: component report $log is missing or empty"
+  for id in loraham-daemon meshcom-qemu; do
+    line="$({ awk -v id="$id" '$1 == id' "$log" || true; } | head -1)"
+    [ -n "$line" ] || die "pc: $id is missing from $log"
+    [[ "$line " =~ \ built_from=[0-9a-f]{12}\  && "$line " =~ \ pin=[^\ ]+\  ]] \
+      || die "pc: $id is not installed from a prebuilt binary: $line"
+  done
+  log "pc: daemon + MeshCom installed from prebuilt binaries"
+}
+
 # ---- arch assertions (§corr-net) ------------------------------------------
 assert_host_arch() {
   local a; a="$(uname -m)"

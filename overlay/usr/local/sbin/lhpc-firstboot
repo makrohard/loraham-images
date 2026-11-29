@@ -11,7 +11,6 @@ set -o errexit -o nounset -o pipefail
 STATE=/var/lib/lhpc/firstboot.d
 DONE=/var/lib/lhpc/.firstboot-done
 FINALIZING=/var/lib/lhpc/.firstboot-finalizing
-BOOTCFG=/boot/firmware/lhpc-config.txt
 DEFAULTS=/etc/lhpc/onboarding-defaults.env
 IMGENV=/etc/lhpc/image.env
 # Where KEYBOARD layout names are validated against. Overridable so tests/parser.sh can point it
@@ -40,6 +39,9 @@ load_kv(){ # $1 file ; exports KEY=VALUE, ignores comments, rejects malformed
 }
 load_kv "$DEFAULTS"
 load_kv "$IMGENV"
+# The boot partition is where a user edits lhpc-config.txt: /boot/firmware on a Pi; a pc image's
+# image.env names its ESP mount (BOOT_DIR), so this is set only after image.env is loaded.
+BOOTCFG="${BOOT_DIR:-/boot/firmware}/lhpc-config.txt"
 
 # ---- optional lhpc-config.txt OVERRIDE (parsed as DATA, allowlist) ---------
 declare -A CFG=()
@@ -47,7 +49,7 @@ declare -A CFG=()
 # run_step, and writes a diagnostic to the boot partition (readable on any computer).
 cfg_reject(){
   printf 'loraham-images: lhpc-config.txt was rejected — %s\nFix it on the boot partition and reboot.\n' "$1" \
-    > /boot/firmware/lhpc-config-error.txt 2>/dev/null || true
+    > "${BOOT_DIR:-/boot/firmware}/lhpc-config-error.txt" 2>/dev/null || true
   fail "lhpc-config.txt invalid: $1"
 }
 parse_bootcfg(){
@@ -356,6 +358,14 @@ step_regdomain(){
     { command -v raspi-config >/dev/null 2>&1 && raspi-config nonint do_wifi_country "$COUNTRY" 2>/dev/null; } || true
     iw reg set "$COUNTRY" 2>/dev/null || true
     say "CI: regdomain set to $COUNTRY (persistence + on-radio verification are Gate B)"
+    return 0
+  fi
+  # A pc image has no Wi-Fi role (WIFI_MODE=off) and no raspi-config (Debian ships none): the domain
+  # is set best-effort for a radio that may be present and is not persisted. The Pi path below is
+  # unchanged: the desktop joins Wi-Fi and keeps raspi-config.
+  if [ "${PLATFORM:-pi}" = pc ]; then
+    iw reg set "$COUNTRY" 2>/dev/null || true
+    say "pc: no Wi-Fi role (WIFI_MODE=off); regulatory domain $COUNTRY set best-effort, not persisted"
     return 0
   fi
   # Real hardware: the PERSISTENT set must SUCCEED (raspi-config is the RPi-supported mechanism that

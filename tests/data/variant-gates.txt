@@ -24,6 +24,7 @@ builder/build.sh|if [ "${PLATFORM:-pi}" = pi ]; then
 builder/check-composition.py|if variant == "desktop":
 builder/check-composition.py|desktop = variant == "desktop"
 builder/check-composition.py|if desktop and _needs_display(comp) and not _built(svc, comp):
+builder/ci-assert.sh|if [ "${PLATFORM:-pi}" = pc ]; then
 builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then ADDR="10.42.0.1"; else ADDR="127.0.0.1"; fi
 builder/ci-assert.sh|if [ "${SSH_ENABLE:-off}" = "on" ]; then
 builder/ci-assert.sh|if [ "${VARIANT:-}" = desktop ]; then
@@ -34,6 +35,8 @@ builder/lib.sh|[ "$sz" -le "$CAP" ] \
 builder/lib.sh|case "${PLATFORM:-pi}" in
 builder/lib.sh|[ "$PTABLE" = gpt ] || return 0
 builder/lib.sh|case "$p" in
+builder/lib.sh|if [ "${PLATFORM:-pi}" = pc ]; then
+builder/lib.sh|[ "${PLATFORM:-pi}" = pc ] || return 0
 builder/lib.sh|[ "$a" = "$UNAME_M" ] || die "host arch is $a, expected $UNAME_M (native $ARCH runner required)"
 builder/lib.sh|[ "$arch" = "$ARCH" ] || die "guest dpkg arch is '$arch', expected $ARCH"
 builder/provision.sh|is_headless() { [ -z "${BOOTSTRAP_GUI:-}" ]; }
@@ -57,6 +60,7 @@ builder/slim.sh|[ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continu
 overlay/usr/local/sbin/lhpc-firstboot|if [ "${WIFI_MODE:-}" = "ap" ] && [ "$CI" != "1" ]; then
 overlay/usr/local/sbin/lhpc-firstboot|[ "$VARIANT" = "desktop" ] || return 0
 overlay/usr/local/sbin/lhpc-firstboot|[ "${SSH_ENABLE:-off}" = "on" ] && return 0
+overlay/usr/local/sbin/lhpc-firstboot|if [ "${PLATFORM:-pi}" = pc ]; then
 overlay/usr/local/sbin/lhpc-firstboot|[ "$VARIANT" = "lite" ] && args+=(--ip "$AP_ADDR")
 overlay/usr/local/sbin/lhpc-firstboot|if [ "$VARIANT" != "lite" ] || [ "$EXPOSE" != "ap" ]; then
 overlay/usr/local/sbin/lhpc-firstboot|[ "${PROXY_MODE:-none}" != "none" ] || { say "PROXY_MODE=none; no stack proxies"; return 0; }

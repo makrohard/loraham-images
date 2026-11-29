@@ -54,9 +54,12 @@ echo "== call sites: provision.sh calls both gates once, unconditionally, at col
 # A guard (an if-wrap or `[ ... ] &&`) changes or indents the line, so it no longer matches.
 line_of(){ grep -n -x -- "$1" builder/provision.sh | cut -d: -f1; }
 dr="$(line_of 'bash "$BOOT" --dry-run $NETFLAG > /var/log/bootstrap-dryrun.log 2>&1 || dry_rc=$?')"
-dg="$(line_of 'dryrun_gate "$dry_rc"')"; inst="$(line_of 'say "install.sh (documented path) as $OPERATOR_USER"')"; lg="$(line_of 'gui_leak_gate')"
-[ "$(wc -w <<<"$dg")" = 1 ] && [ "$(wc -w <<<"$dr")" = 1 ] && [ "$dg" -gt "$dr" ] \
-  && ok "dryrun_gate \"\$dry_rc\" once, after the dry-run (lines $dr -> $dg)" || bad "dryrun_gate call site: dry-run at '$dr', gate at '$dg'"
+dg="$(line_of 'dryrun_gate "$dry_rc"')"; real="$(line_of 'bash "$BOOT" --spi-mode soft-cs --operator-user "$OPERATOR_USER" --no-swapfile $BOOTSTRAP_GUI $NETFLAG')"
+inst="$(line_of 'say "install.sh (documented path) as $OPERATOR_USER"')"; lg="$(line_of 'gui_leak_gate')"
+[ "$(wc -w <<<"$dg")" = 1 ] && [ "$(wc -w <<<"$dr")" = 1 ] && [ "$(wc -w <<<"$real")" = 1 ] \
+  && [ "$dg" -gt "$dr" ] && [ "$dg" -lt "$real" ] \
+  && ok "dryrun_gate \"\$dry_rc\" once, after the dry-run and before the real bootstrap (lines $dr -> $dg -> $real)" \
+  || bad "dryrun_gate call site: dry-run at '$dr', gate at '$dg', real bootstrap at '$real'"
 [ "$(wc -w <<<"$lg")" = 1 ] && [ "$(wc -w <<<"$inst")" = 1 ] && [ "$lg" -gt "$inst" ] \
   && ok "gui_leak_gate once, after install.sh (lines $inst -> $lg)" || bad "gui_leak_gate call site: install.sh at '$inst', gate at '$lg'"
 

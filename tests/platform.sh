@@ -97,5 +97,81 @@ one_between 'build.sh: gpt_fix once, after the grow truncate, before parted' bui
 one_between 'shrink.sh: gpt_fix once, after the shrink truncate' builder/shrink.sh '^gpt_fix "\$IMG"$' '^truncate -s \$\(\( final_sectors \* sec \)\) "\$IMG"$' ''
 one_between 'build.sh: size_gate once, after the compress' builder/build.sh '^size_gate "\$sz"$' '^group_begin "compress \+ size report"' ''
 
+echo "== image_env_write: the Pi text is the base's byte for byte; pc adds BOOT_DIR + PLATFORM =="
+# Goldens: tests/golden/README (rendered from the 0420efe heredoc body, never from image_env_write).
+iew(){ # $1 = fixture case, $2 = PLATFORM ('-' = unset) -> prints the written image.env
+  rm -rf "$bf_dir/root"; mkdir -p "$bf_dir/root/etc/lhpc"
+  # shellcheck disable=SC2046  # one KEY=value word per fixture line, by design
+  env -i PATH="$PATH" P="$2" $(cat "tests/fixtures/image-env-$1.env") bash --norc -c '
+    [ "$P" = - ] || export PLATFORM="$P"
+    . builder/lib.sh; platform_load; image_env_write "$1"' _ "$bf_dir/root" </dev/null 2>&1
+  cat "$bf_dir/root/etc/lhpc/image.env" 2>/dev/null
+}
+for c in pi-defaults pi-set; do
+  for pl in - pi; do
+    if [ "$(iew "$c" "$pl")" = "$(cat "tests/golden/image-env-$c.txt")" ]; then ok "$c, PLATFORM=$pl: == golden"
+    else bad "$c, PLATFORM=$pl: differs from tests/golden/image-env-$c.txt"; fi
+  done
+  want="$(cat "tests/golden/image-env-$c.txt"; printf 'BOOT_DIR=/boot/efi\nPLATFORM=pc')"
+  [ "$(iew "$c" pc)" = "$want" ] && ok "$c, PLATFORM=pc: golden + BOOT_DIR=/boot/efi + PLATFORM=pc" \
+    || bad "$c, PLATFORM=pc: got '$(iew "$c" pc)'"
+done
+
+echo "== pc_binaries_held: daemon + MeshCom on the binary channel, by id and named fields =="
+bin_line(){ printf '  %-24s %-17s binary@9edd8a067 built_from=133e4e11a562 pin=133e4e11a562\n' "$1" "binary, unchecked"; }
+src_line(){ printf '  %-24s %-17s pin=133e4e11a562 tag=v1.7.3\n' "$1" "current"; }
+pbh(){ # $1 = PLATFORM, stdin = the versions report -> the function's output, "DIED" on die
+  cat > "$bf_dir/versions.log"
+  env -i PATH="$PATH" PLATFORM="$1" bash --norc -c '. builder/lib.sh; pc_binaries_held "$1"' _ "$bf_dir/versions.log" \
+    </dev/null 2>&1 || echo DIED
+}
+out="$({ bin_line loraham-daemon; bin_line radiolib; bin_line meshcom-qemu; } | pbh pc)"
+case "$out" in *DIED*) bad "both binary: got '$out'";; *) ok "pc, daemon + MeshCom binary: passes";; esac
+out="$({ src_line loraham-daemon; bin_line meshcom-qemu; } | pbh pc)"
+case "$out" in *"loraham-daemon is not installed from a prebuilt binary"*DIED*) ok "pc, daemon from source: dies";; *) bad "daemon source: got '$out'";; esac
+out="$({ bin_line loraham-daemon; bin_line meshcom-bridge; } | pbh pc)"
+case "$out" in *"meshcom-qemu is missing"*DIED*) ok "pc, MeshCom absent: dies";; *) bad "MeshCom absent: got '$out'";; esac
+out="$(: | pbh pc)"
+case "$out" in *"missing or empty"*DIED*) ok "pc, empty report: dies";; *) bad "empty report: got '$out'";; esac
+out="$(: | pbh pi)"
+case "$out" in *DIED*) bad "pi: got '$out'";; *) ok "pi: not checked (empty report passes)";; esac
+one_between 'build.sh: pc_binaries_held once, after the provisioning marker' builder/build.sh '^pc_binaries_held "\$ROOT/var/log/lhpc-versions\.log"( +#.*)?$' '^log "provisioning marker present"$' '^# ---- build-time assertion: AP DHCP/NAT deps present'
+one_between 'build.sh: image_env_write once, in the baked-config block' builder/build.sh '^image_env_write "\$ROOT"( +#.*)?$' '^cp "\$_repo/config/onboarding-defaults\.env"' '^render_doc\(\)'
+
+echo "== step_regdomain: pc sets the domain best-effort; the Pi path still demands raspi-config =="
+if command -v raspi-config >/dev/null 2>&1; then
+  bad "this host has raspi-config on PATH: the regdomain rows need a host without it"
+else
+  rd="$bf_dir/regdomain"; mkdir -p "$rd/iw" "$rd/rc"
+  awk '/^step_regdomain\(\)/{p=1} p{print} /^}/{if(p) exit}' overlay/usr/local/sbin/lhpc-firstboot > "$rd/fn"
+  # iw: records its argv; `reg set` exits $IW_SET_RC, `reg get` prints the domain and exits 0.
+  printf '#!/bin/sh\necho "$*" >> "%s/iw.argv"\n[ "$1 $2" = "reg get" ] && { echo "country DE: DFS-ETSI"; exit 0; }\nexit "${IW_SET_RC:-0}"\n' "$rd" > "$rd/iw/iw"
+  printf '#!/bin/sh\necho "$*" >> "%s/rc.argv"\nexit 0\n' "$rd" > "$rd/rc/raspi-config"
+  cp "$rd/iw/iw" "$rd/rc/iw"; chmod +x "$rd/iw/iw" "$rd/rc/iw" "$rd/rc/raspi-config"
+  rdr(){ # $1 = PLATFORM ('-' = unset), $2 = stub dir (iw | rc), $3 = iw reg set rc
+    rm -f "$rd/iw.argv" "$rd/rc.argv"
+    env -i PATH="$rd/$2:/usr/bin:/bin" P="$1" IW_SET_RC="$3" bash --norc -c '
+      set -o errexit -o nounset -o pipefail
+      [ "$P" = - ] || PLATFORM="$P"
+      CI=0 COUNTRY=DE
+      say(){ echo "say: $*"; }
+      fail(){ echo "fail: $*"; exit 1; }
+      . "$1"
+      step_regdomain
+      echo PASS' _ "$rd/fn" </dev/null 2>&1 || true
+  }
+  out="$(rdr pc iw 1 || true)"
+  case "$out" in *"not persisted"*PASS*) ok "(a) pc, no wireless device, no raspi-config: passes";; *) bad "(a) pc: got '$out'";; esac
+  out="$(rdr pc rc 0 || true)"
+  case "$out" in *PASS*) ok "(b) pc with raspi-config present: passes";; *) bad "(b) pc: got '$out'";; esac
+  [ ! -e "$rd/rc.argv" ] && ok "(b) pc never calls raspi-config" || bad "(b) raspi-config called: '$(cat "$rd/rc.argv")'"
+  out="$(rdr - iw 0 || true)"
+  case "$out" in *PASS*) bad "(c) pi without raspi-config passed: '$out'";; *"raspi-config unavailable"*) ok "(c) pi, no raspi-config: fails, as today";; *) bad "(c) pi: got '$out'";; esac
+  out="$(rdr - rc 0 || true)"
+  case "$out" in *PASS*) ok "(d) pi with raspi-config: passes";; *) bad "(d) pi: got '$out'";; esac
+  [ "$(cat "$rd/rc.argv" 2>/dev/null)" = "nonint do_wifi_country DE" ] && ok "(d) pi persists through raspi-config" \
+    || bad "(d) raspi-config argv: '$(cat "$rd/rc.argv" 2>/dev/null)'"
+fi
+
 [ "$fails" -eq 0 ] || { echo "platform tests FAILED"; exit 1; }
 echo "platform tests passed"

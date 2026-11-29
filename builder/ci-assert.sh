@@ -47,6 +47,39 @@ as_op systemctl --user is-active lhpc-nginx.service >/dev/null 2>&1 \
   || { as_op systemctl --user status lhpc-nginx.service --no-pager 2>&1 | tail -20; fail "lhpc-nginx user unit not active"; }
 ok "web + nginx user units active"
 
+# pc-headless: no Pi-variant state on a pc image. Runs before every variant branch below, so a wrong
+# Pi branch cannot fail first; after the unit waits above, because P4/P5 read the live console.
+# Each row is held by a kill on the Gate A2 copy (PARTC plan K1-K5).
+if [ "${PLATFORM:-pi}" = pc ]; then
+  # P1 no AP profile, no Wi-Fi panel polkit rule (LHPC bootstrap-deps writes it unless --no-network-controls)
+  grep -qsx 'id=lhpc-ap' /etc/NetworkManager/system-connections/* && fail "pc: NM profile lhpc-ap present (P1)"
+  [ -e /etc/polkit-1/rules.d/49-lhpc-network.rules ] && fail "pc: Wi-Fi panel polkit rule present (P1)"
+  ok "pc P1: no AP profile, no Wi-Fi panel rule"
+  # P2 no desktop-only packages
+  for p in python3-markdown libnss3-tools; do
+    [ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ] && fail "pc: $p installed (P2)"
+  done
+  ok "pc P2: no desktop-only packages"
+  # P3 no desktop or slim files
+  for f in /etc/xdg/labwc /usr/local/bin/mdview /usr/share/applications/mdview.desktop /usr/local/sbin/lhpc-slim; do
+    [ -e "$f" ] && fail "pc: $f present (P3)"
+  done
+  ok "pc P3: no desktop or slim files"
+  # P4 the console certificate names no AP address
+  san="$(openssl s_client -connect "127.0.0.1:$PORT" </dev/null 2>/dev/null \
+    | openssl x509 -noout -ext subjectAltName 2>/dev/null || true)"
+  [ -n "$san" ] || fail "pc: no console certificate read on 127.0.0.1:$PORT (P4)"
+  printf '%s\n' "$san" | tr ',' '\n' | sed 's/^ *//' | grep -qxF "IP Address:${AP_ADDR:-10.42.0.1}" \
+    && fail "pc: console certificate names the AP address ${AP_ADDR:-10.42.0.1} (P4)"
+  ok "pc P4: console certificate without an AP address"
+  # P5 the console listens on loopback only
+  listen="$(ss -H -tln "sport = :$PORT" 2>/dev/null | awk '{print $4}')"
+  [ -n "$listen" ] || fail "pc: nothing listens on :$PORT (P5)"
+  printf '%s\n' "$listen" | grep -qv -E '^(127\.0\.0\.1|\[::1\]):' \
+    && fail "pc: console listens beyond loopback: ${listen//$'\n'/ } (P5)"
+  ok "pc P5: console on loopback only"
+fi
+
 # healthz + web GUI reachable
 if [ "${VARIANT:-lite}" = "lite" ]; then ADDR="10.42.0.1"; else ADDR="127.0.0.1"; fi
 HZ="https://$ADDR:$PORT/healthz"

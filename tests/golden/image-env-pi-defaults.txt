@@ -1,0 +1,15 @@
+VARIANT=lite
+BOOTSTRAP_GUI=
+WIFI_MODE=ap
+EXPOSE_SCOPE=none
+PROXY_MODE=none
+SSH_ENABLE=off
+OPERATOR_USER=lhpc
+OPERATOR_PASSWORD=fixture-pw
+LHPC_RESOLVED_SHA=0123456789abcdef0123456789abcdef01234567
+EXPECTED_LHPC_SHA=
+WORKFLOW_RUN_ID=
+IMAGE_BUILD_COMMIT=
+BASE_URL=https://example.invalid/base.img.xz
+BASE_SHA256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+CONSOLE_PORT=8443

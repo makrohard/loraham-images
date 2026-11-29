@@ -22,12 +22,13 @@ refute(){ case "$3" in *"$2"*) echo "  FAIL: $1 — '$2' should be absent from '
 # Fixed sandbox path: run() executes inside $( ), a subshell, so anything it assigned
 # would not reach store() in the parent.
 D="$TMP/run"
-# $1 = pre-existing profile names (space separated), $2 = "modify-fails" to break `nmcli modify`
+# $1 = pre-existing profile names (space separated), $2 = "modify-fails" to break `nmcli modify`,
+# $3 = the image's WIFI_MODE (default ap)
 run(){
   rm -rf "$D"; mkdir -p "$D/bin" "$D/etc/lhpc" "$D/net"
   : > "$D/profiles"
   for p in ${1:-}; do echo "$p:partial" >> "$D/profiles"; done
-  printf 'SSH_ENABLE=on\nWIFI_MODE=ap\nWIFI_COUNTRY=DE\n' > "$D/etc/lhpc/image.env"
+  printf 'SSH_ENABLE=on\nWIFI_MODE=%s\nWIFI_COUNTRY=DE\n' "${3:-ap}" > "$D/etc/lhpc/image.env"
   printf 'RECOVERY_SSID_BASE=lhpc-recovery\nAP_PSK=lorahampi\nAP_ADDR=10.42.0.1\nAP_PREFIX=24\n' \
     > "$D/etc/lhpc/onboarding-defaults.env"
   # QUOTED heredoc: nothing below is expanded by THIS script. The stub takes its store path and
@@ -78,5 +79,15 @@ out="$(run "" modify-fails)"
 expect "failed modify reports the partial was removed" "partial profile removed" "$out"
 refute "failed modify does not claim the AP is up"     "recovery AP up:"         "$out"
 refute "and leaves no profile in the store"            "lhpc-recovery-ap"        "$(store)"
+
+# 4. The WIFI_MODE gate: a box that joins a network (WIFI_MODE=off: pc-headless, desktop) never forms
+#    the recovery AP, even with a radio present and first boot not completed (the failed-firstboot
+#    state this script exists for). Its sibling differs in WIFI_MODE only and reaches the add.
+echo "== recovery AP: WIFI_MODE gate =="
+out="$(run "" "" off)"
+expect "WIFI_MODE=off: exits at the gate"            "WIFI_MODE=off"    "$out"
+refute "WIFI_MODE=off: no recovery profile is added" "lhpc-recovery-ap" "$(store)"
+out="$(run "" "" ap)"
+expect "WIFI_MODE=ap, same fixture: the profile is added" "lhpc-recovery-ap" "$(store)"
 
 [ "$fails" -eq 0 ] && echo "RECOVERY-AP TESTS PASSED" || { echo "RECOVERY-AP TESTS FAILED"; exit 1; }

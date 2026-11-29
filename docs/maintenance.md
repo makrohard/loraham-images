@@ -20,7 +20,9 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
 - Gate A2 (throwaway copy, `--private-network`): out-of-box journey — user units, `/healthz`, web
   GUI loads, recovery sshd on all interfaces wherever `SSH_ENABLE=on` (both variants today),
   no stack web-UI page proxied (console listener only; pages are set per radio after Hardware setup), daemon start refused, fresh device PKI,
-  swap fixture, firstboot idempotent — plus the **cold-reboot** gate + host-netns-unchanged
+  swap fixture, firstboot idempotent — plus the **cold-reboot** gate + host-netns-unchanged; on a pc
+  image also: no AP profile or Wi-Fi panel polkit rule, no desktop-only packages or files, no AP
+  address in the console certificate, the console on loopback only
 - seal: no build-boot state ships: `/var/log/journal` empty (the persistent journal would keep the
   build boot's), no `/var/lib/systemd/timers/stamp-*`, no `chrony.drift`, no `/etc/vnc/updateid`
 - seal: root has no password login (an empty root field is locked to `!`, then the field must start
@@ -37,7 +39,8 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   `lhpc-config.txt` parser against valid/misspelled/invalid input; strict phase-boundary detach
   under injected unmount/losetup failures; recovery-AP persisted-profile handling; the
   device-suffix derivation being identical in `lhpc-firstboot` and `lhpc-recovery-ap`; the
-  per-platform builder values + size cap (`tests/platform.sh`); the seal's account, platform and
+  per-platform builder values + size cap, the Pi `image.env` text against `tests/golden/`, the pc
+  prebuilt-binary check and the regulatory-domain step per platform (`tests/platform.sh`); the seal's account, platform and
   network checks on fixture roots (`tests/seal-asserts.sh`); and every branch on a variant or
   platform config key in the builder, overlay and workflows being a reviewed one
   (`tests/variant-gates.py` against `tests/data/variant-gates.txt`)

@@ -70,4 +70,39 @@ expect "trailing comma rejected"     "REJECT: KEYBOARD has an empty layout entry
 expect "empty KEYBOARD rejected"     "REJECT: KEYBOARD must be comma-separated" "$(run 'KEYBOARD=')"
 expect "too many layouts rejected"   "REJECT: KEYBOARD accepts at most 4 layouts" "$(run 'KEYBOARD=de,us,gb,de,us')"
 
+# The boot partition comes from image.env (a pc image names its ESP as BOOT_DIR): the REAL load_kv,
+# BOOTCFG line and cfg_reject run against a fixture boot dir, so a path still fixed to /boot/firmware
+# finds no config there and writes no error file there.
+echo "== boot dir from image.env =="
+bd="$(mktemp -d)"; trap 'rm -rf "$fn" "$xkb" "$bd"' EXIT
+mkdir -p "$bd/esp"; printf 'BOOT_DIR=%s\n' "$bd/esp" > "$bd/image.env"
+for f in load_kv cfg_reject; do awk "/^$f\\(\\)/{p=1} p{print} /^}/{if(p) exit}" "$FB"; done > "$bd/fns"
+grep -E '^BOOTCFG=' "$FB" > "$bd/bootcfg"
+[ "$(grep -c . "$bd/bootcfg")" = 1 ] || { echo "could not extract the BOOTCFG line"; exit 1; }
+bootdir_run(){ # $1 = lhpc-config.txt text in the fixture boot dir -> a CFG dump or REJECT
+  printf '%s\n' "$1" > "$bd/esp/lhpc-config.txt"; rm -f "$bd/esp/lhpc-config-error.txt"
+  (
+    set +e
+    say(){ :; }
+    fail(){ echo "REJECT: $*"; exit 7; }
+    declare -A CFG=()
+    # shellcheck source=/dev/null
+    . "$bd/fns"; load_kv "$bd/image.env"
+    # shellcheck source=/dev/null
+    . "$bd/bootcfg"
+    # shellcheck source=/dev/null
+    . "$fn"
+    parse_bootcfg
+    { for k in "${!CFG[@]}"; do echo "$k=${CFG[$k]}"; done; } | sort | tr '\n' ';'; echo
+  )
+}
+expect "config read from BOOT_DIR"      "HOSTNAME=lab;" "$(bootdir_run 'HOSTNAME=lab')"
+expect "bad key rejected from BOOT_DIR" "REJECT: lhpc-config.txt invalid: unknown key 'PASSWROD'" "$(bootdir_run 'PASSWROD=x')"
+expect "error file written in BOOT_DIR" "unknown key 'PASSWROD'" "$(cat "$bd/esp/lhpc-config-error.txt" 2>/dev/null)"
+# Position: BOOTCFG is set only after image.env is loaded (before it, BOOT_DIR is still unset).
+fb_line(){ grep -n -E -- "$1" "$FB" | head -1 | cut -d: -f1; }
+# shellcheck disable=SC2016  # the patterns match the literal text $IMGENV in firstboot
+[ "$(fb_line '^BOOTCFG=')" -gt "$(fb_line '^load_kv "\$IMGENV"$')" ] \
+  && echo "  ok: BOOTCFG set after image.env is loaded" || { echo "  FAIL: BOOTCFG set before load_kv \"\$IMGENV\""; fails=1; }
+
 [ "$fails" -eq 0 ] && echo "PARSER TESTS PASSED" || { echo "PARSER TESTS FAILED"; exit 1; }

@@ -39,8 +39,12 @@ FAIL-CLOSED POSITIONS (a form outside these lists is a STOP: exit 2 `STOP file:l
   (2) a command word is a literal, "$@", or a script-relative path ($_here/ $_repo/ $R/ ${BASH_SOURCE[0]%/*}/ + a
       literal rest);
   (3) the NAME operands of declare typeset local export readonly unset read mapfile readarray let getopts printf -v
-      wait -p and `-v` of test / [ / [[ are literal; declare/local/typeset -n stop;
-  (4) eval stops; `ov`'s first argument is literal;
+      wait -p and `-v` of test / [ / [[ are literal; declare/local/typeset -n stop; R1: `-v NAME`, `declare|typeset
+      -p NAME` and `${a[NAME]}` read NAME (a condition on it is a G row, in `$( )` it taints);
+  (4) eval stops; `ov`'s first argument is literal, a read of that key (R1; ov's $1 holds the name, not tainted);
+      R1: any other key name as a literal token (`(?<![\\w$])[A-Z_][A-Z0-9_]*(?!\\w)` in the key set) in an
+      argument or assigned value of a command outside the messages stops ("key name as a word"); a code string is
+      read in its language instead;
   (5) Python: eval exec compile globals locals vars __import__ importlib.import_module, get/set/del/hasattr with a
       non-str name, subprocess / os.system (popen exec* spawn*) with a computed command stop; so do an import-as or
       from-import of subprocess os builtins importlib, such a module, runner or builtin used as a value, getattr on
@@ -87,6 +91,7 @@ LIST = "tests/data/variant-gates.txt"
 MUTANTS = "tests/data/variant-gates-mutants.txt"
 ARM_SETS = re.compile(r"^\s*([\w|-]+)\)\s+((?:[A-Z_][A-Z0-9_]*=\S+\s+)+);;")
 IDENT = re.compile(r"[A-Za-z_]\w*\Z")
+KEYTOK = re.compile(r"(?<![\w$])[A-Z_][A-Z0-9_]*(?!\w)")
 ASSIGN_W = re.compile(r"([A-Za-z_]\w*)(\[[^]]*\])?(\+?)=")
 ASSIGN_SUB = re.compile(r"([A-Za-z_]\w*)\[")
 BRACE = re.compile(r"(#?)([A-Za-z_]\w*|\d+|[@*#?$!-])(\[(?:@|\*|\d+|[A-Za-z_]\w*)\])?(.*)\Z", re.DOTALL)
@@ -95,7 +100,7 @@ ROPS = sorted((":-", "-", ":+", "+", ":=", "=", ":?", "?", "%%", "%", "##", "#",
 XOPS = {":-", "-", ":+", "+", ":=", "=", ":?", "?"}
 KEYWORDS = {"if", "then", "elif", "else", "fi", "while", "until", "do", "done", "for", "case", "esac", "{", "}", "!",
             "function", "time"}
-MSG = {"say", "log", "echo", "warn", "die", "fail", "printf", "ok", "bad", "note", "info", "print"}
+MSG = {"say", "log", "echo", "warn", "die", "fail", "printf", "ok", "bad", "note", "info", "print", "cfg_reject"}
 BUILTIN = {":", "true", "false", "set", "shift", "return", "exit", "cd", "pushd", "popd", "export", "local",
            "declare", "typeset", "readonly", "unset", "read", "mapfile", "readarray", "wait", "trap", "source", ".",
            "exec", "command", "builtin", "type", "hash", "ulimit", "umask", "test", "[", "[[", "let", "shopt",
@@ -163,6 +168,8 @@ def vparts(parts):
     for p in flat(parts):
         if p[0] == "V":
             yield p
+            if p[5] and IDENT.match(p[5]):  # R1: ${a[NAME]} reads NAME
+                yield ("V", p[5], "", p[3], [], None)
             yield from vparts(p[4])
         elif p[0] == "ARR":
             for e in p[1]:
@@ -629,6 +636,11 @@ def lead_assign(w):
     return assign_cut(w) is not None
 
 
+def as_read(w):
+    """R1: a literal NAME operand that reads NAME taints like $NAME (not a function's $N: it holds the name)."""
+    w.reads = w.lit()
+
+
 # ---- one scanned file
 class File:
     def __init__(self, root, path):
@@ -669,7 +681,7 @@ class File:
         for prev, ln in zip(self.lines[s - 1:e - 1], self.lines[s:e]):
             if prev.endswith("\\"):  # `\`-newline: only those two characters go, the next line joins raw
                 out = out[:-1] + ln
-            elif ln.strip():  # a Python bracket line: one space
+            else:  # a Python bracket line: one space
                 out = out.rstrip() + " " + ln.strip()
         return out.strip()
 
@@ -730,10 +742,12 @@ class Scan:
     def wtaint(self, f, w, func):
         """D = a whole tainted word, P = a tainted name inside a longer word, None = untainted."""
         self.cur_func = func
+        if getattr(w, "reads", None):
+            return "D" if self.tname(f, w.reads) == "D" else None
         sig = [p for p in flat(w.parts) if not (p[0] == "L" and p[1] == "")]
         if len(sig) == 1 and sig[0][0] == "V":
             v = sig[0]
-            if self.tname(f, v[1]) == "D":
+            if self.tname(f, v[1]) == "D" or (v[5] and IDENT.match(v[5]) and self.tname(f, v[5]) == "D"):
                 return "D"
             if v[2] in (":-", "-", ":=", "=") and self.wtaint(f, Word(v[4], 0), func) == "D":
                 return "D"
@@ -909,6 +923,8 @@ class Scan:
     def command(self, f, c):
         """The arguments; a wrapper call (8)(b) is read as the command it forwards."""
         if c.kind != "cmd" or c.cw >= len(c.words):
+            if c.kind == "cmd":
+                self.key_words(f, c, None, [], None)
             return
         name, args = c.pname, c.words[c.cw + 1:]
         if name in self.wrap:
@@ -999,6 +1015,19 @@ class Scan:
                 f.stop(c.line, f"quoted heredoc with a $ form given to {name}")
         if name in STOPPROG and any(a.lit() in ("-e", "-c") for a in args):
             f.stop(c.line, f"code given to {name}")
+        self.key_words(f, c, name, args, code)
+
+    def key_words(self, f, c, name, args, code):
+        """R1: any other key name as a literal token in an argument or an assigned value stops."""
+        if name in MSG:
+            return
+        for k, a in enumerate(args + [v for _, v in c.assigns]):
+            scanned = code and code[0] in ("sh", "py") and code[1] == k  # read in its language
+            if scanned or getattr(a, "operand", False) or getattr(a, "reads", None):
+                continue
+            txt = "".join(p[1] if p[0] in ("L", "Q", "E", "I") else " " for p in flat(a.parts))
+            if any(t in self.keys for t in KEYTOK.findall(txt)):
+                f.stop(c.line, "key name as a word")
 
     def cmdword(self, f, c, w):
         """(2): a literal, "$@", or a script-relative path with a literal rest."""
@@ -1017,19 +1046,24 @@ class Scan:
 
     def names(self, f, c, name, args):
         """(3): the NAME operands of the name-taking builtins are literal."""
-        def need(w, what):
+        def need(w, what, read=False):
+            w.operand = True
             if lead_assign(w):
                 c.assigns.append(split_assign(w))
             elif w.lit() is None or not IDENT.match(w.lit()):
                 f.stop(c.line, f"{what}: computed name")
+            elif read:
+                as_read(w)
         if name in ("declare", "typeset", "local", "export", "readonly"):
+            shows = False
             for a in args:
                 x = a.lit()
                 if x and x[0] in "-+":
                     if "n" in x[1:] and name != "export":
                         f.stop(c.line, f"{name} {x}")
+                    shows |= name in ("declare", "typeset") and x[0] == "-" and "p" in x[1:]
                     continue
-                need(a, name)
+                need(a, name, shows)
         elif name == "unset":
             for a in args:
                 if not (a.lit() or "").startswith("-"):
@@ -1067,7 +1101,9 @@ class Scan:
         if name in ("test", "[", "[["):
             for k, a in enumerate(args[:-1]):
                 if a.lit() == "-v":
-                    need(args[k + 1], f"{name} -v")
+                    need(args[k + 1], f"{name} -v", True)
+        if name == "ov" and args and IDENT.match(args[0].lit() or ""):
+            as_read(args[0])
 
     def pycode(self, f, text, line, fatal=False):
         try:
@@ -1153,7 +1189,7 @@ class Scan:
                         callee, args = c.fwdprog if c.fwdprog else (c.pname, c.words[c.cw + 1:])
                         if callee in self.funcs:
                             for n, a in enumerate(args, 1):
-                                if self.wtaint(f, a, c.func) == "D":
+                                if self.wtaint(f, a, c.func) == "D" and not getattr(a, "reads", None):
                                     self.fd.add(f"{callee}:{n}")
                         if c.step and any(any(v[1] == "GITHUB_OUTPUT" for v in vparts(r[2].parts))
                                           for r in c.redirs):

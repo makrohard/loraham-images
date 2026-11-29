@@ -108,3 +108,15 @@
 0|builder/lib.sh|~|-le "$CAP" ] \ => -le "$CAP"\\n ] \
 0|builder/lib.sh|~|die "final ${VARIANT:-image} asset => die "final \\n${VARIANT:-image} asset
 1|builder/build.sh|~|<device-suffix>#g" \\n      -e "s#@AP_PSK@ => <device-suffix>#g"\\n-e "s#@AP_PSK@
+# R1 a name operand that reads a key is a read (1); a key name as a literal word stops (2); controls (0)
+1|builder/lib.sh|+|[[ -v VARIANT ]] && x=1
+1|builder/lib.sh|+|declare -p VARIANT >/dev/null && x=1
+1|builder/lib.sh|+|y=${a[GROW_MB]}; [ "$y" = 1 ] && :
+1|builder/lib.sh|+|[ -n "${a[GROW_MB]}" ] && :
+1|builder/lib.sh|+|x="${a[GROW_MB]}/y"; [ "$x" = 1 ] && :
+1|overlay/usr/local/sbin/lhpc-firstboot|+|[ "$(ov WIFI_MODE x)" = ap ] && :
+2|builder/lib.sh|+|env | grep VARIANT
+2|builder/lib.sh|+|keys="VARIANT PLATFORM"
+0|builder/lib.sh|+|[[ -v nosuch ]] && x=1
+0|builder/lib.sh|+|echo "VARIANT is set"
+0|builder/lib.sh|+|export VARIANT

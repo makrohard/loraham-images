@@ -1,159 +1,1420 @@
 #!/usr/bin/env python3
-"""Census guard: every branch on a variant or platform config key in builder/, overlay/ and .github/workflows/ is
-a reviewed one.
+"""Census guard: every decision on a variant or platform config key or value in builder/, overlay/ and
+.github/workflows/ is a reviewed row of tests/data/variant-gates.txt, and a form the scan does not follow fails it.
 
-A gate is a branch on a config key (or an alias of one, below). It does not see a runtime probe of the machine
-(`command -v`, /sys, uname). The keys are not listed by hand; they are generated:
-  - every key a variant env sets (config/<variant>.env, the files that set VARIANT=), and
-  - every key a platform case arm sets (`pi) ARCH=arm64 ... PTABLE=mbr ;;` in platform_load).
-Per file, a name whose value is a key's value is that key too (an alias): a shell value whose every `$name` is a
-key (`EXPOSE="$(ov EXPOSE_SCOPE "${EXPOSE_SCOPE:-none}")"`, `local p="${1:-${PLATFORM:-pi}}"`), a workflow value
-`${{ ... }}` naming a key (`v="${{ github.event.inputs.variant }}"`), a Python environ read of a key
-(`variant = os.environ.get("VARIANT", "?")`), any value that is itself a gate (`desktop = variant == "desktop"`),
-and a one-line shell function whose body is a gate (`is_headless() { [ -z "${BOOTSTRAP_GUI:-}" ]; }`; it and each
-of its call sites are gates). A value mixing a key with other names (a path, a mount point) is not the key.
-A line that names two or more variants as words (`for v in lite desktop`, `options: [lite, desktop, both]`) is a
-variant list, so a gate too (per-variant file names count: `loraham-lhpc-lite.img.xz`; a directory or a suffix,
-`logs-desktop/`, `x.desktop`, does not).
-A gate line compares a key: shell `$K` as a test operand (`=`, `==`, `!=`, `-eq` ...), `[ -n/-z "$K" ]`,
-`case "$K"`; in Python and workflow files also a bare `K ==`, `!=`, `in`, `if K`, `and/or/not K`.
-Keys match whole words in any case (`VARIANT`, the slim list's and Python's `variant`).
+SOURCES (generated, never listed by hand):
+  - the keys: every key a config/<variant>.env sets (the env files that set VARIANT=) and every key a platform case
+    arm sets (`pi) ARCH=arm64 ... PTABLE=mbr ;;` in platform_load);
+  - the identity values: the variant names, the platform arm labels (pi, pc) and their ARCH / UNAME_M values.
+TAINT (a fixpoint over all files): D (decision) = a key; a name assigned from a whole tainted word (`X=$K`,
+`X="${K:-x}"`, an identity literal, `x="$(f "$K")"`), a name assigned under a gate (an if/while/until/case head or
+the left of `&&` / `||`), `for x in <tainted>`, a function's `$N` when a call passes a whole tainted word at N.
+P (path) = a name holding a tainted word inside a longer word (`IMG="$OUT/$VARIANT.img"`). UPPER shell names are
+global, lower shell names and Python names per file; `$name` matches a key in any case. Python by `ast` (names and
+attributes matching a key, `os.environ["KEY"]`), workflows by `yaml.compose` (`${{ }}` contexts naming a key,
+step and job outputs, env names).
+ROWS (one per file and line; I > G > L > X > S):
+  G condition: a test (`[`, `[[`, `test`, case subject, case pattern) or any condition command reading a D word, a P
+    word in a string compare, or an identity literal; a predicate call (an in-scan function holding a gate) in a
+    condition; Python tests, Compare, BoolOp, Match; a workflow `if:`.
+  L literal set: a line naming two or more variants; a shell `for` or a Python binding over identity literals.
+  X expansion: `${K:-x}` `${K-x}` `${K:+x}` `${K:=x}` `${K:?x}` on a tainted K, `(( ))` / `$(( ))` / `let` reading
+    one, a key assigned from such a form.
+  S sink: a tainted word given to a program outside the scan (also through an in-scan function forwarding "$@");
+    a Python subprocess call with a tainted element; a workflow continue-on-error / timeout-minutes / runs-on /
+    strategy holding a tainted expression or `matrix.*`.
+  I reviewed exception: a line one of the FAIL-CLOSED POSITIONS stops on, listed with its exact text.
+  P probe (`command -v`, /sys, /proc, /dev, uname, dpkg --print-architecture, `id`, cpuinfo): printed by --print as
+    a review aid, never compared (machine probes are held by the pc first boot in pc-doc-run, not by this scan).
+NOT ROWS: a tainted word as an operand of a file tool (cp, mount, curl ...), a call of an in-scan function that does
+not forward "$@" (its body is scanned), a message (say/log/echo/die/printf ...), a comment. Other text files
+(conf, list, service): the two-variant line rule only.
+FAIL-CLOSED POSITIONS (a form outside these lists is a STOP: exit 2 `STOP file:line: form`, unless an I row):
+  (0) the command word = the first word after the leading `NAME=v` / `NAME+=v` and redirection words;
+  (1) `$` forms: $NAME ${NAME} and the ops :- - :+ + := = :? ? % %% # ## / // ^^ ^ ,, , ${#NAME}
+      ${NAME[@|*|digit|NAME]} $1.. $@ $* $# $? $$ $! $- $0, $(..) <(..) >(..) $((..)); `$'..'` and `\\$` are
+      inert; a backtick stops;
+  (2) a command word is a literal, "$@", or a script-relative path ($_here/ $_repo/ $R/ ${BASH_SOURCE[0]%/*}/ + a
+      literal rest);
+  (3) the NAME operands of declare typeset local export readonly unset read mapfile readarray let getopts printf -v
+      wait -p and `-v` of test / [ / [[ are literal; declare/local/typeset -n stop;
+  (4) eval stops; `ov`'s first argument is literal;
+  (5) Python: eval exec compile globals locals vars __import__ importlib.import_module, get/set/del/hasattr with a
+      non-str name, subprocess / os.system with a computed command stop;
+  (6) workflow `${{ }}`: context paths (matrix inputs github env steps needs job runner), literals, == != && || !
+      < > <= >= ( ) , and always success failure cancelled fromJSON contains startsWith endsWith format;
+  (7) quoted text: a code position (trap, bash/sh -c (-lc ...), su/runuser -c, bash/sh -s + heredoc, python3 -c,
+      python3 - + quoted heredoc) is scanned in its language (a non-literal code word stops); the program text of
+      awk sed grep egrep fgrep, find -printf, printf's format, dpkg-query -f, date +FMT is not read; other quoted
+      text with no `$` form is inert unless given to perl node ruby dash busybox flock script ssh; else a stop;
+  (8) command words also after exec command builtin env nohup timeout runuser chroot sudo xargs find -exec setsid
+      nice, and at the forwarded argument of a wrapper (a function running "$@" as a command, after its straight
+      `shift N`; a shift in a branch or loop stops);
+  (9) arithmetic bare names are reads; a bare name the scan ever assigns an identifier-like literal stops.
+  Fatal (exit 2, never an I row): a quote, heredoc or `$(` open at EOF, a Python or YAML file that does not parse, a
+  quoted or folded `run:` scalar, PyYAML missing.
 
-tests/data/variant-gates.txt holds the reviewed census (`file|line text`). A new, changed or removed gate turns
-this red until the list follows, after a review of the branch each image takes there and the check that holds it.
---print writes the generated census as `file:line|line text` (for the review of a changed gate; the list drops `:line`).
-EXIT: 0 = the tree matches the list, 1 = it does not.
+tests/data/variant-gates.txt: one row per line `KIND|holder|file|line text` (trimmed; the holder = the check or
+review that holds the branch). A new, changed or removed row turns this red until the list follows, after a review.
+--print writes `KIND|file:line|text` (P rows included); --self-test runs tests/data/variant-gates-mutants.txt.
+EXIT: 0 = the tree matches the list, 1 = it does not, 2 = a stop or a parse failure.
 """
 from __future__ import annotations
 
+import ast
 import pathlib
 import re
+import shutil
 import sys
+import tempfile
 from collections import Counter
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+try:
+    import yaml
+except ImportError:
+    print("FATAL: PyYAML missing (python3-yaml)", file=sys.stderr)
+    sys.exit(2)
+
+HERE = pathlib.Path(__file__).resolve().parents[1]
 SCAN = ("builder", "overlay", ".github/workflows")
-LIST = ROOT / "tests" / "data" / "variant-gates.txt"
-ASSIGN = re.compile(r"^\s*(?:local\s+|export\s+|readonly\s+)?([A-Za-z_]\w*)\s*=\s*(.+)$")
-FUNC = re.compile(r"^\s*([A-Za-z_]\w*)\s*\(\)\s*\{(.*)\}\s*$")
-ARM_SETS = re.compile(r"^\s*[\w|-]+\)\s+((?:[A-Z_][A-Z0-9_]*=\S+\s+)+);;")
-OP = r"(?:==?|!=|-eq|-ne|-gt|-ge|-lt|-le)"
+LIST = "tests/data/variant-gates.txt"
+MUTANTS = "tests/data/variant-gates-mutants.txt"
+ARM_SETS = re.compile(r"^\s*([\w|-]+)\)\s+((?:[A-Z_][A-Z0-9_]*=\S+\s+)+);;")
+IDENT = re.compile(r"[A-Za-z_]\w*\Z")
+ASSIGN_W = re.compile(r"([A-Za-z_]\w*)(\[[^]]*\])?(\+?)=")
+ASSIGN_SUB = re.compile(r"([A-Za-z_]\w*)\[")
+BRACE = re.compile(r"(#?)([A-Za-z_]\w*|\d+|[@*#?$!-])(\[(?:@|\*|\d+|[A-Za-z_]\w*)\])?(.*)\Z", re.DOTALL)
+ROPS = sorted((":-", "-", ":+", "+", ":=", "=", ":?", "?", "%%", "%", "##", "#", "//", "/", "^^", "^", ",,", ","),
+              key=len, reverse=True)
+XOPS = {":-", "-", ":+", "+", ":=", "=", ":?", "?"}
+KEYWORDS = {"if", "then", "elif", "else", "fi", "while", "until", "do", "done", "for", "case", "esac", "{", "}", "!",
+            "function", "time"}
+MSG = {"say", "log", "echo", "warn", "die", "fail", "printf", "ok", "bad", "note", "info", "print"}
+BUILTIN = {":", "true", "false", "set", "shift", "return", "exit", "cd", "pushd", "popd", "export", "local",
+           "declare", "typeset", "readonly", "unset", "read", "mapfile", "readarray", "wait", "trap", "source", ".",
+           "exec", "command", "builtin", "type", "hash", "ulimit", "umask", "test", "[", "[[", "let", "shopt",
+           "getopts", "break", "continue", "eval", "kill", "sleep"}
+FS = {"resize2fs", "mount", "umount", "curl", "wget", "cp", "mv", "rm", "mkdir", "rmdir", "ln", "chmod", "chown",
+      "install", "tar", "xz", "sha256sum", "losetup", "e2fsck", "sgdisk", "parted", "truncate", "dd", "qemu-img",
+      "gh", "stat", "du", "touch", "find", "ls", "rsync", "basename", "dirname", "realpath", "readlink", "head",
+      "tail", "wc", "tee", "df", "sync", "fsck", "blkid", "findmnt", "partprobe", "unxz", "gzip", "zstd", "cat",
+      "mktemp", "diff", "cmp", "file", "tune2fs", "dumpe2fs", "sfdisk", "fdisk", "fallocate", "jq", "sort", "uniq",
+      "cut", "tr", "mountpoint"}
+TOOLS = {"awk", "gawk", "mawk", "sed", "grep", "egrep", "fgrep"}
+STOPPROG = {"perl", "node", "ruby", "dash", "busybox", "flock", "script", "ssh"}
+SHELLS = {"bash", "sh"}
+PYS = {"python3", "python"}
+DOLLAR = re.compile(r"\$[A-Za-z_{(0-9@*#?$!-]")
+PROBE = re.compile(r"command -v|/sys/|/proc/|/dev/|\buname\b|dpkg --print-architecture|\bid -?[a-z]|cpuinfo")
+GH_CTX = {"matrix", "inputs", "github", "env", "steps", "needs", "job", "runner"}
+GH_FUNCS = {"always", "success", "failure", "cancelled", "fromJSON", "contains", "startsWith", "endsWith", "format"}
+GH_TOK = re.compile(r"\s+|'(?:[^']|'')*'|-?\d+(?:\.\d+)?|==|!=|<=|>=|&&|\|\||[!()<>,]"
+                    r"|[A-Za-z_][\w-]*(?:\.(?:[A-Za-z_][\w-]*|\*))*")
+PY_STOP = {"eval", "exec", "compile", "globals", "locals", "vars", "__import__"}
 
 
-def variant_envs() -> dict:
+class Fatal(Exception):
+    pass
+
+
+# ---- shell lexer. A word is a list of parts: ("L", text) literal, ("E", char) escaped, ("Q", text, line)
+# single-quoted, ("I", text) inert $'..', ("D", parts) double-quoted, ("V", name, op, line, rest parts, subscript),
+# ("C", tokens, line, cmds) command / process substitution (cmds filled by the parser), ("A", text, line)
+# arithmetic, ("ARR", words) array elements.
+class Word:
+    def __init__(self, parts, line):
+        self.parts, self.line = parts, line
+
+    def lit(self):
+        """The literal text when the word has no expansion, else None."""
+        out = []
+        for p in flat(self.parts):
+            if p[0] not in ("L", "E", "Q", "I"):
+                return None
+            out.append(p[1])
+        return "".join(out)
+
+
+def flat(parts):
+    for p in parts:
+        if p[0] == "D":
+            yield from flat(p[1])
+        else:
+            yield p
+
+
+def vparts(parts):
+    """Every V part, also inside a V's rest word and array elements (not inside command substitutions)."""
+    for p in flat(parts):
+        if p[0] == "V":
+            yield p
+            yield from vparts(p[4])
+        elif p[0] == "ARR":
+            for e in p[1]:
+                yield from vparts(e.parts)
+
+
+def subparts(parts):
+    """Every C and A part, also inside V rests and array elements."""
+    for p in flat(parts):
+        if p[0] in ("C", "A"):
+            yield p
+        elif p[0] == "V":
+            yield from subparts(p[4])
+        elif p[0] == "ARR":
+            for e in p[1]:
+                yield from subparts(e.parts)
+
+
+class Lexer:
+    def __init__(self, ctx, text, line):
+        self.ctx, self.s, self.i, self.line, self.pending = ctx, text, 0, line, []
+
+    def peek(self, k=0):
+        j = self.i + k
+        return self.s[j] if j < len(self.s) else ""
+
+    def fatal(self, line, what):
+        raise Fatal(f"{self.ctx.rel}:{line}: {what}")
+
+    def tokens(self, stop=False):
+        """Tokens: ("W", word) ("OP", op, line) ("NL", line) ("R", op, target, heredoc) ("ARITH", text, line)."""
+        toks, depth, cases, dbl = [], 0, 0, False
+        while self.i < len(self.s):
+            c = self.peek()
+            if c == "\\" and self.peek(1) == "\n":
+                self.i, self.line = self.i + 2, self.line + 1
+                continue
+            if c in " \t":
+                self.i += 1
+                continue
+            if c == "\n":
+                toks.append(("NL", self.line))
+                self.i, self.line = self.i + 1, self.line + 1
+                self.heredocs()
+                continue
+            if c == "#":
+                while self.i < len(self.s) and self.peek() != "\n":
+                    self.i += 1
+                continue
+            if stop and c == ")" and depth == 0 and cases == 0:
+                self.i += 1
+                return toks
+            if dbl and c == ";":
+                toks.append(("OP", ";", self.line))
+                self.i += 1
+                continue
+            if not dbl:
+                if self.s.startswith("((", self.i) and cmd_start(toks):
+                    line = self.line
+                    toks.append(("ARITH", self.balanced(2, "((", "))"), line))
+                    continue
+                m = re.match(r"\d*(?:<<-|<<<|<<|<>|>>|>&|<&|&>>|&>|>\||<(?!\()|>(?!\())", self.s[self.i:])
+                if m:
+                    op = m.group(0).lstrip("0123456789")
+                    self.i += m.end()
+                    while self.peek() in (" ", "\t"):
+                        self.i += 1
+                    w = self.word()
+                    hd = None
+                    if op in ("<<", "<<-"):
+                        hd = {"delim": w, "strip": op == "<<-", "line": None, "text": "", "parts": [],
+                              "quoted": any(p[0] in ("Q", "D", "E") for p in w.parts)}
+                        self.pending.append(hd)
+                    toks.append(("R", op, w, hd))
+                    continue
+                op = next((o for o in ("&&", "||", ";;&", ";;", ";&", "|&", "|", "&", ";", "(", ")")
+                           if self.s.startswith(o, self.i)), None)
+                if op:
+                    depth += (op == "(") - (op == ")")
+                    toks.append(("OP", op, self.line))
+                    self.i += len(op)
+                    continue
+            start = cmd_start(toks)
+            w = self.word(dbl)
+            lit = w.lit()
+            if start and lit == "[[":
+                dbl = True
+            elif dbl and lit == "]]":
+                dbl = False
+            elif start and lit == "case":
+                cases += 1
+            elif lit == "esac" and cases:
+                cases -= 1
+            toks.append(("W", w))
+        if stop:
+            self.fatal(self.line, "`$(` not closed")
+        if self.pending:
+            self.fatal(self.line, "heredoc not terminated")
+        return toks
+
+    def balanced(self, skip, open_, close):
+        """The text between an opener (skip chars) and its matching closer, counting parentheses."""
+        self.i += skip
+        start, depth = self.i, 1
+        while self.i < len(self.s):
+            if self.s.startswith(close, self.i) and depth == 1:
+                text = self.s[start:self.i]
+                self.i += len(close)
+                self.line += text.count("\n")
+                return text
+            depth += (self.peek() == "(") - (self.peek() == ")")
+            self.i += 1
+        self.fatal(self.line, f"`{open_}` not closed")
+
+    def heredocs(self):
+        for hd in self.pending:
+            delim = "".join(p[1] for p in flat(hd["delim"].parts) if p[0] in ("L", "E", "Q"))
+            hd["line"], body = self.line, []
+            while True:
+                if self.i >= len(self.s):
+                    self.fatal(hd["line"], f"heredoc `{delim}` not terminated")
+                j = self.s.find("\n", self.i)
+                j = len(self.s) if j < 0 else j
+                ln = self.s[self.i:j]
+                self.i, self.line = j + 1, self.line + 1
+                if (ln.lstrip("\t") if hd["strip"] else ln) == delim:
+                    break
+                body.append(ln)
+            hd["text"] = "\n".join(body)
+            if not hd["quoted"]:
+                hd["parts"] = Lexer(self.ctx, hd["text"], hd["line"]).dq(None)
+        self.pending = []
+
+    def word(self, dbl=False):
+        parts, line = [], self.line
+        meta = " \t\n;" if dbl else " \t\n;&|()<>"
+        while self.i < len(self.s):
+            c = self.peek()
+            if c == "\\" and self.peek(1) == "\n":
+                self.i, self.line = self.i + 2, self.line + 1
+                continue
+            if c in meta:
+                if c in "<>" and self.peek(1) == "(" and not dbl:
+                    ln = self.line
+                    self.i += 2
+                    parts.append(("C", self.tokens(stop=True), ln, []))
+                    continue
+                if c == "(" and len(parts) == 1 and parts[0][0] == "L" and ASSIGN_W.fullmatch(parts[0][1]):
+                    self.i += 1
+                    parts.append(("ARR", [t[1] for t in self.tokens(stop=True) if t[0] == "W"]))
+                    continue
+                break
+            if c == "'":
+                ln, j = self.line, self.s.find("'", self.i + 1)
+                if j < 0:
+                    self.fatal(ln, "single quote open at EOF")
+                text = self.s[self.i + 1:j]
+                parts.append(("Q", text, ln))
+                self.line += text.count("\n")
+                self.i = j + 1
+            elif c == '"':
+                self.i += 1
+                parts.append(("D", self.dq('"', self.line)))
+            elif c == "\\":
+                parts.append(("E", self.peek(1)))
+                self.i += 2
+            elif c == "$":
+                parts.append(self.dollar())
+            elif c == "`":
+                self.backtick()
+            else:
+                j = self.i
+                while j < len(self.s) and self.s[j] not in meta + "'\"\\$`":
+                    j += 1
+                parts.append(("L", self.s[self.i:j]))
+                self.i = j
+        return Word(parts, line)
+
+    def backtick(self):
+        self.ctx.stop(self.line, "backtick command substitution")
+        j = self.s.find("`", self.i + 1)
+        if j < 0:
+            self.fatal(self.line, "backtick open at EOF")
+        self.line += self.s[self.i:j].count("\n")
+        self.i = j + 1
+
+    def dq(self, end, line=None):
+        """Double-quoted content (end '"') or a whole text read the same way (end None: heredoc body, ${} rest)."""
+        parts = []
+        while self.i < len(self.s):
+            c = self.peek()
+            if end and c == end:
+                self.i += 1
+                return parts
+            if c == "\\" and self.peek(1) in '$`"\\\n':
+                if self.peek(1) == "\n":
+                    self.line += 1
+                else:
+                    parts.append(("E", self.peek(1)))
+                self.i += 2
+            elif c == "$" and self.peek(1) not in "\"'":  # `"..$"` and `"..$'"`: a literal $ inside double quotes
+                parts.append(self.dollar())
+            elif c == "`":
+                self.backtick()
+            else:
+                self.line += c == "\n"
+                parts.append(("L", c))
+                self.i += 1
+        if end:
+            self.fatal(line, "double quote open at EOF")
+        return parts
+
+    def dollar(self):
+        line, nx = self.line, self.peek(1)
+        if nx == "'":
+            j = self.i + 2
+            while j < len(self.s) and self.s[j] != "'":
+                j += 2 if self.s[j] == "\\" else 1
+            if j >= len(self.s):
+                self.fatal(line, "$' quote open at EOF")
+            text = self.s[self.i + 2:j]
+            self.line += text.count("\n")
+            self.i = j + 1
+            return ("I", text)
+        if nx == '"':
+            self.i += 2
+            return ("D", self.dq('"', line))
+        if self.s.startswith("$((", self.i):
+            return ("A", self.balanced(3, "$((", "))"), line)
+        if nx == "(":
+            self.i += 2
+            return ("C", self.tokens(stop=True), line, [])
+        if nx == "{":
+            j, depth = self.i + 2, 1
+            while j < len(self.s) and depth:
+                if self.s[j] == "\\":
+                    j += 1
+                depth += (self.s[j] == "{") - (self.s[j] == "}")
+                j += 1
+            if depth:
+                self.fatal(line, "`${` not closed")
+            inner = self.s[self.i + 2:j - 1]
+            self.line += inner.count("\n")
+            self.i = j
+            return self.brace(inner, line)
+        m = re.match(r"[A-Za-z_]\w*|[0-9@*#?$!-]", self.s[self.i + 1:])
+        if m:
+            self.i += 1 + m.end()
+            return ("V", m.group(0), "", line, [], None)
+        self.i += 1
+        return ("L", "$")
+
+    def brace(self, inner, line):
+        """(1): ${..} must be one allowlisted form, else a stop."""
+        m = BRACE.match(inner)
+        if m:
+            pre, name, sub, rest = m.groups()
+            if not pre and name != "!" and re.fullmatch(r":\d+(:\d+)?", rest):  # ${v:1} ${v:0:1}: a read of v
+                return ("V", name, ":sub", line, [], sub[1:-1] if sub else None)
+            op = next((o for o in ROPS if rest.startswith(o)), "")
+            if (not rest or op) and not (pre and rest) and name != "!":
+                rparts = Lexer(self.ctx, rest[len(op):], line).dq(None) if op else []
+                return ("V", name, "#len" if pre else op, line, rparts, sub[1:-1] if sub else None)
+        self.ctx.stop(line, f"expansion ${{{inner}}}")
+        return ("L", "")
+
+
+def cmd_start(toks):
+    """True when the next word stands at a command-word position."""
+    if not toks:
+        return True
+    t = toks[-1]
+    return t[0] in ("NL", "OP") or (t[0] == "W" and t[1].lit() in
+                                    ("then", "do", "else", "if", "elif", "while", "until", "!", "{", "time"))
+
+
+# ---- parser: tokens -> a flat command list. kind cmd / for / case / pat / arith; ctrl = the enclosing
+# if/while/until/case heads + the left of `&&` / `||`; cond = the command is a head or such a left side.
+class Cmd:
+    def __init__(self, kind, line, func, ctrl, loop):
+        self.kind, self.line, self.func, self.ctrl, self.loop = kind, line, func, ctrl, loop
+        self.words, self.assigns, self.redirs, self.cond, self.text, self.case = [], [], [], False, "", None
+        self.cw, self.pname, self.var, self.step, self.fwdprog, self.atcmd, self.arith = 0, None, None, None, None, \
+            False, []
+
+
+class Parser:
+    def __init__(self, ctx, parent):
+        self.ctx, self.out, self.stack, self.parent = ctx, [], [], parent  # frame: [kind, heads, phase, name]
+
+    def func(self):
+        f = next((f[3] for f in reversed(self.stack) if f[0] == "func"), None)
+        return f or (self.parent.func if self.parent else None)
+
+    def ctrl(self):
+        out = list(self.parent.ctrl) if self.parent else []
+        for f in self.stack:
+            if f[0] in ("if", "while", "until", "case"):
+                out += f[1]
+        return out
+
+    def loop(self):
+        return any(f[0] in ("for", "while", "until") for f in self.stack) or bool(self.parent and self.parent.loop)
+
+    def run(self, toks):
+        i, andor, cur = 0, [], None
+        while i <= len(toks):
+            t = toks[i] if i < len(toks) else ("NL", 0)
+            i += 1
+            top = self.stack[-1] if self.stack else None
+            if t[0] == "W":
+                w, lit = t[1], t[1].lit()
+                if top and top[0] == "case" and top[2] == "pat":
+                    if lit == "esac" and cur is None:
+                        self.stack.pop()
+                        continue
+                    if cur is None:
+                        cur = self.new("pat", w.line, andor)
+                        cur.case, cur.cond = top[1][0], True
+                    cur.words.append(w)
+                    continue
+                if cur is None and lit in KEYWORDS:
+                    i = self.keyword(lit, w, toks, i, andor)
+                    continue
+                if cur is None and lit and IDENT.match(lit) and toks[i:i + 2] and \
+                        [x[:2] for x in toks[i:i + 2]] == [("OP", "("), ("OP", ")")]:
+                    self.stack.append(["fdef", [], "body", lit])  # NAME(): the next `{` opens its body
+                    i += 2
+                    continue
+                if cur is None:
+                    cur = self.new("cmd", w.line, andor)
+                if not cur.words and lead_assign(w):
+                    cur.assigns.append(split_assign(w))
+                else:
+                    cur.words.append(w)
+            elif t[0] == "R":
+                if cur is None:
+                    cur = self.new("cmd", t[2].line, andor)
+                cur.redirs.append(t)
+            elif t[0] == "ARITH":
+                cur = self.new("arith", t[2], andor)
+                cur.text = t[1]
+            else:
+                op = t[1] if t[0] == "OP" else "\n"
+                if top and top[0] == "case" and top[2] == "pat" and op in ("(", "|", ")"):
+                    if op == ")" and cur is not None:
+                        top[1][1:] = [cur]  # this arm's pattern guards its body
+                        top[2], cur = "body", None
+                    continue
+                if op in ("&&", "||") and cur is not None:
+                    cur.cond = True
+                    andor.append(cur)
+                elif op != "|":
+                    andor = []
+                cur = None
+                if op in (";;", ";&", ";;&") and top and top[0] == "case":
+                    top[2] = "pat"
+                elif op == "(":
+                    self.stack.append(["sub", [], "body", None])
+                elif op == ")" and top and top[0] == "sub":
+                    self.stack.pop()
+        for c in list(self.out):
+            self.subs(c)
+        return self.out
+
+    def subs(self, c):
+        words = c.words + [a[1] for a in c.assigns] + [r[2] for r in c.redirs] + \
+            [Word(r[3]["parts"], r[3]["line"]) for r in c.redirs if r[3]]
+        for w in words:
+            for p in subparts(w.parts):
+                if p[0] == "C" and not p[3]:
+                    p[3].extend(self.ctx.parse(p[1], c) or [None])
+                    p[3][:] = [x for x in p[3] if x is not None]
+
+    def new(self, kind, line, andor):
+        c = Cmd(kind, line, self.func(), self.ctrl() + list(andor), self.loop())
+        top = self.stack[-1] if self.stack else None
+        if top and top[2] == "head":
+            c.cond = True
+            top[1].append(c)
+        self.out.append(c)
+        return c
+
+    def keyword(self, lit, w, toks, i, andor):
+        top = self.stack[-1] if self.stack else None
+        if lit in ("if", "while", "until"):
+            self.stack.append([lit, [], "head", None])
+        elif lit == "elif" and top:
+            top[2] = "head"
+        elif lit in ("then", "do", "else") and top:
+            top[2] = "body"
+        elif lit in ("fi", "done", "}", "esac") and top:
+            self.stack.pop()
+        elif lit == "{":
+            if top and top[0] == "fdef":
+                top[0] = "func"
+            else:
+                self.stack.append(["group", [], "body", None])
+        elif lit == "function":
+            name = toks[i][1].lit() if i < len(toks) and toks[i][0] == "W" else None
+            i += 1
+            while i < len(toks) and toks[i][0] == "OP" and toks[i][1] in ("(", ")"):
+                i += 1
+            self.stack.append(["fdef", [], "body", name])
+        elif lit == "for":
+            c = self.new("for", w.line, andor)
+            if i < len(toks) and toks[i][0] == "ARITH":
+                c.kind, c.text = "arith", toks[i][1]
+                i += 1
+            elif i < len(toks) and toks[i][0] == "W":
+                c.var = toks[i][1].lit()
+                i += 1
+                if i < len(toks) and toks[i][0] == "W" and toks[i][1].lit() == "in":
+                    i += 1
+                    while i < len(toks) and toks[i][0] == "W":
+                        c.words.append(toks[i][1])
+                        i += 1
+            self.stack.append(["for", [c], "for", None])
+        elif lit == "case":
+            c = self.new("case", w.line, andor)
+            c.cond = True
+            if i < len(toks) and toks[i][0] == "W":
+                c.words.append(toks[i][1])
+                i += 1
+            while i < len(toks) and toks[i][0] == "NL":
+                i += 1
+            if i < len(toks) and toks[i][0] == "W" and toks[i][1].lit() == "in":
+                i += 1
+            self.stack.append(["case", [c], "pat", None])
+        return i
+
+
+def assign_cut(w):
+    """(name, i, k, reads) when w starts NAME= / NAME+= / NAME[sub]= / NAME[sub]+=: the value starts at offset k of
+    part i; reads = the subscript's expansion parts (kept in the value word, so they count as reads), else None."""
+    if not w.parts or w.parts[0][0] != "L":
+        return None
+    head = w.parts[0][1]
+    m = ASSIGN_W.match(head)
+    if m:
+        return m.group(1), 0, m.end(), []
+    m = ASSIGN_SUB.match(head)  # NAME[ with an expansion in the subscript: `CFG["$k"]="$v"`
+    if not m or "]" in head[m.end():]:
+        return None
+    for i, p in enumerate(w.parts[1:], 1):
+        if p[0] == "L" and "]" in p[1]:
+            k = p[1].index("]")
+            e = re.match(r"\]\+?=", p[1][k:])
+            reads = [x for x in w.parts[1:i] if Word([x], w.line).lit() is None]
+            return (m.group(1), i, k + e.end(), reads) if e else None
+    return None
+
+
+def split_assign(w):
+    name, i, k, reads = assign_cut(w)
+    rest = w.parts[i][1][k:]
+    return (name, Word(reads + ([("L", rest)] if rest else []) + w.parts[i + 1:], w.line))
+
+
+def lead_assign(w):
+    return assign_cut(w) is not None
+
+
+# ---- one scanned file
+class File:
+    def __init__(self, root, path):
+        self.rel = path.relative_to(root).as_posix()
+        self.text = path.read_text(errors="replace")
+        self.lines = self.text.splitlines()
+        self.cmds, self.py, self.stops, self.local_d, self.local_p = [], [], [], set(), set()
+        self.yml_if, self.yml_ctl, self.exprs, self.outputs = [], [], {}, []
+        first = self.text.split("\n", 1)[0]
+        if path.suffix == ".sh" or re.match(r"#!.*\b(ba)?sh\b", first):
+            self.kind = "sh"
+        elif path.suffix == ".py" or re.match(r"#!.*python", first):
+            self.kind = "py"
+        elif path.suffix in (".yml", ".yaml") and path.parent.name == "workflows":
+            self.kind = "yml"
+        else:
+            self.kind = "text"
+
+    def stop(self, line, form):
+        self.stops.append((line, form))
+
+    def parse(self, toks, parent):
+        cmds = Parser(self, parent).run(toks)
+        self.cmds += cmds
+        return cmds
+
+    def shell(self, text, line, parent=None):
+        return self.parse(Lexer(self, text, line).tokens(), parent)
+
+
+# ---- the scan
+class Scan:
+    def __init__(self, root):
+        self.root = pathlib.Path(root)
+        self.envs = variant_envs(self.root)
+        self.files = [File(self.root, p) for p in files(self.root)]
+        self.keys = {k for kv in self.envs.values() for k in kv}
+        self.ident = set(self.envs)
+        for f in self.files:
+            for ln in f.lines if f.kind == "sh" else ():
+                m = ARM_SETS.match(ln)
+                if m:
+                    self.ident.update(m.group(1).split("|"))
+                    for a in m.group(2).split():
+                        k, v = a.split("=", 1)
+                        self.keys.add(k)
+                        if k in ("ARCH", "UNAME_M"):
+                            self.ident.add(v)
+        self.ukeys = {k.upper() for k in self.keys}
+        self.gd, self.gp, self.fd, self.ghout = set(), set(), set(), set()  # global D / P, "func:N", outputs
+        self.funcs, self.wrap, self.fwd, self.pred, self.identlit = {}, {}, set(), set(), set()
+        self.cur_func = None
+        for f in self.files:
+            if f.kind == "sh":
+                f.shell(f.text, 1)
+            elif f.kind == "yml":
+                self.yml(f)
+            elif f.kind == "py":
+                self.pycode(f, f.text, 1, fatal=True)
+        self.code_positions()
+        self.structure()
+        self.taint()
+
+    # names and words
+    def tname(self, f, name):
+        if name.isdigit() and name != "0":
+            return "D" if f"{self.cur_func}:{name}" in self.fd else None
+        if name.startswith("__E"):
+            return "D" if self.expr_taint(f.exprs.get(name, "")) else None
+        if name.upper() in self.ukeys:
+            return "D"
+        if name == name.upper():
+            return "D" if name in self.gd else ("P" if name in self.gp else None)
+        return "D" if name in f.local_d else ("P" if name in f.local_p else None)
+
+    def wtaint(self, f, w, func):
+        """D = a whole tainted word, P = a tainted name inside a longer word, None = untainted."""
+        self.cur_func = func
+        sig = [p for p in flat(w.parts) if not (p[0] == "L" and p[1] == "")]
+        if len(sig) == 1 and sig[0][0] == "V":
+            v = sig[0]
+            if self.tname(f, v[1]) == "D":
+                return "D"
+            if v[2] in (":-", "-", ":=", "=") and self.wtaint(f, Word(v[4], 0), func) == "D":
+                return "D"
+        if len(sig) == 1 and sig[0][0] == "C" and any(self.wtaint(f, a, func) == "D"
+                                                      for c in sig[0][3] for a in c.words[1:]):
+            return "D"
+        if w.lit() in self.ident:
+            return "D"
+        for v in vparts(w.parts):
+            self.cur_func = func
+            if self.tname(f, v[1]):
+                return "P"
+        for p in subparts(w.parts):
+            if p[0] == "C" and any(self.wtaint(f, a, func) for c in p[3] for a in c.words[1:]):
+                return "P"
+        return None
+
+    # workflows
+    def yml(self, f):
+        try:
+            root = yaml.compose(f.text)
+        except yaml.YAMLError as e:
+            raise Fatal(f"{f.rel}: YAML does not parse: {e}")
+        self.ywalk(f, root, None, None, None)
+
+    def ywalk(self, f, node, key, job, step):
+        if isinstance(node, yaml.ScalarNode):
+            for m in re.finditer(r"\$\{\{(.*?)\}\}", node.value, re.DOTALL):
+                ln = node.start_mark.line + 1 + node.value[:m.start()].count("\n") + (node.style == "|")
+                self.gh_check(f, ln, m.group(1))
+            return
+        if isinstance(node, yaml.SequenceNode):
+            for n in node.value:
+                self.ywalk(f, n, key, job, step)
+            return
+        if not isinstance(node, yaml.MappingNode):
+            return
+        items = {k.value: v for k, v in node.value if isinstance(k, yaml.ScalarNode)}
+        if "steps" in items or "runs-on" in items:
+            job = key
+        if "run" in items or "uses" in items:
+            step = items["id"].value if isinstance(items.get("id"), yaml.ScalarNode) else None
+        for k, v in node.value:
+            name, line = k.value, k.start_mark.line + 1
+            if name == "if" and isinstance(v, yaml.ScalarNode):
+                expr = re.sub(r"^\s*\$\{\{(.*)\}\}\s*$", r"\1", v.value, flags=re.DOTALL)
+                if "${{" not in v.value:
+                    self.gh_check(f, line, expr)
+                f.yml_if.append((line, expr))
+            elif name in ("continue-on-error", "timeout-minutes", "runs-on", "strategy"):
+                f.yml_ctl += [(s.start_mark.line + 1, s.value) for s in scalars(v)]
+            elif name == "run" and isinstance(v, yaml.ScalarNode):
+                if v.style not in ("|", None):
+                    raise Fatal(f"{f.rel}:{line}: a quoted or folded run: scalar cannot be mapped by line")
+                line0 = v.start_mark.line + (2 if v.style == "|" else 1)
+                for m in re.finditer(r"\$\{\{(.*?)\}\}", v.value, re.DOTALL):
+                    self.gh_check(f, line0 + v.value[:m.start()].count("\n"), m.group(1))
+
+                def placeholder(m):
+                    k_ = f"__E{len(f.exprs)}"
+                    f.exprs[k_] = m.group(1)
+                    return "${" + k_ + "}"
+                for c in f.shell(re.sub(r"\$\{\{(.*?)\}\}", placeholder, v.value, flags=re.DOTALL), line0):
+                    c.step = step
+                continue
+            elif name == "env" and isinstance(v, yaml.MappingNode):
+                f.outputs += [("env", a.value, b.value) for a, b in v.value if isinstance(b, yaml.ScalarNode)]
+            elif name == "outputs" and isinstance(v, yaml.MappingNode) and job:
+                f.outputs += [(f"needs.{job}.outputs", a.value, b.value) for a, b in v.value
+                              if isinstance(b, yaml.ScalarNode)]
+            self.ywalk(f, v, name, job, step)
+
+    def gh_check(self, f, line, expr):
+        """(6): a workflow expression is built from the allowlist only."""
+        toks = [t for t in GH_TOK.findall(expr) if t.strip()]
+        if re.sub(r"\s+", "", "".join(toks)) != re.sub(r"\s+", "", expr):
+            f.stop(line, f"workflow expression ${{{{{expr.strip()}}}}}")
+            return
+        for j, t in enumerate(toks):
+            if re.match(r"[A-Za-z_]", t):
+                if j + 1 < len(toks) and toks[j + 1] == "(":
+                    if t not in GH_FUNCS:
+                        f.stop(line, f"workflow function {t}()")
+                elif t.split(".")[0] not in GH_CTX and t not in ("true", "false", "null"):
+                    f.stop(line, f"workflow context {t}")
+
+    def expr_taint(self, expr):
+        for t in GH_TOK.findall(expr):
+            if t.startswith("'"):
+                if t.strip("'") in self.ident:
+                    return True
+                continue
+            segs = t.split(".")
+            if (segs[0] in ("matrix", "inputs", "env") or t.startswith("github.event.inputs.")) and len(segs) > 1 \
+                    and (segs[-1].upper() in self.ukeys or segs[-1] in self.gd):
+                return True
+            if segs[0] in ("steps", "needs") and t in self.ghout:
+                return True
+        return False
+
+    # (7) code positions, (8) command words, (2) (3) (4)
+    def resolve(self, c, words):
+        """(8)(a): skip the exec-like prefixes; the index of the command word in words."""
+        j = 0
+        opt = lambda k: k < len(words) and (words[k].lit() or "").startswith("-")
+        while j < len(words):
+            w = words[j].lit()
+            if w in ("exec", "builtin", "nohup", "setsid", "sudo") or \
+                    (w == "command" and not (j + 1 < len(words) and words[j + 1].lit() in ("-v", "-V"))):
+                j += 1
+                while opt(j):
+                    j += 1 + (words[j].lit() in ("-u", "-g"))
+            elif w == "env":
+                j += 1
+                while j < len(words):
+                    x = words[j].lit()
+                    if x in ("-i", "-"):
+                        j += 1
+                    elif x == "-u":
+                        j += 2
+                    elif lead_assign(words[j]):
+                        c.assigns.append(split_assign(words[j]))
+                        j += 1
+                    else:
+                        break
+            elif w in ("timeout", "chroot"):
+                j += 1
+                while opt(j):
+                    j += 1 + (words[j].lit() in ("-s", "-k"))
+                j += 1  # DURATION / ROOT
+            elif w == "nice":
+                j += 1 + 2 * (j + 1 < len(words) and words[j + 1].lit() == "-n")
+            elif w == "runuser" and not any(x.lit() == "-c" for x in words[j:]):
+                k = next((k for k in range(j, len(words)) if words[k].lit() == "--"), None)
+                j = k + 1 if k is not None else len(words)
+            elif w == "xargs":
+                j += 1
+                while opt(j):
+                    j += 1 + (words[j].lit() in ("-n", "-I", "-P", "-d", "-L", "-s", "-a", "-E"))
+            else:
+                return j
+        return j
+
+    def code_positions(self):
+        todo = True
+        while todo:
+            todo = False
+            for f in self.files:
+                for c in f.cmds:
+                    if not getattr(c, "headed", False):
+                        c.headed = True
+                        self.head(f, c)
+            self.wrappers()
+            for f in self.files:
+                for c in list(f.cmds):
+                    if not getattr(c, "seen", False):
+                        c.seen = todo = True
+                        self.command(f, c)
+
+    def head(self, f, c):
+        """The command word after the exec-like prefixes (c.cw, c.pname)."""
+        for _, val in c.assigns:
+            for p in flat(val.parts):
+                if p[0] == "Q" and DOLLAR.search(p[1]):
+                    f.stop(p[2], "quoted text with a $ form assigned")
+        if c.kind != "cmd" or not c.words:
+            return
+        j = c.cw = self.resolve(c, c.words)
+        if j < len(c.words):
+            self.cmdword(f, c, c.words[j])
+            c.pname = (c.words[j].lit() or "").rsplit("/", 1)[-1] or None
+
+    def command(self, f, c):
+        """The arguments; a wrapper call (8)(b) is read as the command it forwards."""
+        if c.kind != "cmd" or c.cw >= len(c.words):
+            return
+        name, args = c.pname, c.words[c.cw + 1:]
+        if name in self.wrap:
+            pos = c.cw + self.wrap[name]
+            if pos >= len(c.words):
+                return
+            self.cmdword(f, c, c.words[pos])
+            rest = c.words[pos:]
+            j = self.resolve(c, rest)
+            if j >= len(rest):
+                return
+            if j:
+                self.cmdword(f, c, rest[j])
+            name, args = (rest[j].lit() or "").rsplit("/", 1)[-1] or None, rest[j + 1:]
+            c.fwdprog = (name or "<computed>", args)  # a computed forwarded word (an I row) runs a program outside
+        if name == "eval":
+            f.stop(c.line, "eval")
+        if name == "ov" and (not args or args[0].lit() is None):
+            f.stop(c.line, "ov with a computed name")
+        self.names(f, c, name, args)
+        if name == "find":
+            for k, a in enumerate(args[:-1]):
+                if a.lit() in ("-exec", "-execdir"):
+                    self.cmdword(f, c, args[k + 1])
+        code, skip = None, set()
+        if name == "trap" and args:
+            code = ("sh", 0)
+        elif name in SHELLS:
+            for k, a in enumerate(args):
+                x = a.lit() or ""
+                if x.startswith("-") and not x.startswith("--") and "c" in x[1:]:
+                    code = ("sh", k + 1) if k + 1 < len(args) else None
+                    break
+                if x.startswith("-") and not x.startswith("--") and "s" in x[1:]:
+                    code = ("sh-hd", None)
+                    break
+            if not args:
+                code = ("sh-hd", None)
+        elif name in ("su", "runuser"):
+            code = next((("sh", k + 1) for k, a in enumerate(args[:-1]) if a.lit() == "-c"), None)
+        elif name in PYS:
+            for k, a in enumerate(args):
+                if a.lit() == "-c" and k + 1 < len(args):
+                    code = ("py", k + 1)
+                    break
+                if a.lit() == "-":
+                    code = ("py-hd", None)
+                    break
+        if name in TOOLS:
+            skip = set(range(len(args)))
+        elif name == "printf":
+            skip = {2} if args and args[0].lit() == "-v" else {0}
+        for k, a in enumerate(args):
+            prev = args[k - 1].lit() if k else None
+            if (name == "find" and prev == "-printf") or (name == "dpkg-query" and (prev in ("-f", "--showformat") or
+                                              re.match(r"(-f|--showformat)=", (a.parts[0][1] if a.parts and a.parts[0][0] == "L" else "")))) \
+                    or (name == "date" and (a.lit() or "").startswith("+")):
+                skip.add(k)
+        hds = [r[3] for r in c.redirs if r[3]]
+        if code and code[0] in ("sh", "py"):
+            w = args[code[1]]
+            skip.add(code[1])
+            if w.lit() is None:
+                f.stop(c.line, f"{name}: code word not literal")
+            else:
+                q = [p for p in flat(w.parts) if p[0] == "Q"]
+                line = q[0][2] if q else w.line
+                if code[0] == "sh":
+                    f.shell(w.lit(), line, c)
+                else:
+                    self.pycode(f, w.lit(), line)
+        elif code and hds:
+            for h in hds:
+                if not h["quoted"]:
+                    f.stop(c.line, f"unquoted heredoc to {name}")
+                elif code[0] == "sh-hd":
+                    f.shell(h["text"], h["line"], c)
+                else:
+                    self.pycode(f, h["text"], h["line"])
+            hds = []
+        for k, a in enumerate(args):
+            if k not in skip:
+                for p in flat(a.parts):
+                    if p[0] == "Q" and (DOLLAR.search(p[1]) or name in STOPPROG):
+                        f.stop(p[2], f"quoted text given to {name}")
+        for h in hds:
+            if h["quoted"] and (DOLLAR.search(h["text"]) or name in STOPPROG):
+                f.stop(c.line, f"quoted heredoc with a $ form given to {name}")
+        if name in STOPPROG and any(a.lit() in ("-e", "-c") for a in args):
+            f.stop(c.line, f"code given to {name}")
+
+    def cmdword(self, f, c, w):
+        """(2): a literal, "$@", or a script-relative path with a literal rest."""
+        if w.lit() is not None:
+            return
+        sig = [p for p in flat(w.parts) if not (p[0] == "L" and p[1] == "")]
+        if len(sig) == 1 and sig[0][0] == "V" and sig[0][1] == "@" and not sig[0][2]:
+            c.atcmd = True
+            return
+        base = sig[0] if sig and sig[0][0] == "V" else None
+        if base and ((base[1] in ("_here", "_repo", "R") and not base[2]) or
+                     (base[1] == "BASH_SOURCE" and base[2] == "%" and base[5] == "0")) \
+                and len(sig) > 1 and all(p[0] in ("L", "E", "Q") for p in sig[1:]) and sig[1][1].startswith("/"):
+            return
+        f.stop(w.line, "command word not literal")
+
+    def names(self, f, c, name, args):
+        """(3): the NAME operands of the name-taking builtins are literal."""
+        def need(w, what):
+            if lead_assign(w):
+                c.assigns.append(split_assign(w))
+            elif w.lit() is None or not IDENT.match(w.lit()):
+                f.stop(c.line, f"{what}: computed name")
+        if name in ("declare", "typeset", "local", "export", "readonly"):
+            for a in args:
+                x = a.lit()
+                if x and x[0] in "-+":
+                    if "n" in x[1:] and name != "export":
+                        f.stop(c.line, f"{name} {x}")
+                    continue
+                need(a, name)
+        elif name == "unset":
+            for a in args:
+                if not (a.lit() or "").startswith("-"):
+                    need(a, name)
+        elif name in ("read", "mapfile", "readarray"):
+            takes = {"-d", "-p", "-t", "-u", "-n", "-N", "-i"} if name == "read" else \
+                {"-d", "-n", "-O", "-s", "-u", "-C", "-c"}
+            k = 0
+            while k < len(args):
+                x = args[k].lit()
+                if x == "-a" and name == "read" and k + 1 < len(args):
+                    need(args[k + 1], name)
+                    k += 2
+                elif x in takes:
+                    k += 2
+                elif x and x.startswith("-"):
+                    k += 1
+                else:
+                    need(args[k], name)
+                    k += 1
+        elif name == "let":
+            for a in args:
+                if a.lit() is None:
+                    f.stop(c.line, "let: computed expression")
+                else:
+                    c.arith.append(a.lit())
+        elif name == "getopts" and len(args) > 1:
+            need(args[1], name)
+        elif name == "printf" and len(args) > 1 and args[0].lit() == "-v":
+            need(args[1], "printf -v")
+        elif name == "wait":
+            for k, a in enumerate(args[:-1]):
+                if a.lit() == "-p":
+                    need(args[k + 1], "wait -p")
+        if name in ("test", "[", "[["):
+            for k, a in enumerate(args[:-1]):
+                if a.lit() == "-v":
+                    need(args[k + 1], f"{name} -v")
+
+    def pycode(self, f, text, line, fatal=False):
+        try:
+            f.py.append((ast.parse(text), line - 1))
+        except SyntaxError as e:
+            if fatal:
+                raise Fatal(f"{f.rel}:{e.lineno}: Python does not parse: {e.msg}")
+            f.stop(line, f"Python code does not parse: {e.msg}")
+
+    # (8)(b) wrappers, "$@" forwarders, predicates
+    def wrappers(self):
+        """A wrapper = a function running "$@" as a command; its forwarded index = 1 + the shifts before it. A shift
+        in a branch, a loop or with a computed count before that "$@" stops (only there: it moves the index)."""
+        self.funcs, self.wrap = {}, {}
+        for f in self.files:
+            for c in f.cmds:
+                if c.func:
+                    self.funcs.setdefault(c.func, []).append((f, c))
+        for fn, body in self.funcs.items():
+            body.sort(key=lambda fc: fc[1].line)
+            shifts, bad = 0, None
+            for f, c in body:
+                if c.pname == "shift" and c.func == fn:
+                    a = c.words[c.cw + 1:]
+                    n = a[0].lit() if a else "1"
+                    if c.ctrl or c.loop or not (n or "").isdigit():
+                        bad = bad or (f, c.line)
+                    else:
+                        shifts += int(n)
+                if c.atcmd:
+                    if bad:
+                        bad[0].stop(bad[1], "shift in a branch, a loop or with a computed count")
+                        self.wrap.pop(fn, None)
+                        break
+                    self.wrap[fn] = 1 + shifts
+
+    def structure(self):
+        for _ in range(3):
+            for fn, body in self.funcs.items():
+                for f, c in body:
+                    prog = c.fwdprog[0] if c.fwdprog else c.pname
+                    if c.kind == "cmd" and prog and prog not in FS | BUILTIN | MSG and \
+                            (prog not in self.funcs or prog in self.wrap or prog in self.fwd) and \
+                            any(p[0] == "V" and p[1] == "@" for w in c.words[c.cw + 1:] for p in flat(w.parts)):
+                        self.fwd.add(fn)
+
+    # the taint fixpoint
+    def taint(self):
+        self.ident_assigned = set()
+        for f in self.files:
+            for c in f.cmds:
+                for name, val in c.assigns:
+                    if val.lit() is not None and IDENT.match(val.lit()):
+                        self.ident_assigned.add(name)
+        for _ in range(20):
+            before = self.size()
+            for f in self.files:
+                for kind, name, val in f.outputs:
+                    if any(self.expr_taint(m) for m in re.findall(r"\$\{\{(.*?)\}\}", val, re.DOTALL)):
+                        (self.gd.add(name) if kind == "env" else self.ghout.add(f"{kind}.{name}"))
+                for c in f.cmds:
+                    gated = any(self.g_row(f, g) for g in c.ctrl)
+                    for name, val in c.assigns:
+                        arr = val.parts and val.parts[-1][0] == "ARR"
+                        t = ("D" if any(self.wtaint(f, e, c.func) for e in val.parts[-1][1]) else None) if arr \
+                            else self.wtaint(f, val, c.func)
+                        self.mark(f, name, "D" if gated else t)
+                    if c.kind == "for" and c.var and (gated or any(self.wtaint(f, w, c.func) for w in c.words)):
+                        self.mark(f, c.var, "D")
+                    if c.kind == "cmd" and c.pname:
+                        callee, args = c.fwdprog if c.fwdprog else (c.pname, c.words[c.cw + 1:])
+                        if callee in self.funcs:
+                            for n, a in enumerate(args, 1):
+                                if self.wtaint(f, a, c.func) == "D":
+                                    self.fd.add(f"{callee}:{n}")
+                        if c.step and any(any(v[1] == "GITHUB_OUTPUT" for v in vparts(r[2].parts))
+                                          for r in c.redirs):
+                            for a in args:
+                                m = re.match(r"([\w-]+)=", "".join(p[1] for p in flat(a.parts)
+                                                                   if p[0] in ("L", "E", "Q")))
+                                if m and (gated or self.wtaint(f, a, c.func)):
+                                    self.ghout.add(f"steps.{c.step}.outputs.{m.group(1)}")
+                    if c.func and c.func not in self.pred and self.g_row(f, c):
+                        self.pred.add(c.func)
+                for tree, _ in f.py:
+                    for node in ast.walk(tree):
+                        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.For, ast.comprehension, ast.NamedExpr)):
+                            val = getattr(node, "value", None) or getattr(node, "iter", None)
+                            if val is not None and (self.py_t(f, val) or self.py_litset(val)):
+                                for t in (node.targets if isinstance(node, ast.Assign) else [node.target]):
+                                    f.local_d.update(n.id for n in ast.walk(t) if isinstance(n, ast.Name))
+            if self.size() == before:
+                return
+
+    def size(self):
+        return (len(self.gd), len(self.gp), len(self.fd), len(self.ghout), len(self.pred),
+                sum(len(f.local_d) + len(f.local_p) for f in self.files))
+
+    def mark(self, f, name, t):
+        if t:
+            up = name == name.upper()
+            ((self.gd if up else f.local_d) if t == "D" else (self.gp if up else f.local_p)).add(name)
+
+    def g_row(self, f, c):
+        if c.kind == "case":
+            return bool(c.words) and bool(self.wtaint(f, c.words[0], c.func))
+        if c.kind == "pat":
+            lits = [w.lit() for w in c.words]
+            if any(x in self.ident for x in lits):
+                return True
+            subj = c.case.words[0] if c.case and c.case.words else None
+            return bool(subj and self.wtaint(f, subj, c.func)) and lits != ["*"]
+        if c.kind == "arith":
+            return c.cond and self.arith_reads(f, c.text, c.func)
+        if c.kind != "cmd" or not c.pname:
+            return False
+        args = c.words[c.cw + 1:]
+        ts = [self.wtaint(f, a, c.func) for a in args]
+        if c.pname in ("[", "[[", "test"):
+            return "D" in ts or any(a.lit() in self.ident for a in args) or \
+                ("P" in ts and any(a.lit() in ("=", "==", "!=", "=~") for a in args))
+        return c.cond and c.pname not in MSG and ("D" in ts or c.pname in self.pred)
+
+    def arith_reads(self, f, text, func):
+        self.cur_func = func
+        return any(self.tname(f, n) == "D" for n in re.findall(r"(?<![\w])\$?\{?([A-Za-z_]\w*)", text))
+
+    # Python
+    def py_t(self, f, e):
+        for n in ast.walk(e):
+            if isinstance(n, ast.Name) and (n.id.upper() in self.ukeys or n.id in f.local_d):
+                return True
+            if isinstance(n, ast.Attribute) and n.attr.upper() in self.ukeys:
+                return True
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value in self.keys:
+                return True
+        return False
+
+    def py_ident(self, e):
+        return any(isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value in self.ident
+                   for n in ast.walk(e))
+
+    def py_litset(self, e):
+        return isinstance(e, (ast.Tuple, ast.List, ast.Set, ast.Dict)) and self.py_ident(e)
+
+    def py_rows(self, f, tree, off, add):
+        for node in ast.walk(tree):
+            tests = []
+            if isinstance(node, (ast.If, ast.While, ast.IfExp, ast.Assert)):
+                tests = [node.test]
+            elif isinstance(node, ast.comprehension):
+                tests = list(node.ifs)
+            elif isinstance(node, ast.Match):
+                tests = [node.subject]
+                for case in node.cases:
+                    for p in ast.walk(case.pattern):
+                        if isinstance(p, ast.MatchValue) and self.py_ident(p.value):
+                            add("G", p.lineno + off)
+            elif isinstance(node, (ast.Compare, ast.BoolOp)):
+                tests = [node]
+            for t in tests:
+                if self.py_t(f, t) or self.py_ident(t):
+                    add("G", t.lineno + off)
+            if isinstance(node, (ast.Assign, ast.AnnAssign, ast.For)):
+                val = getattr(node, "value", None) or getattr(node, "iter", None)
+                if val is not None and self.py_litset(val):
+                    add("L", node.lineno + off)
+            if isinstance(node, ast.Call):
+                fn = node.func
+                fname = fn.id if isinstance(fn, ast.Name) else fn.attr if isinstance(fn, ast.Attribute) else None
+                owner = fn.value.id if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) else None
+                if (isinstance(fn, ast.Name) and fname in PY_STOP) or (owner, fname) == ("importlib", "import_module"):
+                    f.stop(node.lineno + off, f"Python {fname}()")
+                if isinstance(fn, ast.Name) and fname in ("getattr", "setattr", "delattr", "hasattr") and \
+                        not (len(node.args) > 1 and isinstance(node.args[1], ast.Constant)
+                             and isinstance(node.args[1].value, str)):
+                    f.stop(node.lineno + off, f"Python {fname}() with a computed name")
+                if owner == "subprocess" or (owner, fname) == ("os", "system"):
+                    a0 = node.args[0] if node.args else None
+                    if not (isinstance(a0, ast.Constant) or (isinstance(a0, (ast.List, ast.Tuple)) and a0.elts
+                                                             and isinstance(a0.elts[0], ast.Constant))):
+                        f.stop(node.lineno + off, f"Python {owner}.{fname}() with a computed command")
+                    elif any(self.py_t(f, a) for a in node.args):
+                        add("S", node.lineno + off)
+
+    # rows
+    def rows(self):
+        out, probes = {}, {}
+        enum = re.compile(r"(?<![\w./])(" + "|".join(sorted(map(re.escape, self.envs))) + r")(?![\w/-])")
+        for f in self.files:
+            def add(kind, line, f=f):
+                cur = out.get((f.rel, line))
+                if cur is None or "IGLXS".index(kind) < "IGLXS".index(cur):
+                    out[(f.rel, line)] = kind
+            for n, ln in enumerate(f.lines, 1):
+                s = ln.strip()
+                if s and not s.startswith("#"):
+                    if len(set(enum.findall(ln))) >= 2:
+                        add("L", n)
+                    if f.kind != "text" and PROBE.search(ln):
+                        probes[(f.rel, n)] = "P"
+            for c in f.cmds:
+                self.cmd_rows(f, c, add)
+            for tree, off in f.py:
+                self.py_rows(f, tree, off, add)
+            for line, expr in f.yml_if:
+                if self.expr_taint(expr):
+                    add("G", line)
+            for line, val in f.yml_ctl:
+                if "matrix." in val or any(self.expr_taint(m) for m in re.findall(r"\$\{\{(.*?)\}\}", val, re.DOTALL)):
+                    add("S", line)
+        return out, probes
+
+    def cmd_rows(self, f, c, add):
+        msg = c.pname in MSG
+        if self.g_row(f, c):
+            add("G", c.line)
+        if c.kind == "for" and c.words and all(w.lit() in self.ident for w in c.words):
+            add("L", c.line)
+        words = c.words + [a[1] for a in c.assigns] + [r[2] for r in c.redirs] + \
+            [Word(r[3]["parts"], r[3]["line"]) for r in c.redirs if r[3]]
+        texts = ([c.text] if c.kind == "arith" else []) + c.arith
+        for w in words:
+            if not msg:
+                for v in vparts(w.parts):
+                    self.cur_func = c.func
+                    if v[2] in XOPS and self.tname(f, v[1]) == "D":
+                        add("X", v[3])
+            for p in subparts(w.parts):
+                if p[0] == "A":
+                    texts.append(p[1])
+                    if not msg and self.arith_reads(f, p[1], c.func):
+                        add("X", p[2])
+        for name, val in c.assigns:
+            if name.upper() in self.ukeys and any(v[2] in XOPS for v in vparts(val.parts)):
+                add("X", c.line)
+        if (c.kind == "arith" and self.arith_reads(f, c.text, c.func)) or \
+                any(self.arith_reads(f, t, c.func) for t in c.arith):
+            add("X", c.line)
+        for t in texts:  # (9)
+            for n in re.findall(r"(?<![\w$])([A-Za-z_]\w*)", t):
+                if n in self.ident_assigned:
+                    f.stop(c.line, f"arithmetic name {n} holds a name")
+        if c.kind == "cmd" and c.pname and not msg:
+            prog, args = c.fwdprog if c.fwdprog else (c.pname, c.words[c.cw + 1:])
+            if (prog not in self.funcs or prog in self.fwd) and prog not in FS | BUILTIN | MSG and \
+                    any(self.wtaint(f, a, c.func) for a in args):
+                add("S", c.line)
+
+    def result(self, data):
+        out, probes = self.rows()
+        irows = {(rel, t) for k, _, rel, t in data if k == "I"}
+        stops = []
+        byrel = {f.rel: f for f in self.files}
+        for f in self.files:
+            for line, form in f.stops:
+                text = f.lines[line - 1].strip() if 0 < line <= len(f.lines) else ""
+                if (f.rel, text) in irows:
+                    out[(f.rel, line)] = "I"
+                else:
+                    stops.append(f"STOP {f.rel}:{line}: {form}")
+        rows = [(k, rel, n, byrel[rel].lines[n - 1].strip()) for (rel, n), k in out.items()]
+        rows += [("P", rel, n, byrel[rel].lines[n - 1].strip()) for (rel, n) in probes if (rel, n) not in out]
+        return sorted(rows, key=lambda r: (r[1], r[2])), sorted(set(stops))
+
+
+def scalars(node):
+    if isinstance(node, yaml.ScalarNode):
+        yield node
+    elif isinstance(node, (yaml.SequenceNode, yaml.MappingNode)):
+        for n in node.value:
+            yield from scalars(n[1] if isinstance(n, tuple) else n)
+
+
+def variant_envs(root) -> dict:
     """{variant name: its env's {key: value}} for config/<variant>.env (the env files that set VARIANT=)."""
     out = {}
-    for env in sorted((ROOT / "config").glob("*.env")):
+    for env in sorted((root / "config").glob("*.env")):
         kv = dict(ln.split("=", 1) for ln in env.read_text().splitlines() if re.match(r"^[A-Z_][A-Z0-9_]*=", ln))
         if "VARIANT" in kv:
             out[kv["VARIANT"]] = kv
     return out
 
 
-def keys() -> set:
-    out = {k for kv in variant_envs().values() for k in kv}
-    for path in files():
-        for ln in path.read_text(errors="replace").splitlines():
-            m = ARM_SETS.match(ln)
-            if m:
-                out.update(a.split("=", 1)[0] for a in m.group(1).split())
-    return out
-
-
-def files() -> list:
+def files(root) -> list:
     out = []
     for top in SCAN:
-        for p in sorted((ROOT / top).rglob("*")):
+        for p in sorted((root / top).rglob("*")):
             if p.is_file() and b"\0" not in p.read_bytes()[:4096]:
                 out.append(p)
     return out
 
 
-def word(names) -> str:
-    return r"(?:" + "|".join(sorted(map(re.escape, names))) + r")"
-
-
-def code_lines(path: pathlib.Path) -> list:
-    return [(n, ln) for n, ln in enumerate(path.read_text(errors="replace").splitlines(), 1)
-            if ln.strip() and not ln.lstrip().startswith("#")]
-
-
-def gate_re(names: set, bare: bool) -> re.Pattern:
-    k = word(names)
-    ref = r"\$\{?" + k + r"\b(?:[:#%^,][^}]*)?\}?\"?"
-    forms = [ref + r"\s+" + OP + r"\s",                 # [ "$K" = x ]
-             r"\s" + OP + r"\s+\"?" + ref,              # [ x = "$K" ]
-             r"(?:\[\[?|\btest)\s+!?\s*-[nz]\s+\"?" + ref,  # [ -z "$K" ]
-             r"\bcase\s+\"?" + ref]                     # case "$K" in
-    if bare:  # Python and workflow expressions name keys without a `$`
-        forms += [r"\b" + k + r"\b\s*(?:==|!=|\bin\b|\bnot\s+in\b)",   # K == "x"
-                  r"(?:==|!=)\s*\b" + k + r"\b",                          # "x" == K
-                  r"\b(?:if|elif|and|or|not)\s+" + k + r"\b"]             # if K: / if not K:
-    return re.compile("|".join(forms), re.I)
-
-
-def is_alias(rhs: str, names: set, bare: bool) -> bool:
-    key = re.compile(r"^" + word(names) + r"$", re.I)
-    if gate_re(names, bare).search(rhs):
-        return True
-    if bare:
-        exprs = re.findall(r"\$\{\{(.*?)\}\}", rhs)
-        env = re.search(r"environ(?:\.get\(|\[)\s*[\"']([A-Za-z_]\w*)[\"']", rhs)
-        return (bool(env) and bool(key.match(env.group(1)))) or (
-            bool(exprs) and all(any(key.match(w) for w in re.findall(r"\w+", e)) for e in exprs))
-    refs = [r for r in re.findall(r"\$\{?([A-Za-z_]\w*)", rhs)]
-    return bool(refs) and all(key.match(r) for r in refs)
-
-
-def gates(path: pathlib.Path, base: set, enum: re.Pattern) -> list:
-    lines = code_lines(path)
-    bare = path.suffix in (".py", ".yml", ".yaml")
-    names, funcs = set(base), set()
-    for _ in range(2):  # an alias of an alias (VARIANT -> variant -> desktop) needs a second pass
-        for _, ln in lines:
-            f = FUNC.match(ln)
-            if f:
-                if gate_re(names, bare).search(f.group(2)):
-                    funcs.add(f.group(1))
-                continue
-            for seg in ([ln] if path.suffix == ".py" else ln.split(";")):
-                a = ASSIGN.match(seg)
-                if a and not a.group(2).startswith("=") and is_alias(a.group(2), names, bare):
-                    names.add(a.group(1))
-    gate = gate_re(names, bare)
-    call = re.compile(r"\b" + word(funcs) + r"\b") if funcs else None
-    rel = path.relative_to(ROOT).as_posix()
+def load_list(root):
     out = []
-    for n, ln in lines:
-        if gate.search(ln) or (call and call.search(ln)) or len(set(enum.findall(ln))) >= 2:
-            out.append((f"{rel}|{ln.strip()}", f"{rel}:{n}"))
+    for ln in (root / LIST).read_text().splitlines():
+        if ln and not ln.startswith("#"):
+            row = ln.split("|", 3)
+            if len(row) != 4 or row[0] not in ("G", "L", "X", "S", "I") or not row[1].strip():
+                raise Fatal(f"{LIST}: not a `KIND|holder|file|text` row with a holder: {ln}")
+            out.append(tuple(row))
     return out
 
 
-def census() -> list:
-    base = keys()
-    enum = re.compile(r"(?<![\w./])" + word(variant_envs()) + r"(?![\w/-])")
-    return sorted(g for p in files() for g in gates(p, base, enum))  # (file|text, file:line); equal lines = two gates
+def check(root, quiet=False):
+    """0 = the tree matches the list, 1 = it does not, 2 = a stop or a parse failure."""
+    say = (lambda *a: None) if quiet else print
+    try:
+        data = load_list(root)
+        rows, stops = Scan(root).result(data)
+    except Fatal as e:
+        say(f"FATAL {e}")
+        return 2
+    say("== variant/platform decisions (generated) = the reviewed list (tests/data/variant-gates.txt) ==")
+    if stops:
+        for s in stops:
+            say(f"  {s}")
+        say("  FAIL: a form the scan does not follow (change the code, or review the line as an I row)")
+        return 2
+    tree = Counter((k, rel, t) for k, rel, _, t in rows if k != "P")
+    listed = Counter((k, rel, t) for k, _, rel, t in data)
+    if tree == listed:
+        say(f"  ok: {sum(tree.values())} rows, each reviewed")
+        return 0
+    say("  FAIL: the tree's rows differ from the reviewed list (< tree only, > list only):")
+    for k, rel, t in sorted((tree - listed).elements()):
+        say(f"    < {k}|{rel}|{t}")
+    for k, rel, t in sorted((listed - tree).elements()):
+        say(f"    > {k}|{rel}|{t}")
+    return 1
+
+
+def self_test(root):
+    """Each line `expect|file|op|text` of the mutant list on a fresh copy (op + appends a line, ~ replaces
+    `old => new` once, - deletes a line; \\n = newline); expect 0 green, 1 a row differs, 2 a stop."""
+    bad, cases = 0, [None] + [ln for ln in (root / MUTANTS).read_text().splitlines()
+                              if ln and not ln.startswith("#")]
+    with tempfile.TemporaryDirectory(prefix="variant-gates-") as tmp:
+        for ln in cases:
+            d = pathlib.Path(tmp) / "t"
+            shutil.rmtree(d, ignore_errors=True)
+            for top in SCAN + ("config",):
+                shutil.copytree(root / top, d / top)
+            (d / "tests/data").mkdir(parents=True)
+            shutil.copy(root / LIST, d / LIST)
+            want = 0
+            if ln is not None:
+                want, rel, op, text = ln.split("|", 3)
+                want, text, p = int(want), text.replace("\\n", "\n"), d / rel
+                s = p.read_text()
+                if op == "+":
+                    s += ("" if s.endswith("\n") else "\n") + text + "\n"
+                elif op == "~" and s.count(text.split(" => ", 1)[0]) == 1:
+                    s = s.replace(*text.split(" => ", 1))
+                elif op == "-" and [x.strip() for x in s.split("\n")].count(text.strip()) == 1:
+                    s = "\n".join(x for x in s.split("\n") if x.strip() != text.strip())
+                else:
+                    print(f"  SETUP: {ln}")
+                    bad += 1
+                    continue
+                p.write_text(s)
+            got = check(d, quiet=True)
+            if got != want:
+                bad += 1
+                print(f"  WRONG want={want} got={got}: {ln or 'the unchanged copy'}")
+    print(f"== variant-gates self-test: {len(cases)} cases, {bad} wrong ==")
+    return 1 if bad else 0
 
 
 def main() -> int:
-    found = census()
     if sys.argv[1:] == ["--print"]:
-        by_place = sorted(found, key=lambda g: (g[1].rsplit(":", 1)[0], int(g[1].rsplit(":", 1)[1])))
-        print("\n".join(f"{at}|{text.split('|', 1)[1]}" for text, at in by_place))
-        return 0
-    tree = [text for text, _ in found]
-    print("== config-key gates (generated census) = the reviewed list (tests/data/variant-gates.txt) ==")
-    listed = sorted(ln for ln in LIST.read_text().splitlines() if ln and not ln.startswith("#"))
-    if tree == listed:
-        print(f"  ok: {len(tree)} gates, each reviewed")
-        return 0
-    print("  FAIL: the tree's gates differ from the reviewed list (< tree only, > list only):")
-    for g in sorted((Counter(tree) - Counter(listed)).elements()):
-        print(f"    < {g}")
-    for g in sorted((Counter(listed) - Counter(tree)).elements()):
-        print(f"    > {g}")
-    return 1
+        try:
+            try:
+                data = load_list(HERE)
+            except Fatal:
+                data = []
+            rows, stops = Scan(HERE).result(data)
+        except Fatal as e:
+            print(f"FATAL {e}")
+            return 2
+        for k, rel, line, t in rows:
+            print(f"{k}|{rel}:{line}|{t}")
+        for s in stops:
+            print(s)
+        return 2 if stops else 0
+    if sys.argv[1:] == ["--self-test"]:
+        return self_test(HERE)
+    return check(HERE)
 
 
 if __name__ == "__main__":

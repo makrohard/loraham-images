@@ -41,9 +41,11 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   device-suffix derivation being identical in `lhpc-firstboot` and `lhpc-recovery-ap`; the
   per-platform builder values + size cap, the Pi `image.env` text against `tests/golden/`, the pc
   prebuilt-binary check and the regulatory-domain step per platform (`tests/platform.sh`); the seal's account, platform and
-  network checks on fixture roots (`tests/seal-asserts.sh`); and every branch on a variant or
-  platform config key in the builder, overlay and workflows being a reviewed one
-  (`tests/variant-gates.py` against `tests/data/variant-gates.txt`)
+  network checks on fixture roots (`tests/seal-asserts.sh`); and every condition and every option
+  passed to another program in the builder, overlay and workflows that reads a variant or platform
+  config key or value being a reviewed row with its holder (`tests/variant-gates.py` against
+  `tests/data/variant-gates.txt`; a form the scan does not follow (eval, indirect names, computed
+  strings, computed command words, code strings) fails the scan unless its line is a reviewed row)
 - final compressed size ≤ the platform's cap (hard, fail-closed): 2 GiB (2147483648 bytes) on `pi`,
   1.9 GB (1900000000 bytes, GB = 10^9) on `pc`; a **soft warning** fires below 250 MiB of headroom
 

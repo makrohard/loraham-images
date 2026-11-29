@@ -100,6 +100,7 @@ bash tests/platform.sh || exit 1
 bash tests/provision-gates.sh || exit 1
 
 python3 tests/variant-gates.py || exit 1
+python3 tests/variant-gates.py --self-test || exit 1
 
 echo "== variant envs: the values the builder reads from config/<variant>.env =="
 # $1 = variant, $2 = key -> the value load_env sets (empty when unset)

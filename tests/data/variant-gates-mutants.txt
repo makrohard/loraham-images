@@ -1,0 +1,93 @@
+# Self-test of tests/variant-gates.py (--self-test, run by tests/static.sh): each line `expect|file|op|text` is applied
+# to a fresh copy of the tree (op + appends the text as a line, ~ replaces `old => new` once, - deletes the line
+# equal to text; \n = a newline) and the scan must exit `expect`: 0 = matches the list, 1 = a row differs, 2 = a stop
+# or a parse failure. The unchanged copy must exit 0.
+# G0 mutants (one line appended; 1 = a new row, 0 = no row, 2 = parse failure)
+1|builder/lib.sh|+|[[ "$VARIANT" =~ ^pc ]] && x=1
+1|.github/workflows/build-images.yml|~|      - name: Assert native arm64 runner =>       - name: Assert native arm64 runner\n        if: startsWith(inputs.variant, 'pc')
+1|builder/lib.sh|+|mfc(){ case "$1" in pc) : ;; esac; }
+1|builder/lib.sh|+|[ "$(dpkg --print-architecture)" = amd64 ] && :
+0|builder/lib.sh|+|command -v raspi-config >/dev/null || die x
+0|builder/lib.sh|+|[ -d /sys/class/net/wlan0 ] && :
+1|overlay/usr/local/sbin/lhpc-firstboot|+|lhpc webserver proxy x --mode "$PROXY_MODE"
+1|.github/workflows/build-images.yml|~|      - name: Assert native arm64 runner =>       - name: Assert native arm64 runner\n        continue-on-error: ${{ matrix.optional }}
+1|builder/lib.sh|+|X=${SSH_ENABLE:-on}
+1|builder/lib.sh|+|args+=(${BOOTSTRAP_GUI:+--x})
+1|builder/signature.py|+|for w in ("lite", "desktop"): pass
+1|builder/lib.sh|+|xx="$(echo "$VARIANT")"; [ "$xx" = 1 ] && :
+1|builder/signature.py|+|match v:\n    case "pc": pass
+2|builder/signature.py|+|match v:
+0|builder/lib.sh|+|cp "$ROOT/etc/$VARIANT.conf" /x
+0|builder/lib.sh|+|say "building $VARIANT"
+0|builder/lib.sh|+|# [ "$VARIANT" = lite ]
+# v19 mutants V1-V4 V6-V14 + controls K1-K3
+1|overlay/usr/local/sbin/lhpc-firstboot|+|[ "$VARIANT" = lite ] && :
+1|tests/data/variant-gates.txt|-|G|OPEN: non-desktop no-op gate; no test runs slim.sh|builder/slim.sh|if [ "$VARIANT" != "desktop" ]; then
+1|builder/build.sh|+|[ "${WIFI_MODE:-}" = off ] && :
+1|builder/check-composition.py|+|if variant != "lite":\n    pass
+1|overlay/usr/local/sbin/lhpc-firstboot|+|[ "$EXPOSE" = ap ] && :
+1|builder/prune-releases.py|+|VARIANTS = ("lite", "pc-headless")
+1|builder/lib.sh|+|case "${PLATFORM:-pi}" in pc) FOO=1 ;; esac\n[ "${FOO:-}" = 1 ] && :
+1|builder/slim.sh|~|[ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continue => [ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continue\n[ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continue
+1|builder/build.sh|~|if [ "${PLATFORM:-pi}" = pi ]; then => if [ "${PLATFORM:-pi}" = pc ]; then
+1|builder/provision.sh|+|is_headless && :
+1|.github/workflows/build-images.yml|~|      - name: Assert native arm64 runner =>       - name: Assert native arm64 runner\n        if: matrix.variant == 'desktop'
+1|builder/check-composition.py|+|plat = os.environ.get("PLATFORM", "pi")\nif plat == "pc":\n    pass
+1|builder/lib.sh|+|[ "$p" = pc ] && :
+0|builder/build.sh|+|cp -a x "$OUT/logs-$VARIANT/" 2>/dev/null || true
+0|overlay/usr/local/sbin/lhpc-firstboot|+|# [ "$VARIANT" = lite ] && :
+0|builder/build.sh|+|install x "assets/desktop/a.desktop" "logs-lite/"
+# one STOP (2) + one control (0) per fail-closed position (0)-(9); controls that are tree lines run as the unchanged copy
+2|builder/lib.sh|+|X=1 "$fn"
+2|builder/lib.sh|+|echo "${x@Q}"
+0|builder/lib.sh|+|f9(){ local x="$1"; }
+2|builder/lib.sh|+|"$fn" x
+0|builder/build.sh|+|"$_here/seal.sh" "$ROOT"
+2|builder/lib.sh|+|declare "$n=1"
+0|builder/lib.sh|+|M["$k"]="$v"
+2|builder/lib.sh|+|eval "X=$VARIANT"
+0|builder/lib.sh|+|bash -c 'echo ok'
+2|builder/signature.py|+|getattr(o, name)
+0|builder/signature.py|+|getattr(r, "gui", False)
+2|.github/workflows/build-images.yml|~|      - name: Free disk + install build deps =>       - name: x\n        run: echo '${{ toJSON(matrix) }}'\n      - name: Free disk + install build deps
+2|builder/build.sh|+|cat > "$ROOT/usr/local/sbin/x" <<'EOF'\n[ "$VARIANT" = lite ]\nEOF
+1|builder/lib.sh|+|trap '[ "$VARIANT" = lite ] && x' EXIT
+2|overlay/usr/local/sbin/lhpc-firstboot|+|run_step x "$fn"
+1|builder/build.sh|+|(( GROW_MB > 0 ))
+# a reviewed I row whose line text changed by one character
+2|builder/provision.sh|~|as_op "$LHPC_BIN" status            > => as_op "$LHPC_BIN" status           >
+# the further stop rows (2), gate-in-code rows (1) and a control (0) of the earlier rounds, as data
+2|builder/lib.sh|+|x=VARIANT; [ "${!x}" = lite ]
+2|builder/lib.sh|+|declare -n r=VARIANT
+2|builder/lib.sh|+|f4(){ local -n r=PLATFORM; }
+2|builder/lib.sh|+|printf -v "$n" %s lite
+2|builder/lib.sh|+|[ "${M[$VARIANT]}" = y ]
+2|builder/lib.sh|+|bash -c "$CMD"
+2|.github/workflows/build-images.yml|~|      - name: Free disk + install build deps =>       - name: x\n        run: >\n          echo "$VARIANT"\n      - name: Free disk + install build deps
+2|overlay/usr/local/sbin/lhpc-firstboot|+|ov "$K"
+2|builder/lib.sh|+|read -r "$n"
+2|builder/lib.sh|+|unset "$n"
+2|builder/lib.sh|+|let "$n=1"
+2|builder/lib.sh|+|[[ -v "$n" ]]
+2|builder/build.sh|+|export "${key?}"
+2|builder/lib.sh|+|"step_$VARIANT"
+2|builder/signature.py|+|globals()[k]
+2|.github/workflows/build-images.yml|~|      - name: Free disk + install build deps =>       - name: x\n        run: echo '${{ github[matrix.k] }}'\n      - name: Free disk + install build deps
+2|builder/lib.sh|+|trap "$c" EXIT
+2|builder/lib.sh|+|python3 -c "$p"
+2|overlay/usr/local/sbin/lhpc-firstboot|+|run_step x "step_$VARIANT"
+2|builder/lib.sh|+|timeout 5 "$fn"
+2|builder/provision.sh|+|as_op "$X" y
+2|builder/lib.sh|+|env A=1 "$cmd"
+2|builder/lib.sh|+|perl -e '1'
+2|builder/lib.sh|+|echo `date`
+2|builder/lib.sh|+|bash -lc "$s"
+2|builder/lib.sh|+|echo "x
+2|builder/lib.sh|+|dash -c '[ "$VARIANT" = lite ]'
+2|builder/lib.sh|+|printf '%s' 'case $VARIANT in lite) x;; esac' >> f
+2|builder/lib.sh|+|IFS= read -r "$n"
+2|builder/slim.sh|+|prune_group l a "$d"
+1|builder/lib.sh|+|python3 -c 'import os; print(os.environ["VARIANT"] == "lite")'
+1|builder/lib.sh|+|python3 - <<'PY'\nimport os\nprint(os.environ["VARIANT"] == "lite")\nPY
+1|builder/provision.sh|+|as_op bash -lc '[ "$VARIANT" = lite ]'
+0|builder/build.sh|+|cp -a \\n  "$src" /x

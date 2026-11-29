@@ -100,3 +100,10 @@
 2|builder/signature.py|+|import subprocess as sp
 2|builder/signature.py|+|e = eval
 1|builder/check-composition.py|~|        problem = (f"GUI components are unavailable on DESKTOP " =>         zz = 1\n        if zz == 1: pass\n        problem = (f"GUI components are unavailable on DESKTOP "
+# R4 a row's text is its whole statement: an edit on a later line of a rowed statement changes the row (1), an I
+# statement's later line stops (2); a `\`-newline inside a word or inside double quotes joins too (0: same text)
+1|builder/lib.sh|~|EXCEEDS the cap of $CAP bytes => EXCEEDS a cap of $CAP bytes
+2|builder/provision.sh|~|COMPOSITION_REPORT="$COMP_JSON" \ => COMPOSITION_REPORT="$COMP_JSON" X=1 \
+1|builder/check-composition.py|~|row = {"stack": stack.id, "component": comp.id, "pin": pin, => row = {"stack": stack.id, "component": comp.id, "pin": pin, "x": 1,
+0|builder/lib.sh|~|-le "$CAP" ] \ => -le "$CAP"\\n ] \
+0|builder/lib.sh|~|die "final ${VARIANT:-image} asset => die "final \\n${VARIANT:-image} asset

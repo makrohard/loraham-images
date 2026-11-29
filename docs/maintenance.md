@@ -46,7 +46,7 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   config key or value being a reviewed row naming its holder, or `OPEN` for a known gap
   (`tests/variant-gates.py` against `tests/data/variant-gates.txt`; a form the scan does not follow
   (eval, indirect names, computed strings, computed command words, code strings it cannot read)
-  fails the scan unless its line is a reviewed row)
+  fails the scan unless its statement is a reviewed row)
 - final compressed size ≤ the platform's cap (hard, fail-closed): 2 GiB (2147483648 bytes) on `pi`,
   1.9 GB (1900000000 bytes, GB = 10^9) on `pc`; a **soft warning** fires below 250 MiB of headroom
 

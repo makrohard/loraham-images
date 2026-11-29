@@ -13,7 +13,9 @@ P (path) = a name holding a tainted word inside a longer word (`IMG="$OUT/$VARIA
 global, lower shell names and Python names per file; `$name` matches a key in any case. Python by `ast` (names and
 attributes matching a key, `os.environ["KEY"]`), workflows by `yaml.compose` (`${{ }}` contexts naming a key,
 step and job outputs, env names).
-ROWS (one per file and line; I > G > L > X > S):
+ROWS (one per statement, at its first line; I > G > L > X > S > P). R4: a row's text is its whole statement = its
+physical lines, trimmed and joined with one space (a shell `\\`-newline continuation, its `\\` dropped; a Python
+logical line):
   G condition: a test (`[`, `[[`, `test`, case subject, case pattern) or any condition command reading a D word, a P
     word in a string compare, or an identity literal; a predicate call (an in-scan function holding a gate) in a
     condition; Python tests, Compare, BoolOp, Match; a workflow `if:`.
@@ -23,7 +25,7 @@ ROWS (one per file and line; I > G > L > X > S):
   S sink: a tainted word given to a program outside the scan (also through an in-scan function forwarding "$@");
     a Python subprocess call with a tainted element; a workflow continue-on-error / timeout-minutes / runs-on /
     strategy holding a tainted expression or `matrix.*`.
-  I reviewed exception: a line one of the FAIL-CLOSED POSITIONS stops on, listed with its exact text.
+  I reviewed exception: a line one of the FAIL-CLOSED POSITIONS stops on, listed with its exact text (R4).
   P probe (`command -v`, /sys, /proc, /dev, uname, dpkg --print-architecture, `id`, cpuinfo): printed by --print as
     a review aid, never compared (machine probes are held by the pc first boot in pc-doc-run, not by this scan).
 NOT ROWS: a tainted word as an operand of a file tool (cp, mount, curl ...), a call of an in-scan function that does
@@ -56,7 +58,7 @@ FAIL-CLOSED POSITIONS (a form outside these lists is a STOP: exit 2 `STOP file:l
   Fatal (exit 2, never an I row): a quote, heredoc or `$(` open at EOF, a Python or YAML file that does not parse, a
   quoted or folded `run:` scalar, PyYAML missing.
 
-tests/data/variant-gates.txt: one row per line `KIND|holder|file|line text` (trimmed; the holder = the check or
+tests/data/variant-gates.txt: one row per line `KIND|holder|file|text` (R4; the holder = the check or
 review that holds the branch). A new, changed or removed row turns this red until the list follows, after a review.
 --print writes `KIND|file:line|text` (P rows included); --self-test runs tests/data/variant-gates-mutants.txt.
 EXIT: 0 = the tree matches the list, 1 = it does not, 2 = a stop or a parse failure.
@@ -64,11 +66,13 @@ EXIT: 0 = the tree matches the list, 1 = it does not, 2 = a stop or a parse fail
 from __future__ import annotations
 
 import ast
+import io
 import pathlib
 import re
 import shutil
 import sys
 import tempfile
+import tokenize
 from collections import Counter
 
 try:
@@ -121,6 +125,7 @@ PY_RUN = {"subprocess": re.compile(r"(run|call|check_call|check_output|Popen|get
           "os": re.compile(r"(system|popen|exec\w*|spawn\w*|posix_spawnp?)\Z"),
           "builtins": re.compile("(" + "|".join(sorted(PY_STOP)) + r")\Z")}
 PY_RUN["__builtins__"] = PY_RUN["builtins"]
+PY_LAYOUT = {tokenize.NL, tokenize.COMMENT, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER}
 
 
 class Fatal(Exception):
@@ -193,6 +198,7 @@ class Lexer:
         while self.i < len(self.s):
             c = self.peek()
             if c == "\\" and self.peek(1) == "\n":
+                self.ctx.joins.add(self.line)
                 self.i, self.line = self.i + 2, self.line + 1
                 continue
             if c in " \t":
@@ -297,6 +303,7 @@ class Lexer:
         while self.i < len(self.s):
             c = self.peek()
             if c == "\\" and self.peek(1) == "\n":
+                self.ctx.joins.add(self.line)
                 self.i, self.line = self.i + 2, self.line + 1
                 continue
             if c in meta:
@@ -354,6 +361,7 @@ class Lexer:
                 return parts
             if c == "\\" and self.peek(1) in '$`"\\\n':
                 if self.peek(1) == "\n":
+                    self.ctx.joins.add(self.line)
                     self.line += 1
                 else:
                     parts.append(("E", self.peek(1)))
@@ -629,6 +637,7 @@ class File:
         self.lines = self.text.splitlines()
         self.cmds, self.py, self.stops, self.local_d, self.local_p = [], [], [], set(), set()
         self.yml_if, self.yml_ctl, self.exprs, self.outputs = [], [], {}, []
+        self.joins = set()  # R4: lines whose statement goes on on the next line
         first = self.text.split("\n", 1)[0]
         if path.suffix == ".sh" or re.match(r"#!.*\b(ba)?sh\b", first):
             self.kind = "sh"
@@ -641,6 +650,24 @@ class File:
 
     def stop(self, line, form):
         self.stops.append((line, form))
+
+    def span(self, n):
+        """R4: the first and last line of the statement holding line n."""
+        s = e = n
+        while s - 1 in self.joins:
+            s -= 1
+        while e in self.joins and e < len(self.lines):
+            e += 1
+        return s, e
+
+    def stmt(self, n):
+        """R4: the text of the statement holding line n."""
+        if not 0 < n <= len(self.lines):
+            return ""
+        s, e = self.span(n)
+        out = [ln.strip() for ln in self.lines[s - 1:e]]
+        out = [t[:-1].rstrip() if i < len(out) - 1 and t.endswith("\\") else t for i, t in enumerate(out)]
+        return " ".join(t for t in out if t)
 
     def parse(self, toks, parent):
         cmds = Parser(self, parent).run(toks)
@@ -1045,6 +1072,14 @@ class Scan:
             if fatal:
                 raise Fatal(f"{f.rel}:{e.lineno}: Python does not parse: {e.msg}")
             f.stop(line, f"Python code does not parse: {e.msg}")
+            return
+        start = None  # R4: a Python statement = its logical line
+        for t in tokenize.generate_tokens(io.StringIO(text).readline):
+            if t.type == tokenize.NEWLINE and start is not None:
+                f.joins.update(range(start + line - 1, t.start[0] + line - 1))
+                start = None
+            elif start is None and t.type not in PY_LAYOUT:
+                start = t.start[0]
 
     # (8)(b) wrappers, "$@" forwarders, predicates
     def wrappers(self):
@@ -1257,20 +1292,18 @@ class Scan:
 
     # rows
     def rows(self):
-        out, probes = {}, {}
+        out = []
         enum = re.compile(r"(?<![\w./])(" + "|".join(sorted(map(re.escape, self.envs))) + r")(?![\w/-])")
         for f in self.files:
             def add(kind, line, f=f):
-                cur = out.get((f.rel, line))
-                if cur is None or "IGLXS".index(kind) < "IGLXS".index(cur):
-                    out[(f.rel, line)] = kind
+                out.append((f.rel, line, kind))
             for n, ln in enumerate(f.lines, 1):
                 s = ln.strip()
                 if s and not s.startswith("#"):
                     if len(set(enum.findall(ln))) >= 2:
                         add("L", n)
                     if f.kind != "text" and PROBE.search(ln):
-                        probes[(f.rel, n)] = "P"
+                        add("P", n)
             for c in f.cmds:
                 self.cmd_rows(f, c, add)
             for tree, off in f.py:
@@ -1281,7 +1314,7 @@ class Scan:
             for line, val in f.yml_ctl:
                 if "matrix." in val or any(self.expr_taint(m) for m in re.findall(r"\$\{\{(.*?)\}\}", val, re.DOTALL)):
                     add("S", line)
-        return out, probes
+        return out
 
     def cmd_rows(self, f, c, add):
         msg = c.pname in MSG
@@ -1320,19 +1353,22 @@ class Scan:
                 add("S", c.line)
 
     def result(self, data):
-        out, probes = self.rows()
+        found = self.rows()
         irows = {(rel, t) for k, _, rel, t in data if k == "I"}
         stops = []
         byrel = {f.rel: f for f in self.files}
         for f in self.files:
             for line, form in f.stops:
-                text = f.lines[line - 1].strip() if 0 < line <= len(f.lines) else ""
-                if (f.rel, text) in irows:
-                    out[(f.rel, line)] = "I"
+                if (f.rel, f.stmt(line)) in irows:
+                    found.append((f.rel, line, "I"))
                 else:
                     stops.append(f"STOP {f.rel}:{line}: {form}")
-        rows = [(k, rel, n, byrel[rel].lines[n - 1].strip()) for (rel, n), k in out.items()]
-        rows += [("P", rel, n, byrel[rel].lines[n - 1].strip()) for (rel, n) in probes if (rel, n) not in out]
+        best = {}
+        for rel, n, k in found:  # R4: one row per statement, at its first line
+            key = (rel, byrel[rel].span(n)[0])
+            if key not in best or "IGLXSP".index(k) < "IGLXSP".index(best[key]):
+                best[key] = k
+        rows = [(k, rel, n, byrel[rel].stmt(n)) for (rel, n), k in best.items()]
         return sorted(rows, key=lambda r: (r[1], r[2])), sorted(set(stops))
 
 

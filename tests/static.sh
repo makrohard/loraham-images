@@ -95,6 +95,32 @@ bash tests/detach.sh || exit 1
 
 bash tests/platform.sh || exit 1
 
+bash tests/provision-gates.sh || exit 1
+
+python3 tests/variant-gates.py || exit 1
+
+echo "== variant envs: the values the builder reads from config/<variant>.env =="
+# $1 = variant, $2 = key -> the value load_env sets (empty when unset)
+# shellcheck disable=SC2016  # the child shell expands its own variables
+envv(){ env -i PATH="$PATH" V="$1" K="$2" bash -c '. builder/lib.sh; load_env "config/$V.env"; printf "%s" "${!K:-}"'; }
+_envbad=0
+for f in config/*.env; do
+  v="$(basename "$f" .env)"; case "$v" in onboarding-defaults) continue ;; esac
+  case "$(envv "$v" PLATFORM)" in ''|pi|pc) : ;; *) echo "  BAD $f: PLATFORM='$(envv "$v" PLATFORM)' (pi | pc | none)"; _envbad=1 ;; esac
+done
+# provision.sh's headless rules (strict dry-run gate, GUI leak check) read BOOTSTRAP_GUI, never the variant name.
+for c in "lite|BOOTSTRAP_GUI|" "desktop|BOOTSTRAP_GUI|--with-gui" "pc-headless|BOOTSTRAP_GUI|" \
+         "pc-headless|PLATFORM|pc" "pc-headless|WIFI_MODE|off" "pc-headless|EXPOSE_SCOPE|none" \
+         "pc-headless|PROXY_MODE|local" "pc-headless|SSH_ENABLE|on" "pc-headless|WIFI_POWERSAVE_DISABLE|"; do
+  IFS='|' read -r v k want <<<"$c"
+  got="$(envv "$v" "$k")"
+  [ "$got" = "$want" ] || { echo "  BAD config/$v.env: $k='$got', want '$want'"; _envbad=1; }
+done
+[[ "$(envv pc-headless BASE_URL)" == https://* ]] || { echo "  BAD config/pc-headless.env: BASE_URL not https"; _envbad=1; }
+[[ "$(envv pc-headless BASE_SHA512)" =~ ^[0-9a-f]{128}$ ]] || { echo "  BAD config/pc-headless.env: BASE_SHA512 not 128 hex"; _envbad=1; }
+[ "$_envbad" -eq 0 ] || exit 1
+echo "  ok"
+
 echo "== device-suffix derivation is identical in both files =="
 # lhpc-<sfx> (firstboot) and lhpc-recovery-<sfx> must name the SAME device. These two SUFFIX=
 # lines are duplicated verbatim on purpose — a shared library for one line is worse — but they

@@ -137,14 +137,16 @@ detach_image() {
 
 # ---- platform (pi | pc) ----------------------------------------------------
 # PLATFORM comes from config/<variant>.env; absent or empty = pi. This case is the only place the
-# per-platform values live: architecture, partition numbers, boot mount and the hard size cap in
-# bytes (pi: 2 GiB, GitHub's release-asset limit; pc: 1.9 GB = 1900000000, GB = 10^9 bytes).
+# per-platform values live: architecture, partition numbers, boot mount, the boot file the base must
+# carry under it, the hard size cap in bytes (pi: 2 GiB, GitHub's release-asset limit; pc: 1.9 GB =
+# 1900000000, GB = 10^9 bytes) and the partition table (mbr | gpt: gpt_fix, shrink.sh's tail).
 # Every script that touches partitions, arch or size calls it after the variant env is loaded.
 platform_load() {
   local p="${1:-${PLATFORM:-pi}}"
+  # shellcheck disable=SC2034  # BOOT_FILE is read by resolve-base.sh (verify_mounted)
   case "$p" in
-    pi) ARCH=arm64 UNAME_M=aarch64 ROOT_PART=2 BOOT_PART=1 BOOT_DIR=/boot/firmware CAP=2147483648 ;;
-    pc) ARCH=amd64 UNAME_M=x86_64 ROOT_PART=1 BOOT_PART=15 BOOT_DIR=/boot/efi CAP=1900000000 ;;
+    pi) ARCH=arm64 UNAME_M=aarch64 ROOT_PART=2 BOOT_PART=1 BOOT_DIR=/boot/firmware BOOT_FILE=cmdline.txt CAP=2147483648 PTABLE=mbr ;;
+    pc) ARCH=amd64 UNAME_M=x86_64 ROOT_PART=1 BOOT_PART=15 BOOT_DIR=/boot/efi BOOT_FILE=EFI/debian/grubx64.efi CAP=1900000000 PTABLE=gpt ;;
     *) die "unknown PLATFORM '$p' (expected pi or pc)" ;;
   esac
 }
@@ -154,6 +156,44 @@ size_gate() {
   local sz="$1"
   [ "$sz" -le "$CAP" ] \
     || die "final ${VARIANT:-image} asset $sz bytes EXCEEDS the cap of $CAP bytes — reduce transient data / improve build"
+}
+
+# base_fetch IMG: the platform's base as a raw disk image at IMG, verified before use. Sets BASE_URL and
+# BASE_SHA256 (image.env + the provenance manifest record them). pi: the newest image of BASE_STREAM
+# (resolve-base.sh) + its official sha256, then xz -dc. pc: the pinned BASE_URL + BASE_SHA512 of the variant's
+# env (Debian publishes SHA512SUMS), then qemu-img convert to raw; BASE_SHA256 = the sha256 of that verified file.
+base_fetch() {
+  local img="$1" dl
+  case "${PLATFORM:-pi}" in
+    pi)
+      : "${BASE_STREAM:?}"
+      read -r BASE_URL BASE_SHA256 < <("${BASH_SOURCE[0]%/*}/resolve-base.sh" "$BASE_STREAM")
+      [ "${#BASE_SHA256}" -eq 64 ] || die "base sha256 looks like a placeholder: $BASE_SHA256"
+      log "resolved base: $BASE_URL"
+      dl="$img.xz"
+      curl -fL --retry 3 --retry-delay 5 -o "$dl" "$BASE_URL"
+      echo "$BASE_SHA256  $dl" | sha256sum -c - || die "base sha256 verification failed"
+      xz -dc "$dl" > "$img" ;;
+    pc)
+      : "${BASE_URL:?}"
+      [[ "${BASE_SHA512:-}" =~ ^[0-9a-f]{128}$ ]] || die "BASE_SHA512 is not 128 hex digits: '${BASE_SHA512:-}'"
+      log "pinned base: $BASE_URL"
+      dl="$img.qcow2"
+      curl -fL --retry 3 --retry-delay 5 -o "$dl" "$BASE_URL"
+      echo "$BASE_SHA512  $dl" | sha512sum -c - || die "base sha512 verification failed"
+      BASE_SHA256="$(sha256sum "$dl" | cut -d' ' -f1)"
+      qemu-img convert -O raw "$dl" "$img" ;;
+    *) die "unknown PLATFORM '${PLATFORM:-}'" ;;
+  esac
+  rm -f "$dl"
+  log "base verified (sha256 $BASE_SHA256) -> $img"
+}
+
+# gpt_fix IMG: after a truncate grow or shrink, move a GPT's backup header to the file's new end (sgdisk -e
+# keeps every partition and its PARTUUID). An MBR (pi) has no backup header: a no-op.
+gpt_fix() {
+  [ "$PTABLE" = gpt ] || return 0
+  sgdisk -e "$1" >/dev/null || die "sgdisk -e failed on $1"
 }
 
 # ---- arch assertions (§corr-net) ------------------------------------------

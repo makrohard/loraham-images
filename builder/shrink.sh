@@ -80,8 +80,12 @@ case "$boot_type" in vfat|msdos) : ;; *) die "p${BOOT_PART} fs type is '$boot_ty
 detach_image
 
 # truncate the raw image just past the new partition end
-final_sectors=$(( new_end_sector + 1 ))
+# A GPT (pc) keeps its backup header in the last 33 sectors (32 of entries + 1 header) after the last
+# partition; gpt_fix writes it there. An MBR (pi) has none.
+gpt_tail=0; [ "$PTABLE" = gpt ] && gpt_tail=33
+final_sectors=$(( new_end_sector + 1 + gpt_tail ))
 truncate -s $(( final_sectors * sec )) "$IMG"
+gpt_fix "$IMG"
 log "truncated image to $(( final_sectors * sec )) bytes"
 group_end
 log "SHRINK OK: $IMG"

@@ -44,4 +44,9 @@ check("a healthy desktop reports no defect", (allow, broken), (set(), ""))
 allow, broken = cc.omission_allowance("lite", set())
 check("a lite image with a full toolkit may still omit nothing", (allow, broken), (set(), ""))
 
+# pc-headless has no GTK/X11 toolkit either: it takes Lite's allowance, never Desktop's "nothing may be absent".
+allow, broken = cc.omission_allowance("pc-headless", GUI)
+check("pc-headless may omit every genuinely GUI-unavailable component", allow, GUI)
+check("pc-headless is not itself broken by that", broken, "")
+
 print("  composition policy: all cases pass")

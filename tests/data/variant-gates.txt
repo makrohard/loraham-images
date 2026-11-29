@@ -1,0 +1,66 @@
+# The reviewed census of variant/platform config-key gates: tests/variant-gates.py generates it from the tree (keys = every key a
+# config/<variant>.env sets + every key a platform case arm sets, their per-file aliases, and lines naming two or
+# more variants) and compares it with this list. One line per gate (file|the line, trimmed; two equal lines = two
+# gates); a line is added, changed or removed only after a review of the branch every image takes there and the
+# check that fails when it takes the wrong one. Refresh (only together with that review):
+#   python3 tests/variant-gates.py --print | sed -E 's/^([^|]*):[0-9]+\|/\1|/'
+.github/workflows/build-images.yml|options: [lite, desktop, both]
+.github/workflows/build-images.yml|case "$v" in
+.github/workflows/build-images.yml|*)       echo 'matrix={"variant":["lite","desktop"]}' >> "$GITHUB_OUTPUT" ;;
+.github/workflows/build-images.yml|for v in lite desktop; do
+.github/workflows/build-images.yml|if [ "$v" = desktop ]; then
+.github/workflows/build-images.yml|for v in lite desktop; do
+.github/workflows/build-images.yml|for v in lite desktop; do
+.github/workflows/build-images.yml|for v in lite desktop; do
+.github/workflows/build-images.yml|for v in lite desktop; do
+.github/workflows/build-images.yml|if [ "$v" = desktop ]; then
+.github/workflows/build-images.yml|for v in lite desktop; do
+builder/build.sh|VARIANT="${1:?usage: build.sh <lite|desktop|pc-headless>}"
+builder/build.sh|if [ "$VARIANT" = "desktop" ]; then
+builder/build.sh|if [ "${WIFI_POWERSAVE_DISABLE:-0}" = "1" ]; then
+builder/build.sh|if [ "$VARIANT" = "desktop" ]; then
+builder/check-composition.py|if variant == "desktop":
+builder/check-composition.py|desktop = variant == "desktop"
+builder/check-composition.py|if desktop and _needs_display(comp) and not _built(svc, comp):
+builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then ADDR="10.42.0.1"; else ADDR="127.0.0.1"; fi
+builder/ci-assert.sh|if [ "${SSH_ENABLE:-off}" = "on" ]; then
+builder/ci-assert.sh|if [ "${VARIANT:-}" = desktop ]; then
+builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then
+builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "desktop" ]; then
+builder/lib.sh|case "$p" in
+builder/lib.sh|[ "$sz" -le "$CAP" ] \
+builder/lib.sh|case "${PLATFORM:-pi}" in
+builder/lib.sh|[ "$PTABLE" = gpt ] || return 0
+builder/lib.sh|[ "$a" = "$UNAME_M" ] || die "host arch is $a, expected $UNAME_M (native $ARCH runner required)"
+builder/lib.sh|[ "$arch" = "$ARCH" ] || die "guest dpkg arch is '$arch', expected $ARCH"
+builder/provision.sh|is_headless() { [ -z "${BOOTSTRAP_GUI:-}" ]; }
+builder/provision.sh|if is_headless; then
+builder/provision.sh|is_headless || return 0
+builder/provision.sh|[ "$VARIANT" = "lite" ] || NETFLAG="--no-network-controls"
+builder/provision.sh|if [ "$VARIANT" = "desktop" ]; then
+builder/prune-releases.py|REQUIRED = ("loraham-lhpc-lite.img.xz", "loraham-lhpc-desktop.img.xz",
+builder/prune-releases.py|"loraham-lhpc-lite.img.xz.sha256", "loraham-lhpc-desktop.img.xz.sha256",
+builder/prune-releases.py|"provenance-lite.json", "provenance-desktop.json",
+builder/prune-releases.py|"components-lite.txt", "components-desktop.txt",
+builder/prune-releases.py|"packages-lite.txt", "packages-desktop.txt",
+builder/resolve-base.sh|[ "$guest_arch" = "$ARCH" ] || die "base dpkg arch='$guest_arch', expected $ARCH"
+builder/shrink.sh|gpt_tail=0; [ "$PTABLE" = gpt ] && gpt_tail=33
+builder/signature.py|for v in ("lite", "desktop"):
+builder/slim.sh|VARIANT="${1:?usage: slim.sh <lite|desktop>}"
+builder/slim.sh|if [ "$VARIANT" != "desktop" ]; then
+builder/slim.sh|case "$variant" in ''|'#'*) continue ;; esac
+builder/slim.sh|[ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continue
+overlay/usr/local/sbin/lhpc-firstboot|if [ "${WIFI_MODE:-}" = "ap" ] && [ "$CI" != "1" ]; then
+overlay/usr/local/sbin/lhpc-firstboot|[ "$VARIANT" = "desktop" ] || return 0
+overlay/usr/local/sbin/lhpc-firstboot|[ "${SSH_ENABLE:-off}" = "on" ] && return 0
+overlay/usr/local/sbin/lhpc-firstboot|[ "$VARIANT" = "lite" ] && args+=(--ip "$AP_ADDR")
+overlay/usr/local/sbin/lhpc-firstboot|if [ "$VARIANT" != "lite" ] || [ "$EXPOSE" != "ap" ]; then
+overlay/usr/local/sbin/lhpc-firstboot|[ "${PROXY_MODE:-none}" != "none" ] || { say "PROXY_MODE=none; no stack proxies"; return 0; }
+overlay/usr/local/sbin/lhpc-firstboot|case "$PROXY_MODE" in
+overlay/usr/local/sbin/lhpc-firstboot|[ "${WIFI_MODE:-}" = "ap" ] && ap_args=(--ap on --ap-interface wlan0 --ap-cidr "$AP_CIDR")
+overlay/usr/local/sbin/lhpc-firstboot|case "${PROXY_MODE:-none}" in
+overlay/usr/local/sbin/lhpc-firstboot|[ "$VARIANT" = "desktop" ] || return 0
+overlay/usr/local/sbin/lhpc-firstboot|if [ "${SSH_ENABLE:-off}" = "on" ]; then run_step sshd step_sshd; fi
+overlay/usr/local/sbin/lhpc-firstboot|if [ "$VARIANT" = "lite" ]; then
+overlay/usr/local/sbin/lhpc-recovery|if [ "${SSH_ENABLE:-off}" != "on" ]; then
+overlay/usr/local/sbin/lhpc-recovery-ap|if [ "${WIFI_MODE:-}" != "ap" ]; then

@@ -49,8 +49,10 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends shellcheck python3
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends shellcheck python3 gdisk parted dosfstools e2fsprogs
       - run: bash tests/static.sh
+      # The pc (GPT) grow + shrink on a loop device (root): lib.sh gpt_fix + builder/shrink.sh.
+      - run: sudo bash tests/gpt-shrink.sh
 
   precheck:
     runs-on: ubuntu-24.04-arm

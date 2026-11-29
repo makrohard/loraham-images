@@ -12,18 +12,18 @@ ok(){ echo "  ok: $1"; }
 bad(){ echo "  FAIL: $1"; fails=1; }
 
 # $1 = PLATFORM env value ('-' = unset), $2 = argument to platform_load ('' = none).
-# Prints the six values, or the die message with "DIED".
+# Prints the eight values, or the die message with "DIED".
 load(){
   env -i PATH="$PATH" P="$1" A="$2" bash -c '
     [ "$P" = - ] || export PLATFORM="$P"
     . builder/lib.sh
     platform_load ${A:+"$A"} 2>&1 || exit 9
-    echo "$ARCH $UNAME_M $ROOT_PART $BOOT_PART $BOOT_DIR $CAP"' 2>&1 || echo "DIED"
+    echo "$ARCH $UNAME_M $ROOT_PART $BOOT_PART $BOOT_DIR $BOOT_FILE $CAP $PTABLE"' 2>&1 || echo "DIED"
 }
 
 echo "== platform_load: the values per platform =="
-want_pi="arm64 aarch64 2 1 /boot/firmware 2147483648"
-want_pc="amd64 x86_64 1 15 /boot/efi 1900000000"
+want_pi="arm64 aarch64 2 1 /boot/firmware cmdline.txt 2147483648 mbr"
+want_pc="amd64 x86_64 1 15 /boot/efi EFI/debian/grubx64.efi 1900000000 gpt"
 for c in "pi||$want_pi" "pc||$want_pc" "-||$want_pi" "||$want_pi" "-|pc|$want_pc" "pc|pi|$want_pi"; do
   env_v="${c%%|*}"; rest="${c#*|}"; arg="${rest%%|*}"; want="${rest#*|}"
   got="$(load "$env_v" "$arg")"
@@ -47,6 +47,55 @@ done
 msg="$(env -i PATH="$PATH" bash -c '. builder/lib.sh; VARIANT=pc-headless; platform_load pc; size_gate 1900000001' 2>&1 || true)"
 case "$msg" in *"pc-headless asset 1900000001 bytes EXCEEDS the cap of 1900000000 bytes"*) ok "die text names the bytes and the cap";;
   *) bad "die text: got '$msg'";; esac
+
+echo "== base_fetch (pc): the pinned sha512 decides, BASE_SHA256 = the verified download =="
+# No network, no root: a small fake base served as file://, a qemu-img stub first on PATH that writes a marker
+# to the raw path. --norc: with env -i and stdin a socket, bash reads ~/.bashrc as if run by sshd, and its
+# $HOME/.local/bin:$HOME/bin (HOME unset) lands before the stub. $1 = BASE_SHA512 value -> rc, then BASE_SHA256 (or the die text), on two lines.
+bf_dir="$(mktemp -d "${TMPDIR:-/tmp}/platform-bf.XXXXXX")"
+trap 'rm -rf "$bf_dir"' EXIT
+mkdir -p "$bf_dir/bin"; printf 'fake qcow2 %s\n' "$$" > "$bf_dir/base.qcow2"
+printf '#!/bin/sh\n# qemu-img convert -O raw SRC DST: records its argv, writes a marker to DST\necho "$*" > "%s/argv"; eval "dst=\\${$#}"; echo RAW > "$dst"\n' "$bf_dir" > "$bf_dir/bin/qemu-img"; chmod +x "$bf_dir/bin/qemu-img"
+bf_sha512="$(sha512sum "$bf_dir/base.qcow2" | cut -d' ' -f1)"; bf_sha256="$(sha256sum "$bf_dir/base.qcow2" | cut -d' ' -f1)"
+bf(){
+  rm -f "$bf_dir/disk.img"
+  env -i PATH="$bf_dir/bin:$PATH" PLATFORM=pc BASE_URL="file://$bf_dir/base.qcow2" BASE_SHA512="$1" bash --norc -c \
+    '. builder/lib.sh; platform_load pc; base_fetch "$1" && echo "SHA256=$BASE_SHA256"' _ "$bf_dir/disk.img" 2>&1
+}
+out="$(bf "$bf_sha512")"
+case "$out" in *"SHA256=$bf_sha256"*) ok "true sha512: verified, BASE_SHA256 = sha256 of the download";; *) bad "true sha512: got '$out'";; esac
+[ "$(cat "$bf_dir/disk.img" 2>/dev/null)" = RAW ] && ok "true sha512: the raw image is written" || bad "true sha512: no raw image"
+[ "$(cat "$bf_dir/argv" 2>/dev/null)" = "convert -O raw $bf_dir/disk.img.qcow2 $bf_dir/disk.img" ] \
+  && ok "true sha512: qemu-img converts the download to raw" || bad "qemu-img argv: '$(cat "$bf_dir/argv" 2>/dev/null)'"
+if [ "${bf_sha512:0:1}" = 0 ]; then wrong="1${bf_sha512:1}"; else wrong="0${bf_sha512:1}"; fi
+out="$(bf "$wrong" || true)"
+case "$out" in *"base sha512 verification failed"*) ok "one hex digit changed: dies";; *) bad "wrong sha512: want the verify die, got '$out'";; esac
+[ ! -e "$bf_dir/disk.img" ] && ok "wrong sha512: no raw image" || bad "wrong sha512: a raw image was written"
+out="$(bf "${bf_sha512:0:64}" || true)"
+case "$out" in *"BASE_SHA512 is not 128 hex digits"*) ok "a 64-hex value dies by its length";; *) bad "64-hex BASE_SHA512: got '$out'";; esac
+
+echo "== gpt_fix: sgdisk -e on a GPT (pc), nothing on the Pi's MBR =="
+printf '#!/bin/sh\necho "$*" >> "%s/sgdisk.calls"\n' "$bf_dir" > "$bf_dir/bin/sgdisk"; chmod +x "$bf_dir/bin/sgdisk"
+for c in "pi|" "pc|-e $bf_dir/disk.img"; do
+  plat="${c%%|*}"; want="${c#*|}"; rm -f "$bf_dir/sgdisk.calls"
+  env -i PATH="$bf_dir/bin:$PATH" P="$plat" D="$bf_dir/disk.img" bash --norc -c '. builder/lib.sh; platform_load "$P"; gpt_fix "$D"' \
+    || bad "gpt_fix on $plat failed"
+  got="$(cat "$bf_dir/sgdisk.calls" 2>/dev/null || true)"
+  [ "$got" = "$want" ] && ok "gpt_fix on $plat: sgdisk called with '${got:-nothing}'" || bad "gpt_fix on $plat: sgdisk got '$got', want '$want'"
+done
+
+echo "== call sites: each hook runs once, unconditionally (column 0), in its place =="
+# $1 file, $2 ERE of the line -> its line numbers (an if-wrap indents it, a guard changes it: no match)
+at(){ { grep -n -E -- "$2" "$1" || true; } | cut -d: -f1 | tr '\n' ' ' | sed 's/ $//'; }
+one_between(){ # $1 what, $2 file, $3 line ERE, $4 ERE before it, $5 ERE after it ('' = end of file)
+  local l b a; l="$(at "$2" "$3")"; b="$(at "$2" "$4" | cut -d' ' -f1)"; a="${5:+$(at "$2" "$5" | cut -d' ' -f1)}"
+  if [ -n "$l" ] && [ "${l// /}" = "$l" ] && [ -n "$b" ] && [ "$l" -gt "$b" ] && { [ -z "$5" ] || { [ -n "$a" ] && [ "$l" -lt "$a" ]; }; }; then
+    ok "$1 (line $l)"; else bad "$1: at '$l', after '$b', before '${a:-EOF}'"; fi
+}
+one_between 'build.sh: base_fetch once, in the fetch group' builder/build.sh '^base_fetch "\$IMG"$' '^group_begin "fetch \+ verify base"' '^group_begin "grow"'
+one_between 'build.sh: gpt_fix once, after the grow truncate, before parted' builder/build.sh '^gpt_fix "\$IMG"( +#.*)?$' '^truncate -s "\+\$\{GROW_MB\}M" "\$IMG"$' '^parted -s "\$IMG" resizepart'
+one_between 'shrink.sh: gpt_fix once, after the shrink truncate' builder/shrink.sh '^gpt_fix "\$IMG"$' '^truncate -s \$\(\( final_sectors \* sec \)\) "\$IMG"$' ''
+one_between 'build.sh: size_gate once, after the compress' builder/build.sh '^size_gate "\$sz"$' '^group_begin "compress \+ size report"' ''
 
 [ "$fails" -eq 0 ] || { echo "platform tests FAILED"; exit 1; }
 echo "platform tests passed"

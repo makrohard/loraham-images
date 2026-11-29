@@ -3,7 +3,7 @@
 # grow -> stage -> provision (nspawn --boot) -> verify marker -> disarm -> seal ->
 # shrink -> Gate A2 (throwaway copy) -> compress -> size report.
 #
-# Usage: build.sh <variant>            (variant = lite | desktop)
+# Usage: build.sh <variant>            (variant = lite | desktop | pc-headless)
 # Env:   WORK=<dir> (default ./work), OUT=<dir> (default ./out), WORKFLOW_RUN_ID
 # shellcheck shell=bash
 set -o errexit -o nounset -o pipefail
@@ -14,7 +14,7 @@ _repo="$(cd "$_here/.." && pwd)"
 require_root
 trap cleanup_image EXIT INT TERM   # tear down any loop/mount left by a failed phase
 
-VARIANT="${1:?usage: build.sh <lite|desktop>}"
+VARIANT="${1:?usage: build.sh <lite|desktop|pc-headless>}"
 WORK="${WORK:-$_repo/work}"; OUT="${OUT:-$_repo/out}"
 mkdir -p "$WORK" "$OUT"
 
@@ -23,16 +23,12 @@ load_env "$_repo/config/onboarding-defaults.env"
 load_env "$_repo/config/$VARIANT.env"
 platform_load          # ARCH, partitions, BOOT_DIR, CAP from the variant's PLATFORM (lib.sh)
 assert_host_arch
-: "${BASE_STREAM:?}"; : "${GROW_MB:?}"; : "${OPERATOR_USER:?}"; : "${OPERATOR_PASSWORD:?}"
+: "${GROW_MB:?}"; : "${OPERATOR_USER:?}"; : "${OPERATOR_PASSWORD:?}"
 
 disk_report "$WORK"
 
 # ---- resolve base + lhpc ---------------------------------------------------
-group_begin "resolve base + lhpc"
-read -r BASE_URL BASE_SHA256 < <("$_here/resolve-base.sh" "$BASE_STREAM")
-log "resolved base: $BASE_URL"
-log "resolved base sha256: $BASE_SHA256"
-[ "${#BASE_SHA256}" -eq 64 ] || die "base sha256 looks like a placeholder: $BASE_SHA256"
+group_begin "resolve lhpc"
 LHPC_SHA="$("$_here/resolve-lhpc.sh" resolve)"
 log "resolved lhpc main: $LHPC_SHA"
 # An automated release names the controller commit its image MUST carry (the `lhpc-commit:` line
@@ -45,21 +41,18 @@ if [ -n "${EXPECTED_LHPC_SHA:-}" ]; then
 fi
 group_end
 
-# ---- fetch + verify --------------------------------------------------------
+# ---- fetch + verify + raw (base_fetch: resolve + sha256 on pi, pinned sha512 on pc) ------------
 group_begin "fetch + verify base"
-XZ="$WORK/base.img.xz"
-curl -fL --retry 3 --retry-delay 5 -o "$XZ" "$BASE_URL"
-echo "$BASE_SHA256  $XZ" | sha256sum -c - || die "base sha256 verification failed"
-log "base sha256 verified"
-group_end
-
-# ---- decompress + build-time growth ----------------------------------------
-group_begin "decompress + grow"
 IMG="$WORK/$VARIANT.img"
 require_free "$WORK" $(( 12 * 1024*1024*1024 ))
-xz -dc "$XZ" > "$IMG"; rm -f "$XZ"
+base_fetch "$IMG"
+group_end
+
+# ---- build-time growth -----------------------------------------------------
+group_begin "grow"
 log "grow: append ${GROW_MB} MiB sparse"
 truncate -s "+${GROW_MB}M" "$IMG"
+gpt_fix "$IMG"         # pc: the backup GPT moves to the new end, or parted cannot grow p$ROOT_PART
 attach_loop "$IMG"
 parted -s "$IMG" resizepart "$ROOT_PART" 100% || parted -s "$IMG" unit '%' resizepart "$ROOT_PART" 100
 detach_image

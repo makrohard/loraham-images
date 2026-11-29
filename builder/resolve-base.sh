@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Resolve the LATEST official Raspberry Pi OS image for a stream, verify its official
-# sha256, and (after download) verify codename=trixie + arch=arm64 + expected layout.
+# sha256, and (after download) verify codename=trixie + the platform's arch + boot layout (pi: cmdline.txt;
+# pc: the Debian cloud image's EFI/debian/grubx64.efi; the pc base itself is pinned in its env, lib.sh base_fetch).
 #
 # Usage: resolve-base.sh <stream>          -> prints "<url> <sha256>" for the newest build
 #        resolve-base.sh --verify-mounted <root>   -> asserts codename/arch on a mounted root
@@ -45,12 +46,12 @@ resolve_stream() {
 
 verify_mounted() {
   local root="$1" codename guest_arch
-  platform_load        # ARCH from the variant's PLATFORM (absent = pi)
+  platform_load        # ARCH, BOOT_DIR, BOOT_FILE from the variant's PLATFORM (absent = pi)
   codename="$(sed -n 's/^VERSION_CODENAME=//p' "$root/etc/os-release" 2>/dev/null | tr -d '"')"
   [ "$codename" = "trixie" ] || die "base VERSION_CODENAME='$codename', expected trixie (refusing codename cross)"
   guest_arch="$(chroot "$root" dpkg --print-architecture 2>/dev/null || true)"
   [ "$guest_arch" = "$ARCH" ] || die "base dpkg arch='$guest_arch', expected $ARCH"
-  [ -f "$root/boot/firmware/cmdline.txt" ] || die "expected boot layout missing: /boot/firmware/cmdline.txt"
+  [ -f "$root$BOOT_DIR/$BOOT_FILE" ] || die "expected boot layout missing: $BOOT_DIR/$BOOT_FILE"
   log "base verified: trixie / $ARCH / expected layout"
 }
 

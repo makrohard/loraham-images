@@ -15,6 +15,33 @@ ts() { date -u +'%Y-%m-%dT%H:%M:%SZ'; }
 say() { printf '[%s] provision: %s\n' "$(ts)" "$*"; }
 die() { printf '[%s] provision FATAL: %s\n' "$(ts)" "$*"; exit 1; }
 
+# ---- headless gates (tests/provision-gates.sh sources this block) ---------
+# Headless = no GUI requested: BOOTSTRAP_GUI empty (lite, pc-headless). Only a GUI variant (desktop) may meet
+# bootstrap-deps' exit 6 (graphical packages), and only a headless one is held to "no GUI package installed".
+is_headless() { [ -z "${BOOTSTRAP_GUI:-}" ]; }
+# dryrun_gate RC: the verdict on `bootstrap-deps.sh --dry-run`'s exit code.
+dryrun_gate() {
+  local rc="$1"
+  [ "$rc" -eq 0 ] && return 0
+  if is_headless; then
+    die "bootstrap-deps --dry-run failed (rc=$rc) on headless $VARIANT"
+  elif [ "$rc" -eq 6 ]; then
+    say "dry-run rc=6 on $VARIANT (graphical packages expected with --with-gui) — continuing"
+  else
+    die "bootstrap-deps --dry-run failed (rc=$rc) on $VARIANT — only exit 6 (GUI) is tolerated"
+  fi
+}
+# gui_leak_gate: a broader GUI/display/toolkit denylist over the installed packages (the dry-run's exit-6 gate is
+# the PRIMARY guard; this catches anything that leaked despite it). Any present on a headless variant = GUI leak.
+gui_leak_gate() {
+  is_headless || return 0
+  local leaked
+  leaked="$(dpkg -l | awk '$1=="ii"{print $2}' | grep -E '^(libgtk-3-0|libgtk-4-1|libwayland-client0|libwayland-server0|x11-common|xserver-xorg-core|libqt5gui5|libqt6gui6|python3-tk|lightdm)(:|$)' | tr '\n' ' ' || true)"
+  say "headless GUI leak check ($VARIANT): ${leaked:-none}"
+  [ -z "$leaked" ] || die "GUI packages present on headless $VARIANT: $leaked — GUI leaked into the closure"
+}
+# ---- end headless gates ---------------------------------------------------
+
 # ---- load host-supplied image.env (KEY=VALUE, no sourcing) -----------------
 IMG_ENV=/etc/lhpc/image.env
 [ -f "$IMG_ENV" ] || die "missing $IMG_ENV"
@@ -75,10 +102,12 @@ if [ -L /usr/sbin/update-initramfs ]; then die "update-initramfs is still the /b
 # repo to obtain bootstrap-deps.sh itself). NM ipv4.method shared needs dnsmasq + a NAT backend.
 # cloud-guest-utils provides growpart, REQUIRED by lhpc-growroot.service (the base does not ship
 # it reliably); seal fails closed if it is missing, so ensure it here.
-say "installing base tools (git curl ca-certificates python3-dev) + NM shared deps (dnsmasq-base + NAT) + growpart"
+# dbus-user-session gives the operator's user manager its bus (/run/user/<uid>/bus, waited for below):
+# Pi OS ships it, the Debian cloud image (pc) does not.
+say "installing base tools (git curl ca-certificates python3-dev) + NM shared deps (dnsmasq-base + NAT) + growpart + user bus"
 # python3-dev: non-GUI, lets the reticulum venv compile spidev/gpiod C extensions (arm64 wheels
-# are not always published). GUI-only optional deps stay out (Lite headless).
-apt-get install -y --no-install-recommends git curl ca-certificates python3-dev dnsmasq-base cloud-guest-utils
+# are not always published). GUI-only optional deps stay out (headless variants).
+apt-get install -y --no-install-recommends git curl ca-certificates python3-dev dnsmasq-base cloud-guest-utils dbus-user-session
 # NAT backend: prefer nftables (Trixie default); iptables as the compatibility shim.
 apt-get install -y --no-install-recommends nftables iptables || true
 # Operator convenience on a box that is usually reached over SSH: a multiplexer so a long build
@@ -161,25 +190,17 @@ as_op git clone --quiet --depth 1 https://github.com/makrohard/loraham-pi-contro
 BOOT="$CLONE/bootstrap-deps.sh"
 [ -f "$BOOT" ] || die "bootstrap-deps.sh not found in clone"
 
-# Desktop: the console's Wi-Fi Network panel is a Lite/AP feature (the desktop session owns
-# Wi-Fi there, and there is no AP) — skip its polkit rule. Lite keeps the default (install).
+# The console's Wi-Fi Network panel is a Lite/AP feature: desktop (its session owns Wi-Fi, no AP) and pc-headless
+# (WIFI_MODE=off, no AP) skip its polkit rule. Lite keeps the default (install).
 NETFLAG=""
 [ "$VARIANT" = "lite" ] || NETFLAG="--no-network-controls"
 
-say "bootstrap-deps.sh --dry-run (hard gate; Lite: any nonzero fails, exit 6 = GUI leaked)"
+say "bootstrap-deps.sh --dry-run (hard gate; headless: any nonzero fails, exit 6 = GUI leaked)"
 dry_rc=0
 # shellcheck disable=SC2086
 bash "$BOOT" --dry-run $NETFLAG > /var/log/bootstrap-dryrun.log 2>&1 || dry_rc=$?
-if [ "$dry_rc" -ne 0 ]; then
-  cat /var/log/bootstrap-dryrun.log
-  if [ "$VARIANT" = "lite" ]; then
-    die "bootstrap-deps --dry-run failed (rc=$dry_rc) on Lite"
-  elif [ "$dry_rc" -eq 6 ]; then
-    say "dry-run rc=6 on Desktop (graphical packages expected with --with-gui) — continuing"
-  else
-    die "bootstrap-deps --dry-run failed (rc=$dry_rc) on Desktop — only exit 6 (GUI) is tolerated"
-  fi
-fi
+[ "$dry_rc" -eq 0 ] || cat /var/log/bootstrap-dryrun.log
+dryrun_gate "$dry_rc"
 
 # ---- 6. real bootstrap-deps ------------------------------------------------
 say "bootstrap-deps.sh (real) --spi-mode soft-cs --operator-user $OPERATOR_USER --no-swapfile $BOOTSTRAP_GUI $NETFLAG"
@@ -216,14 +237,8 @@ fi
 LHPC_BIN="/home/$OPERATOR_USER/.local/bin/lhpc"
 [ -x "$LHPC_BIN" ] || LHPC_BIN="lhpc"
 
-# ---- 7b. Lite GUI closure assertion ----------------------------------------
-if [ "$VARIANT" = "lite" ]; then
-  # Broader GUI/display/toolkit denylist (the --dry-run exit-6 gate above is the PRIMARY guard;
-  # this catches anything that leaked despite it). Any present on a headless Lite = GUI leak.
-  leaked="$(dpkg -l | awk '$1=="ii"{print $2}' | grep -E '^(libgtk-3-0|libgtk-4-1|libwayland-client0|libwayland-server0|x11-common|xserver-xorg-core|libqt5gui5|libqt6gui6|python3-tk|lightdm)(:|$)' | tr '\n' ' ' || true)"
-  say "Lite GUI leak check: ${leaked:-none}"
-  [ -z "$leaked" ] || die "GUI packages present on Lite: $leaked — GUI leaked into the closure"
-fi
+# ---- 7b. headless GUI closure assertion ------------------------------------
+gui_leak_gate
 
 # ---- 8. auto-install (no --source/--tests/--tx) ----------------------------
 # SPI/GPIO device-node substitutes for the BUILD only. Some source stacks gate a MANDATORY

@@ -3,10 +3,11 @@
 A checklist for the repo owner. What CI enforces vs. what is manual, plus the honest limits.
 
 ## What the build gates enforce (per variant, in CI)
-- base sha256 verified before use; codename=trixie + the platform's arch (arm64 on the Pi variants) + layout
+- base verified before use (Pi: its published sha256; pc: the sha512 pinned in `config/pc-headless.env`);
+  codename=trixie + the platform's arch (arm64 on the Pi variants) + layout
   verified on the mount
-- `bootstrap-deps.sh --dry-run` (Lite: any nonzero fails; exit 6 = GUI leaked)
-- Lite GUI package count == 0 in the sealed rootfs
+- `bootstrap-deps.sh --dry-run` (headless variants, lite and pc-headless: any nonzero fails; exit 6 = GUI leaked)
+- headless variants (lite, pc-headless): GUI package count == 0 in the sealed rootfs
 - `auto-install` reported no failed/blocked stack (GUI/optional skips allowed)
 - provisioning marker `/var/lib/lhpc/.provisioned` + `/etc/lhpc-image.json` populated
 - **AP DHCP/NAT deps present** (`dnsmasq-base` + nftables/iptables) — else Lite hands out no address
@@ -30,16 +31,22 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
 - static gate (`tests/static.sh`, before any build): shellcheck + `bash -n`; the real
   `lhpc-config.txt` parser against valid/misspelled/invalid input; strict phase-boundary detach
   under injected unmount/losetup failures; recovery-AP persisted-profile handling; the
-  device-suffix derivation being identical in `lhpc-firstboot` and `lhpc-recovery-ap`; and the
-  per-platform builder values + size cap (`tests/platform.sh`)
+  device-suffix derivation being identical in `lhpc-firstboot` and `lhpc-recovery-ap`; the
+  per-platform builder values + size cap (`tests/platform.sh`); and every branch on a variant or
+  platform config key in the builder, overlay and workflows being a reviewed one
+  (`tests/variant-gates.py` against `tests/data/variant-gates.txt`)
 - final compressed size ≤ the platform's cap (hard, fail-closed): 2 GiB (2147483648 bytes) on `pi`,
   1.9 GB (1900000000 bytes, GB = 10^9) on `pc`; a **soft warning** fires below 250 MiB of headroom
 
 ## Platform key
 
 `PLATFORM=pi|pc` in `config/<variant>.env` (absent = `pi`) selects the builder's per-platform values:
-architecture, root and boot partition numbers, boot mount and size cap. They live in one place,
-`platform_load` in `builder/lib.sh`; build, shrink, Gate A2 and the base check read them from there.
+architecture, root and boot partition numbers, boot mount and the boot file the base must carry there,
+size cap and partition table (`mbr` | `gpt`). They live in one place, `platform_load` in `builder/lib.sh`;
+build, shrink, Gate A2 and the base check read them from there. Two `lib.sh` hooks hold what differs in
+behaviour: `base_fetch` (Pi: the newest published image + its sha256; pc: the pinned Debian cloud image +
+sha512, converted to raw) and `gpt_fix` (pc: moves the backup GPT to the disk's new end after a grow or
+shrink; a no-op on the Pi's MBR).
 
 ## Version numbers
 

@@ -120,3 +120,19 @@
 0|builder/lib.sh|+|[[ -v nosuch ]] && x=1
 0|builder/lib.sh|+|echo "VARIANT is set"
 0|builder/lib.sh|+|export VARIANT
+# R1 a key token in any word of any statement stops (2): array elements, redirection targets, heredoc bodies,
+# printf -v, for lists, case patterns; the token edges and the $'..' / escaped parts it reads; controls (0)
+2|builder/lib.sh|+|ks=(VARIANT PLATFORM)
+2|builder/lib.sh|+|ks+=(x VARIANT)
+2|builder/lib.sh|+|grep -q "^pc" <<< "VARIANT"
+2|builder/lib.sh|+|grep -qf - f <<EOT\nVARIANT=pc\nEOT
+2|builder/lib.sh|+|printf -v k '%s' VARIANT
+2|builder/lib.sh|+|for k in VARIANT PLATFORM; do grep -q "^$k=pc" /etc/lhpc/image.env; done
+2|builder/lib.sh|+|for k in $(cut -d= -f1 /etc/lhpc/image.env); do case "$k" in VARIANT) x=1 ;; esac; done
+2|builder/lib.sh|+|grep -q $'VARIANT' /etc/lhpc/image.env && :
+2|builder/lib.sh|+|grep -q \VARIANT /etc/lhpc/image.env && :
+0|builder/lib.sh|+|grep -q '$VARIANT' /etc/x && :
+0|builder/lib.sh|+|grep -q VARIANTx /etc/x && :
+0|builder/lib.sh|+|printf '%s\n' "VARIANT is set"
+0|builder/lib.sh|+|grep -q x <<< "nokey"
+2|builder/lib.sh|+|grep -qf - f <<'EOT'\nVARIANT=pc\nEOT

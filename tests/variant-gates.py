@@ -42,9 +42,10 @@ FAIL-CLOSED POSITIONS (a form outside these lists is a STOP: exit 2 `STOP file:l
       wait -p and `-v` of test / [ / [[ are literal; declare/local/typeset -n stop; R1: `-v NAME`, `declare|typeset
       -p NAME` and `${a[NAME]}` read NAME (a condition on it is a G row, in `$( )` it taints);
   (4) eval stops; `ov`'s first argument is literal, a read of that key (R1; ov's $1 holds the name, not tainted);
-      R1: any other key name as a literal token (`(?<![\\w$])[A-Z_][A-Z0-9_]*(?!\\w)` in the key set) in an
-      argument or assigned value of a command outside the messages stops ("key name as a word"); a code string is
-      read in its language instead;
+      R1: any other key name as a literal token (`(?<![\\w$])[A-Z_][A-Z0-9_]*(?!\\w)` in the key set) in a word
+      of any statement stops ("key name as a word"): arguments, assigned values and array elements, redirection
+      targets, heredoc bodies, for lists, case subjects and patterns; not a message's arguments (printf -v is a
+      binder, not a message); a code string or code heredoc is read in its language instead;
   (5) Python: eval exec compile globals locals vars __import__ importlib.import_module, get/set/del/hasattr with a
       non-str name, subprocess / os.system (popen exec* spawn*) with a computed command stop; so do an import-as or
       from-import of subprocess os builtins importlib, such a module, runner or builtin used as a value, getattr on
@@ -923,8 +924,7 @@ class Scan:
     def command(self, f, c):
         """The arguments; a wrapper call (8)(b) is read as the command it forwards."""
         if c.kind != "cmd" or c.cw >= len(c.words):
-            if c.kind == "cmd":
-                self.key_words(f, c, None, [], None)
+            self.key_words(f, c, None, [] if c.kind == "cmd" else c.words, None)  # for / case / pattern words
             return
         name, args = c.pname, c.words[c.cw + 1:]
         if name in self.wrap:
@@ -1018,10 +1018,16 @@ class Scan:
         self.key_words(f, c, name, args, code)
 
     def key_words(self, f, c, name, args, code):
-        """R1: any other key name as a literal token in an argument or an assigned value stops."""
-        if name in MSG:
-            return
-        for k, a in enumerate(args + [v for _, v in c.assigns]):
+        """R1: any other key name as a literal token in a word of the statement stops."""
+        msg = name in MSG and not (name == "printf" and args and args[0].lit() == "-v")
+        hd_code = code and code[0] in ("sh-hd", "py-hd")  # its heredoc is read in its language
+        todo = [(k, a) for k, a in enumerate(args) if not msg] + [(None, v) for _, v in c.assigns] + \
+            [(None, r[2]) for r in c.redirs] + \
+            [(None, Word(r[3]["parts"] or [("L", r[3]["text"])], r[3]["line"])) for r in c.redirs  # quoted: its text
+             if r[3] and not hd_code]
+        while todo:
+            k, a = todo.pop()
+            todo += [(None, e) for p in flat(a.parts) if p[0] == "ARR" for e in p[1]]
             scanned = code and code[0] in ("sh", "py") and code[1] == k  # read in its language
             if scanned or getattr(a, "operand", False) or getattr(a, "reads", None):
                 continue

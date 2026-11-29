@@ -68,11 +68,15 @@ if [ "${PLATFORM:-pi}" = pc ]; then
   # P1 no AP profile, no Wi-Fi panel polkit rule (LHPC bootstrap-deps writes it unless --no-network-controls)
   grep -qsx 'id=lhpc-ap' /etc/NetworkManager/system-connections/* && row_bad P1 "NM profile lhpc-ap present"
   need_absent P1 /etc/polkit-1/rules.d/49-lhpc-network.rules "Wi-Fi panel polkit rule"
-  # P2 no desktop-only packages (dpkg-query rc 1 = no such package; any other rc = it cannot tell)
+  # P2 no desktop-only packages: rc 0 passes only dpkg state not-installed or config-files (removed, its
+  # configuration left); dpkg-query rc 1 = no such package; any other rc = it cannot tell
   for p in python3-markdown libnss3-tools; do
     rc=0; st="$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" || rc=$?
     case $rc in
-      0) [ "$st" = installed ] && row_bad P2 "$p installed" ;;
+      0) case $st in
+           not-installed|config-files) ;;
+           *) row_bad P2 "$p dpkg state ${st:-<empty>}" ;;
+         esac ;;
       1) ;;
       *) row_bad P2 "cannot query $p (dpkg-query rc $rc)" ;;
     esac
@@ -102,7 +106,7 @@ if [ "${PLATFORM:-pi}" = pc ]; then
       unknown) row_bad P6 "cannot reach $d" ;;
       *) rc=0; names="$(ls -Ab -- "$d")" || rc=$?
         if [ "$rc" != 0 ]; then row_bad P6 "cannot list $d"
-        elif [ -n "$names" ]; then row_bad P6 "NetworkManager keyfile(s) in $d: ${names//$'\n'/ }"; fi ;;
+        elif [ -n "$names" ]; then row_bad P6 "NetworkManager profile dir entries in $d: ${names//$'\n'/ }"; fi ;;
     esac
   done
   # P7 no NetworkManager client: pc reaches a lost box over its wired LAN; with nmcli present the AP rows

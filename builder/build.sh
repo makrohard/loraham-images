@@ -72,6 +72,17 @@ attach_loop "$IMG"
 mount_image "$ROOT"
 "$_here/resolve-base.sh" --verify-mounted "$ROOT"
 assert_guest_arch "$ROOT"
+# pc (Debian generic cloud base): cloud-init off (no datasource on a PC; it would stall the boot), Debian's
+# own nocloud DHCP default for netplan/networkd (mode 0600, as netplan requires), and wait-online for ANY
+# one link instead of all (a 2-NIC PC with one cable would wait 2 min on every boot). seal.sh asserts
+# all three (cloud_init_off, net_default_on, wait_online_ok).
+if [ "${PLATFORM:-pi}" = pc ]; then
+  mkdir -p "$ROOT/etc/cloud" && : > "$ROOT/etc/cloud/cloud-init.disabled"
+  install -D -m 0600 "$_here/pc/90-lhpc-default.yaml" "$ROOT/etc/netplan/90-lhpc-default.yaml"
+  install -D -m 0644 "$_here/pc/wait-online-any.conf" \
+    "$ROOT/etc/systemd/system/systemd-networkd-wait-online.service.d/lhpc-any.conf"
+  log "pc: cloud-init disabled, netplan DHCP default, wait-online --any"
+fi
 
 # overlay (firstboot + growroot programs + units + generated boot README later)
 # TWO --no-preserve attributes, for TWO reasons. Do not "restore" either:
@@ -292,11 +303,15 @@ if [ -e "$ROOT/usr/lib/systemd/system/nftables.service" ]; then
   systemctl --root="$ROOT" --quiet disable nftables.service || die "could not disable nftables.service"
   log "disabled Debian's nftables.service (lhpc-firewall.service owns the ruleset)"
 fi
-# systemd-networkd-wait-online only ever fails on this NetworkManager image (networkd is unused);
+# pi: systemd-networkd-wait-online only ever fails on the NetworkManager image (networkd is unused);
 # mask it (symlink to /dev/null) so it stops surfacing as a failed unit at boot. NM provides
 # network-online.target readiness via NetworkManager-wait-online, so this is safe.
-ln -sf /dev/null "$ROOT/etc/systemd/system/systemd-networkd-wait-online.service"
-log "masked systemd-networkd-wait-online.service (unused on NM; only ever fails)"
+# pc: networkd IS the network stack and the unit gives network-online.target its meaning, so it stays
+# (with the stage's --any drop-in). seal.sh asserts both (wait_online_ok).
+if [ "${PLATFORM:-pi}" = pi ]; then
+  ln -sf /dev/null "$ROOT/etc/systemd/system/systemd-networkd-wait-online.service"
+  log "masked systemd-networkd-wait-online.service (unused on NM; only ever fails)"
+fi
 # Base services that listen on every interface as root and that nothing on this image uses:
 # fio's job server (fio.service, pulled in by agnostics — it runs arbitrary I/O jobs a remote
 # client sends, as root), rpcbind (NFS portmapper) and saned (network scanner sharing). Today only

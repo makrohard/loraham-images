@@ -196,6 +196,70 @@ gpt_fix() {
   sgdisk -e "$1" >/dev/null || die "sgdisk -e failed on $1"
 }
 
+# ---- seal checks (called by seal.sh on the mounted ROOT; tests/seal-asserts.sh drives them on fixtures) ----
+# root_locked ROOT (every platform): an EMPTY root password field is locked to "!" (what `passwd -l`
+# writes; awk + cat keep /etc/shadow's mode and owner, no chroot); then root's field must start with ! or *.
+root_locked() {
+  local sh="$1/etc/shadow" f
+  f="$(awk -F: '$1=="root"{print $2}' "$sh")"
+  if [ -z "$f" ]; then
+    awk -F: -v OFS=: '$1=="root" && $2==""{$2="!"} {print}' "$sh" > "$sh.lhpc-new" \
+      && cat "$sh.lhpc-new" > "$sh" && rm -f "$sh.lhpc-new" || die "seal failed: could not lock root in /etc/shadow"
+    f="$(awk -F: '$1=="root"{print $2}' "$sh")"
+  fi
+  case "$f" in
+    '!'*|'*'*) log "assert OK: root has no password login (shadow field starts with ${f:0:1})" ;;
+    *) die "seal failed: root's /etc/shadow field must start with ! or * (no password login)" ;;
+  esac
+}
+
+# cloud_init_off ROOT (pc): build.sh's stage writes /etc/cloud/cloud-init.disabled; no instance of the
+# build boot ships.
+cloud_init_off() {
+  [ -e "$1/etc/cloud/cloud-init.disabled" ] || die "seal failed: /etc/cloud/cloud-init.disabled missing"
+  local d
+  for d in "$1/var/lib/cloud/instance" "$1/var/lib/cloud/instances"; do
+    [ ! -e "$d" ] && [ ! -L "$d" ] || die "seal failed: cloud-init state present at ${d#"$1"}"
+  done
+  log "assert OK: cloud-init disabled, no cloud-init instance state"
+}
+
+# root_by_uuid ROOT (pc): the root file system is named by UUID= or PARTUUID= (bus independent) in every
+# `linux` line of /boot/grub/grub.cfg (at least one line, every root= token) and in the fstab / line.
+root_by_uuid() {
+  awk '$1=="linux"{n++; r=0; for(i=2;i<=NF;i++) if($i ~ /^root=/){r++; if($i !~ /^root=(UUID|PARTUUID)=./) bad++}
+       if(!r) bad++} END{exit !(n>0 && !bad)}' "$1/boot/grub/grub.cfg" \
+    || die "seal failed: every linux line of /boot/grub/grub.cfg must name root=UUID= or root=PARTUUID="
+  awk '$1 !~ /^#/ && $2=="/"{n++; if($1 !~ /^(UUID|PARTUUID)=./) bad++} END{exit !(n>0 && !bad)}' "$1/etc/fstab" \
+    || die "seal failed: the / line of /etc/fstab must name UUID= or PARTUUID="
+  log "assert OK: root named by UUID/PARTUUID in grub.cfg and fstab"
+}
+
+# net_default_on ROOT (pc): the DHCP default build.sh's stage installs (netplan requires mode 0600).
+net_default_on() {
+  local f="$1/etc/netplan/90-lhpc-default.yaml"
+  [ -f "$f" ] || die "seal failed: /etc/netplan/90-lhpc-default.yaml missing"
+  [ "$(stat -c %a "$f")" = 600 ] || die "seal failed: /etc/netplan/90-lhpc-default.yaml must be mode 0600"
+  grep -q 'dhcp4: true' "$f" || die "seal failed: /etc/netplan/90-lhpc-default.yaml names no 'dhcp4: true'"
+  log "assert OK: netplan DHCP default present"
+}
+
+# wait_online_ok ROOT PLATFORM SRC (every platform): pi masks systemd-networkd-wait-online (networkd is
+# unused under NetworkManager); pc keeps it (networkd is the network stack) with the --any drop-in
+# equal to SRC byte for byte (the empty ExecStart= reset matters: the unit is Type=oneshot).
+wait_online_ok() {
+  local u="$1/etc/systemd/system/systemd-networkd-wait-online.service"
+  local d="$u.d/lhpc-any.conf" l p="${2:-${PLATFORM:-pi}}"
+  l="$(readlink "$u" 2>/dev/null || true)"
+  case "$p" in
+    pi) [ "$l" = /dev/null ] || die "seal failed: systemd-networkd-wait-online.service is not masked" ;;
+    pc) [ "$l" != /dev/null ] || die "seal failed: systemd-networkd-wait-online.service is masked on pc"
+        cmp -s "$3" "$d" || die "seal failed: ${d#"$1"} differs from builder/pc/wait-online-any.conf" ;;
+    *) die "unknown PLATFORM '$p'" ;;
+  esac
+  log "assert OK: systemd-networkd-wait-online as the $p platform needs it"
+}
+
 # ---- arch assertions (§corr-net) ------------------------------------------
 assert_host_arch() {
   local a; a="$(uname -m)"

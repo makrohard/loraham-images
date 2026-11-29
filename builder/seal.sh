@@ -138,7 +138,7 @@ log "assert OK: machine-id cleared"
 
 # (d2) no pip cache ships. build.sh deletes it before sealing; this keeps it deleted.
 for _c in "$ROOT/home/$OP/.cache/pip" "$ROOT/root/.cache/pip"; do
-  [ ! -e "$_c" ] || die "seal failed: pip cache present at ${_c#"$ROOT"} — dead weight under the 2 GiB cap"
+  [ ! -e "$_c" ] || die "seal failed: pip cache present at ${_c#"$ROOT"} — dead weight under the image size cap"
 done
 log "assert OK: no pip cache in the image"
 
@@ -149,6 +149,17 @@ for _s in "$ROOT"/var/lib/systemd/timers/stamp-* "$ROOT/var/lib/chrony/chrony.dr
   [ ! -e "$_s" ] || die "seal failed: build-boot state present at ${_s#"$ROOT"}"
 done
 log "assert OK: no build-boot journal, timer stamps, chrony drift or VNC update id"
+
+# (d4) platform network + boot state (lib.sh). pc: cloud-init off, root named by UUID/PARTUUID, the DHCP
+# default present. No seal line for /etc/hostname: the pc base ships it empty, no build step writes it and
+# lhpc-firstboot step_hostname names the box on first boot; machine-id is (d) above. Every platform:
+# wait-online masked (pi) or kept with --any (pc).
+if [ "${PLATFORM:-pi}" = pc ]; then
+  cloud_init_off "$ROOT"
+  root_by_uuid "$ROOT"
+  net_default_on "$ROOT"
+fi
+wait_online_ok "$ROOT" "${PLATFORM:-pi}" "$_here/pc/wait-online-any.conf"
 
 # (e) operator account hash corresponds to the documented onboarding password.
 # Trixie hashes are yescrypt ($y$); recompute via libcrypt (crypt(3)), which supports it.
@@ -169,6 +180,10 @@ PY
 then log "assert OK: operator password hash matches the documented default"
 else die "seal failed: operator hash does not match the documented onboarding password"
 fi
+
+# (e2) root has no password login on every variant (the Pi base ships `*`; a base with an empty field
+# is locked to `!` here, the one place).
+root_locked "$ROOT"
 
 # (f) root-filesystem expansion. The base's rpi-resize.service is ConditionFirstBoot=yes and
 # disables itself the moment it runs — and it runs (and self-disables) during our nspawn

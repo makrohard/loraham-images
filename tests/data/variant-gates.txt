@@ -16,9 +16,11 @@
 .github/workflows/build-images.yml|if [ "$v" = desktop ]; then
 .github/workflows/build-images.yml|for v in lite desktop; do
 builder/build.sh|VARIANT="${1:?usage: build.sh <lite|desktop|pc-headless>}"
+builder/build.sh|if [ "${PLATFORM:-pi}" = pc ]; then
 builder/build.sh|if [ "$VARIANT" = "desktop" ]; then
 builder/build.sh|if [ "${WIFI_POWERSAVE_DISABLE:-0}" = "1" ]; then
 builder/build.sh|if [ "$VARIANT" = "desktop" ]; then
+builder/build.sh|if [ "${PLATFORM:-pi}" = pi ]; then
 builder/check-composition.py|if variant == "desktop":
 builder/check-composition.py|desktop = variant == "desktop"
 builder/check-composition.py|if desktop and _needs_display(comp) and not _built(svc, comp):
@@ -31,6 +33,7 @@ builder/lib.sh|case "$p" in
 builder/lib.sh|[ "$sz" -le "$CAP" ] \
 builder/lib.sh|case "${PLATFORM:-pi}" in
 builder/lib.sh|[ "$PTABLE" = gpt ] || return 0
+builder/lib.sh|case "$p" in
 builder/lib.sh|[ "$a" = "$UNAME_M" ] || die "host arch is $a, expected $UNAME_M (native $ARCH runner required)"
 builder/lib.sh|[ "$arch" = "$ARCH" ] || die "guest dpkg arch is '$arch', expected $ARCH"
 builder/provision.sh|is_headless() { [ -z "${BOOTSTRAP_GUI:-}" ]; }
@@ -44,6 +47,7 @@ builder/prune-releases.py|"provenance-lite.json", "provenance-desktop.json",
 builder/prune-releases.py|"components-lite.txt", "components-desktop.txt",
 builder/prune-releases.py|"packages-lite.txt", "packages-desktop.txt",
 builder/resolve-base.sh|[ "$guest_arch" = "$ARCH" ] || die "base dpkg arch='$guest_arch', expected $ARCH"
+builder/seal.sh|if [ "${PLATFORM:-pi}" = pc ]; then
 builder/shrink.sh|gpt_tail=0; [ "$PTABLE" = gpt ] && gpt_tail=33
 builder/signature.py|for v in ("lite", "desktop"):
 builder/slim.sh|VARIANT="${1:?usage: slim.sh <lite|desktop>}"

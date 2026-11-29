@@ -23,6 +23,11 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   swap fixture, firstboot idempotent — plus the **cold-reboot** gate + host-netns-unchanged
 - seal: no build-boot state ships: `/var/log/journal` empty (the persistent journal would keep the
   build boot's), no `/var/lib/systemd/timers/stamp-*`, no `chrony.drift`, no `/etc/vnc/updateid`
+- seal: root has no password login (an empty root field is locked to `!`, then the field must start
+  with `!` or `*`); `systemd-networkd-wait-online` masked on the Pi variants, and on pc-headless kept with
+  the `--any` drop-in equal to `builder/pc/wait-online-any.conf`; pc-headless also: cloud-init disabled
+  with no instance state, root named by `UUID=`/`PARTUUID=` in every grub `linux` line and the fstab `/`
+  line, and the netplan DHCP default `builder/pc/90-lhpc-default.yaml` present (mode 0600)
 - static gate: `overlay/etc/systemd/journald.conf.d/90-lhpc-persistent.conf` sorts after the vendor's
   `40-rpi-volatile-storage.conf` and holds exactly `Storage=persistent`, `SystemMaxUse=128M`,
   `SystemMaxFileSize=16M`; Gate A2's cold boot still lists the first boot's journal (≥ 2 boots)
@@ -32,7 +37,8 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   `lhpc-config.txt` parser against valid/misspelled/invalid input; strict phase-boundary detach
   under injected unmount/losetup failures; recovery-AP persisted-profile handling; the
   device-suffix derivation being identical in `lhpc-firstboot` and `lhpc-recovery-ap`; the
-  per-platform builder values + size cap (`tests/platform.sh`); and every branch on a variant or
+  per-platform builder values + size cap (`tests/platform.sh`); the seal's account, platform and
+  network checks on fixture roots (`tests/seal-asserts.sh`); and every branch on a variant or
   platform config key in the builder, overlay and workflows being a reviewed one
   (`tests/variant-gates.py` against `tests/data/variant-gates.txt`)
 - final compressed size ≤ the platform's cap (hard, fail-closed): 2 GiB (2147483648 bytes) on `pi`,

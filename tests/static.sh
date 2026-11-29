@@ -93,6 +93,8 @@ echo "  ok"
 
 bash tests/detach.sh || exit 1
 
+bash tests/seal-asserts.sh || exit 1
+
 bash tests/platform.sh || exit 1
 
 bash tests/provision-gates.sh || exit 1

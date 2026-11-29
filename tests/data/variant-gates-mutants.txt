@@ -118,7 +118,7 @@
 2|builder/lib.sh|+|env | grep VARIANT
 2|builder/lib.sh|+|keys="VARIANT PLATFORM"
 0|builder/lib.sh|+|[[ -v nosuch ]] && x=1
-0|builder/lib.sh|+|echo "VARIANT is set"
+2|builder/lib.sh|+|echo "VARIANT is set"
 0|builder/lib.sh|+|export VARIANT
 # R1 a key token in any word of any statement stops (2): array elements, redirection targets, heredoc bodies,
 # printf -v, for lists, case patterns; the token edges and the $'..' / escaped parts it reads; controls (0)
@@ -133,6 +133,22 @@
 2|builder/lib.sh|+|grep -q \VARIANT /etc/lhpc/image.env && :
 0|builder/lib.sh|+|grep -q '$VARIANT' /etc/x && :
 0|builder/lib.sh|+|grep -q VARIANTx /etc/x && :
-0|builder/lib.sh|+|printf '%s\n' "VARIANT is set"
+2|builder/lib.sh|+|printf '%s\n' "VARIANT is set"
 0|builder/lib.sh|+|grep -q x <<< "nokey"
 2|builder/lib.sh|+|grep -qf - f <<'EOT'\nVARIANT=pc\nEOT
+# messages are words too (D4 = A): a message naming a key stops wherever its output goes; controls (0)
+2|builder/lib.sh|+|echo VARIANT | xargs -I{} grep -q "^{}=pc" /etc/lhpc/image.env
+2|builder/lib.sh|+|printf '%s\n' VARIANT | xargs -I{} grep -q "^{}=pc" /etc/lhpc/image.env
+2|builder/lib.sh|+|x="$(echo VARIANT)"
+2|builder/lib.sh|+|echo VARIANT > /etc/lhpc/keys
+2|builder/lib.sh|+|zq=VARIANT log hi
+2|builder/lib.sh|+|{ echo VARIANT; } | xargs -I{} grep -q "^{}=pc" /etc/lhpc/image.env
+2|builder/lib.sh|+|( echo VARIANT ) | xargs -I{} grep -q "^{}=pc" /etc/lhpc/image.env
+2|builder/lib.sh|+|for k in a; do echo VARIANT; done | xargs -I{} grep -q "^{}=pc" /etc/lhpc/image.env
+2|builder/lib.sh|+|while read -r l; do echo VARIANT; done < /etc/x | xargs -I{} grep -q "^{}=pc" /etc/lhpc/image.env
+2|builder/lib.sh|+|for k in a; do echo VARIANT; done > /etc/lhpc/keys
+2|builder/lib.sh|+|if :; then echo VARIANT; fi > /etc/lhpc/keys
+2|builder/lib.sh|+|{ echo VARIANT; } > /etc/lhpc/keys
+2|builder/lib.sh|+|f9() { echo VARIANT; }; f9 | xargs -I{} grep -q "^{}=pc" /etc/lhpc/image.env
+0|builder/lib.sh|+|echo "variant is set"
+0|builder/lib.sh|+|echo "$VARIANT is set"

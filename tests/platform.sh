@@ -99,22 +99,25 @@ one_between 'build.sh: size_gate once, after the compress' builder/build.sh '^si
 
 echo "== image_env_write: the Pi text is the base's byte for byte; pc adds BOOT_DIR + PLATFORM =="
 # Goldens: tests/golden/README (rendered from the 0420efe heredoc body, never from image_env_write).
-iew(){ # $1 = fixture case, $2 = PLATFORM ('-' = unset) -> prints the written image.env
+iew(){ # $1 = fixture case, $2 = PLATFORM ('-' = unset) -> writes $iew_file, prints the writer's own output
   rm -rf "$bf_dir/root"; mkdir -p "$bf_dir/root/etc/lhpc"
   # shellcheck disable=SC2046  # one KEY=value word per fixture line, by design
   env -i PATH="$PATH" P="$2" $(cat "tests/fixtures/image-env-$1.env") bash --norc -c '
     [ "$P" = - ] || export PLATFORM="$P"
     . builder/lib.sh; platform_load; image_env_write "$1"' _ "$bf_dir/root" </dev/null 2>&1
-  cat "$bf_dir/root/etc/lhpc/image.env" 2>/dev/null
 }
+iew_file="$bf_dir/root/etc/lhpc/image.env"
 for c in pi-defaults pi-set; do
   for pl in - pi; do
-    if [ "$(iew "$c" "$pl")" = "$(cat "tests/golden/image-env-$c.txt")" ]; then ok "$c, PLATFORM=$pl: == golden"
-    else bad "$c, PLATFORM=$pl: differs from tests/golden/image-env-$c.txt"; fi
+    out="$(iew "$c" "$pl")"
+    if [ -z "$out" ] && cmp -s "$iew_file" "tests/golden/image-env-$c.txt"; then ok "$c, PLATFORM=$pl: == golden"
+    else bad "$c, PLATFORM=$pl: output '$out' or the file differs from tests/golden/image-env-$c.txt"; fi
   done
-  want="$(cat "tests/golden/image-env-$c.txt"; printf 'BOOT_DIR=/boot/efi\nPLATFORM=pc')"
-  [ "$(iew "$c" pc)" = "$want" ] && ok "$c, PLATFORM=pc: golden + BOOT_DIR=/boot/efi + PLATFORM=pc" \
-    || bad "$c, PLATFORM=pc: got '$(iew "$c" pc)'"
+  { cat "tests/golden/image-env-$c.txt"; printf 'BOOT_DIR=/boot/efi\nPLATFORM=pc\n'; } > "$bf_dir/image-env-pc.want"
+  out="$(iew "$c" pc)"
+  if [ -z "$out" ] && cmp -s "$iew_file" "$bf_dir/image-env-pc.want"; then
+    ok "$c, PLATFORM=pc: golden + BOOT_DIR=/boot/efi + PLATFORM=pc"
+  else bad "$c, PLATFORM=pc: output '$out', got '$(cat "$iew_file" 2>/dev/null)'"; fi
 done
 
 echo "== pc_binaries_held: daemon + MeshCom on the binary channel, by id and named fields =="

@@ -20,6 +20,9 @@ as_op(){ runuser -u "$OP" -- env -u INVOCATION_ID HOME="/home/$OP" USER="$OP" LO
 
 fail(){ echo "FAIL: $*"; echo "FAIL: $*" > "$RESULT"; exit 0; }
 ok(){ echo "  ok: $*"; }
+# row_bad ROW REASON: note a failed row; a block that checks every row fails once with the list.
+ROWS=""; WHY=""
+row_bad(){ case " $ROWS " in *" $1 "*) ;; *) ROWS="${ROWS:+$ROWS }$1" ;; esac; WHY="${WHY:+$WHY; }$1 $2"; }
 
 echo "=== ci-assert mode=$MODE variant=${VARIANT:-?} ==="
 
@@ -49,35 +52,40 @@ ok "web + nginx user units active"
 
 # pc-headless: no Pi-variant state on a pc image. Runs before every variant branch below, so a wrong
 # Pi branch cannot fail first; after the unit waits above, because P4/P5 read the live console.
-# Each row is held by a kill on the Gate A2 copy (PARTC plan K1-K5).
+# Every row is checked and the block fails once with the list of failed rows, so a kill on the
+# Gate A2 copy shows exactly its own rows (PARTC plan K1-K8).
 if [ "${PLATFORM:-pi}" = pc ]; then
   # P1 no AP profile, no Wi-Fi panel polkit rule (LHPC bootstrap-deps writes it unless --no-network-controls)
-  grep -qsx 'id=lhpc-ap' /etc/NetworkManager/system-connections/* && fail "pc: NM profile lhpc-ap present (P1)"
-  [ -e /etc/polkit-1/rules.d/49-lhpc-network.rules ] && fail "pc: Wi-Fi panel polkit rule present (P1)"
-  ok "pc P1: no AP profile, no Wi-Fi panel rule"
+  grep -qsx 'id=lhpc-ap' /etc/NetworkManager/system-connections/* && row_bad P1 "NM profile lhpc-ap present"
+  [ -e /etc/polkit-1/rules.d/49-lhpc-network.rules ] && row_bad P1 "Wi-Fi panel polkit rule present"
   # P2 no desktop-only packages
   for p in python3-markdown libnss3-tools; do
-    [ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ] && fail "pc: $p installed (P2)"
+    [ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ] && row_bad P2 "$p installed"
   done
-  ok "pc P2: no desktop-only packages"
   # P3 no desktop or slim files
   for f in /etc/xdg/labwc /usr/local/bin/mdview /usr/share/applications/mdview.desktop /usr/local/sbin/lhpc-slim; do
-    [ -e "$f" ] && fail "pc: $f present (P3)"
+    [ -e "$f" ] && row_bad P3 "$f present"
   done
-  ok "pc P3: no desktop or slim files"
   # P4 the console certificate names no AP address
   san="$(openssl s_client -connect "127.0.0.1:$PORT" </dev/null 2>/dev/null \
     | openssl x509 -noout -ext subjectAltName 2>/dev/null || true)"
-  [ -n "$san" ] || fail "pc: no console certificate read on 127.0.0.1:$PORT (P4)"
+  [ -n "$san" ] || row_bad P4 "no console certificate read on 127.0.0.1:$PORT"
   printf '%s\n' "$san" | tr ',' '\n' | sed 's/^ *//' | grep -qxF "IP Address:${AP_ADDR:-10.42.0.1}" \
-    && fail "pc: console certificate names the AP address ${AP_ADDR:-10.42.0.1} (P4)"
-  ok "pc P4: console certificate without an AP address"
+    && row_bad P4 "console certificate names the AP address ${AP_ADDR:-10.42.0.1}"
   # P5 the console listens on loopback only
   listen="$(ss -H -tln "sport = :$PORT" 2>/dev/null | awk '{print $4}')"
-  [ -n "$listen" ] || fail "pc: nothing listens on :$PORT (P5)"
+  [ -n "$listen" ] || row_bad P5 "nothing listens on :$PORT"
   printf '%s\n' "$listen" | grep -qv -E '^(127\.0\.0\.1|\[::1\]):' \
-    && fail "pc: console listens beyond loopback: ${listen//$'\n'/ } (P5)"
-  ok "pc P5: console on loopback only"
+    && row_bad P5 "console listens beyond loopback: ${listen//$'\n'/ }"
+  # P6 no NM profile in AP mode, whatever its name (mode=ap inside the keyfile's [wifi] section)
+  apf="$(awk 'FNR==1{s=""} /^\[/{s=$0} s=="[wifi]" && $0=="mode=ap"{print FILENAME}' \
+    /etc/NetworkManager/system-connections/* 2>/dev/null | sort -u)"
+  [ -n "$apf" ] && row_bad P6 "NM profile in AP mode: ${apf//$'\n'/ }"
+  # P7 no NetworkManager client: pc reaches a lost box over its wired LAN; with nmcli present the AP rows
+  # and the B1 radio kills must be re-measured
+  command -v nmcli >/dev/null 2>&1 && row_bad P7 "nmcli present: re-measure the AP rows and the B1 radio kills"
+  [ -z "$ROWS" ] || fail "pc rows failed: $ROWS ($WHY)"
+  ok "pc P1-P7: no AP profile or rule, no desktop packages or files, console loopback-only without an AP address, no nmcli"
 fi
 
 # healthz + web GUI reachable

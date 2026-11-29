@@ -44,11 +44,12 @@ G|dies: broken variant -> bad -> rc 1 -> provision dies|builder/check-compositio
 G|none: value use, reviewed|builder/check-composition.py|"gui_optional_here": comp.id in skippable}
 G|dies: unbuilt desktop GUI component -> rc 1 -> provision dies|builder/check-composition.py|if desktop and _needs_display(comp) and not _built(svc, comp):
 G|dies: absent mandatory component -> rc 1 -> provision dies|builder/check-composition.py|if comp.id not in skippable:
-G|OPEN: a pc image skipping P1-P5 passes silently; Pi entering fails|builder/ci-assert.sh|if [ "${PLATFORM:-pi}" = pc ]; then
-G|dies: pc desktop-only package installed (P2)|builder/ci-assert.sh|[ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ] && fail "pc: $p installed (P2)"
-G|dies: pc desktop/slim file present (P3)|builder/ci-assert.sh|[ -e "$f" ] && fail "pc: $f present (P3)"
-G|dies: pc no console certificate read (P4)|builder/ci-assert.sh|[ -n "$san" ] || fail "pc: no console certificate read on 127.0.0.1:$PORT (P4)"
-G|dies: pc nothing listens on the console port (P5)|builder/ci-assert.sh|[ -n "$listen" ] || fail "pc: nothing listens on :$PORT (P5)"
+G|OPEN: a pc image skipping P1-P7 passes silently; Pi entering fails|builder/ci-assert.sh|if [ "${PLATFORM:-pi}" = pc ]; then
+G|dies: pc desktop-only package installed (P2)|builder/ci-assert.sh|[ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ] && row_bad P2 "$p installed"
+G|dies: pc desktop/slim file present (P3)|builder/ci-assert.sh|[ -e "$f" ] && row_bad P3 "$f present"
+G|dies: pc no console certificate read (P4)|builder/ci-assert.sh|[ -n "$san" ] || row_bad P4 "no console certificate read on 127.0.0.1:$PORT"
+G|dies: pc nothing listens on the console port (P5)|builder/ci-assert.sh|[ -n "$listen" ] || row_bad P5 "nothing listens on :$PORT"
+G|dies: pc NM profile in AP mode, any name (P6)|builder/ci-assert.sh|[ -n "$apf" ] && row_bad P6 "NM profile in AP mode: ${apf//$'\n'/ }"
 G|OPEN: lite probing 127.0.0.1 instead of the AP address is not shown to fail|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then ADDR="10.42.0.1"; else ADDR="127.0.0.1"; fi
 G|dies: sshd listen state disagreeing with SSH_ENABLE fails either side|builder/ci-assert.sh|if [ "${SSH_ENABLE:-off}" = "on" ]; then
 G|OPEN: desktop skipping the labwc/CA block passes silently; lite entering fails|builder/ci-assert.sh|if [ "${VARIANT:-}" = desktop ]; then

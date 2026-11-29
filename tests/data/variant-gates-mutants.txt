@@ -107,3 +107,4 @@
 1|builder/check-composition.py|~|row = {"stack": stack.id, "component": comp.id, "pin": pin, => row = {"stack": stack.id, "component": comp.id, "pin": pin, "x": 1,
 0|builder/lib.sh|~|-le "$CAP" ] \ => -le "$CAP"\\n ] \
 0|builder/lib.sh|~|die "final ${VARIANT:-image} asset => die "final \\n${VARIANT:-image} asset
+1|builder/build.sh|~|<device-suffix>#g" \\n      -e "s#@AP_PSK@ => <device-suffix>#g"\\n-e "s#@AP_PSK@

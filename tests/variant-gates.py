@@ -14,8 +14,8 @@ global, lower shell names and Python names per file; `$name` matches a key in an
 attributes matching a key, `os.environ["KEY"]`), workflows by `yaml.compose` (`${{ }}` contexts naming a key,
 step and job outputs, env names).
 ROWS (one per statement, at its first line; I > G > L > X > S > P). R4: a row's text is its whole statement = its
-physical lines, trimmed and joined with one space (a shell `\\`-newline continuation, its `\\` dropped; a Python
-logical line):
+physical lines, trimmed, a `\\`-newline removed (the next line joins raw, as the shell and Python read it), a Python
+bracket line joined with one space:
   G condition: a test (`[`, `[[`, `test`, case subject, case pattern) or any condition command reading a D word, a P
     word in a string compare, or an identity literal; a predicate call (an in-scan function holding a gate) in a
     condition; Python tests, Compare, BoolOp, Match; a workflow `if:`.
@@ -665,9 +665,13 @@ class File:
         if not 0 < n <= len(self.lines):
             return ""
         s, e = self.span(n)
-        out = [ln.strip() for ln in self.lines[s - 1:e]]
-        out = [t[:-1].rstrip() if i < len(out) - 1 and t.endswith("\\") else t for i, t in enumerate(out)]
-        return " ".join(t for t in out if t)
+        out = self.lines[s - 1]
+        for prev, ln in zip(self.lines[s - 1:e - 1], self.lines[s:e]):
+            if prev.endswith("\\"):  # `\`-newline: only those two characters go, the next line joins raw
+                out = out[:-1] + ln
+            elif ln.strip():  # a Python bracket line: one space
+                out = out.rstrip() + " " + ln.strip()
+        return out.strip()
 
     def parse(self, toks, parent):
         cmds = Parser(self, parent).run(toks)

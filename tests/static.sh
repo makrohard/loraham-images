@@ -106,7 +106,7 @@ echo "== ci-assert pc block: every absence check goes through path_state =="
 # A file test elsewhere in the block would read a path it cannot search as absent; path_state says unknown.
 _pcb="$(sed -n '/^if \[ "${PLATFORM:-pi}" = pc \]; then$/,/^fi$/p' builder/ci-assert.sh)"
 _pcft="$(printf '%s\n' "$_pcb" | sed '/^  path_state(){/,/; }$/d' \
-  | grep -nE '(\[\[?|(^|[;&|({ ]|then |do )test) +(! +)?-([abcdefghkprsuwxGLNOS]) |-(nt|ot|ef) ')"
+  | grep -nE '(\[\[?|(^|[;&|({ ]|then |do )test) +(! +)?-([abcdefghkprsuwxGLNOS]) |-(nt|ot|ef) ' || true)"
 [ -z "$_pcft" ] || { echo "  a file test outside path_state (block line: text):"; echo "$_pcft"; exit 1; }
 printf '%s\n' "$_pcb" | grep -q '^  path_state(){' || { echo "  the pc block or its path_state() not found"; exit 1; }
 echo "  ok"

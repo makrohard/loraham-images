@@ -239,7 +239,7 @@
 2|builder/lib.sh|+|printf '%s\n' "VARIANT is set"
 0|builder/lib.sh|+|grep -q x <<< "nokey"
 2|builder/lib.sh|+|grep -qf - f <<'EOT'\nVARIANT=pc\nEOT
-# messages are words too (D4 = A): a message naming a key stops wherever its output goes; controls (0)
+# messages are words too: a message naming a key stops wherever its output goes; controls (0)
 2|builder/lib.sh|+|echo VARIANT | xargs -I{} grep -q "^{}=pc" /etc/lhpc/image.env
 2|builder/lib.sh|+|printf '%s\n' VARIANT | xargs -I{} grep -q "^{}=pc" /etc/lhpc/image.env
 2|builder/lib.sh|+|x="$(echo VARIANT)"
@@ -791,3 +791,11 @@
 0|builder/lib.sh|+|cf8(){ exit 1; }\nif [ "$VARIANT" = 1 ]; then cf8; fi
 &|builder/ci-assert.sh|+|cf8(){ :; }\ncq8(){ q8=$(cf8); }
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then cf8; fi
+# --- the resolver: an exported function (`export -f`) runs any definition of its name; a sourced file sees the
+# definitions of the file that sources it
+2|builder/lib.sh|+|fx9(){ exit 1; }\nexport -f fx9\nif [ "$VARIANT" = 1 ]; then fx9; fi
+&|builder/ci-assert.sh|+|fx9(){ exit 0; }
+0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then fu9; fi
+&|builder/build.sh|+|fu9(){ exit 1; }
+&|builder/ci-assert.sh|+|fu9(){ exit 0; }
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then fu9; fi

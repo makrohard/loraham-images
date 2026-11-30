@@ -22,9 +22,9 @@ Python sys.exit(0)) in the same function or file, or in a file that sources that
 whose success end sits in its own in-scope branch, loop or rest (or that calls one); when it is a pipeline stage after
 an in-scope stage; when it reads $? $_ PIPESTATUS or BASH_* right after an in-scope statement or a call of a function
 with a statement in scope (or that calls one) of the same function (the state it reads is that statement's); or when it
-is in the body of a function called from scope. A call runs the definitions of its name in the files that share its
-shell (its own file and the files it sources or that source it); every definition of the name when they have none. Every
-name a statement in scope binds or changes (an assignment of any form, read, mapfile, printf -v, getopts, a loop
+is in the body of a function called from scope. A call runs the definitions of its name in the files joined to its file
+by source lines (either way); every definition of the name when they hold none or the name is exported (`export -f`).
+Every name a statement in scope binds or changes (an assignment of any form, read, mapfile, printf -v, getopts, a loop
 variable, `${N:=..}`, an arithmetic assignment, a Python target, `as` name, match capture or a receiver it appends to)
 is tainted, whether or not the statement is a row; an env prefix on an external program and an `env NAME=..` argument
 bind only the child's environment (a value given to it is an S row below). IN SCOPE the scan follows only: a plain
@@ -1397,9 +1397,9 @@ class Scan:
         return c.fwdprog[0] if c.fwdprog else c.pname
 
     def defs_of(self, f, name):
-        """The definitions (file, name) a call of name in f may run: those in the files that share f's shell (f and
-        the files it sources or that source it, transitively); every definition of the name in the scan when they
-        have none or the name is exported (`export -f`)."""
+        """The definitions (file, name) a call of name in f may run: those in the files joined to f by source lines
+        (either way, transitively: two files sourcing one file are joined too); every definition of the name in the
+        scan when they have none or the name is exported (`export -f`)."""
         defs = {g.rel for g, _ in self.funcs.get(name or "", [])}
         near = set() if name in self.exported else defs & self.shell.get(f.rel, {f.rel})
         return {(rel, name) for rel in near or defs}

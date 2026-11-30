@@ -1,7 +1,8 @@
-# Self-test of tests/variant-gates.py (--self-test, run by tests/static.sh): each line `expect|file|op|text` is applied
-# to a fresh copy of the tree (op + appends the text as a line, ~ replaces `old => new` once, - deletes the line
-# equal to text; \n = a newline) and the scan must exit `expect`: 0 = matches the list, 1 = a row differs, 2 = a stop
-# or a parse failure. An `&|file|op|text` line after a mutant applies to the same copy. The unchanged copy must exit 0.
+# Self-test of tests/variant-gates.py (--self-test, run by tests/static.sh): each line `expect|file|op|text` is
+# applied to a fresh copy of the tree (op + appends the text as a line, ~ replaces `old => new` once, - deletes the
+# line equal to text; \n = a newline, except in a row added to tests/data/variant-gates.txt) and the scan must exit
+# `expect`: 0 = matches the list, 1 = a row differs, 2 = a stop or a parse failure. An `&|file|op|text` line after a
+# mutant applies to the same copy. The unchanged copy must exit 0.
 # G0 mutants (one line appended; 1 = a new row, 0 = no row, 2 = parse failure)
 1|builder/lib.sh|+|[[ "$VARIANT" =~ ^pc ]] && x=1
 1|.github/workflows/build-images.yml|~|      - name: Assert native arm64 runner =>       - name: Assert native arm64 runner\n        if: startsWith(inputs.variant, 'pc')
@@ -12,12 +13,17 @@
 1|overlay/usr/local/sbin/lhpc-firstboot|+|lhpc webserver proxy x --mode "$PROXY_MODE"
 1|.github/workflows/build-images.yml|~|      - name: Assert native arm64 runner =>       - name: Assert native arm64 runner\n        continue-on-error: ${{ matrix.optional }}
 1|builder/lib.sh|+|X=${SSH_ENABLE:-on}
-1|builder/lib.sh|+|args+=(${BOOTSTRAP_GUI:+--x})
+2|builder/lib.sh|+|args+=(${BOOTSTRAP_GUI:+--x})
+0|builder/lib.sh|+|args+=(${BOOTSTRAP_GUI:+--x})
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|args+=(${BOOTSTRAP_GUI:+--x})
 1|builder/signature.py|+|for w in ("lite", "desktop"): pass
-1|builder/lib.sh|+|xx="$(echo "$VARIANT")"; [ "$xx" = 1 ] && :
+2|builder/lib.sh|+|xx="$(echo "$VARIANT")"; [ "$xx" = 1 ] && :
+0|builder/lib.sh|+|xx="$(echo "$VARIANT")"; [ "$xx" = 1 ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|xx="$(echo "$VARIANT")"; [ "$xx" = 1 ] && :
 1|builder/signature.py|+|match v:\n    case "pc": pass
 2|builder/signature.py|+|match v:
 0|builder/lib.sh|+|cp "$ROOT/etc/$VARIANT.conf" /x
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|cp "$ROOT/etc/$VARIANT.conf" /x
 0|builder/lib.sh|+|say "building $VARIANT"
 0|builder/lib.sh|+|# [ "$VARIANT" = lite ]
 # v19 mutants V1-V4 V6-V14 + controls K1-K3
@@ -26,7 +32,9 @@
 1|builder/build.sh|+|[ "${WIFI_MODE:-}" = off ] && :
 1|builder/check-composition.py|+|if variant != "lite":\n    pass
 1|overlay/usr/local/sbin/lhpc-firstboot|+|[ "$EXPOSE" = ap ] && :
-1|builder/prune-releases.py|+|VARIANTS = ("lite", "pc-headless")
+2|builder/prune-releases.py|+|VARIANTS = ("lite", "pc-headless")
+0|builder/prune-releases.py|+|VARIANTS = ("lite", "pc-headless")
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/prune-releases.py|VARIANTS = ("lite", "pc-headless")
 1|builder/lib.sh|+|case "${PLATFORM:-pi}" in pc) FOO=1 ;; esac\n[ "${FOO:-}" = 1 ] && :
 1|builder/slim.sh|~|[ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continue => [ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continue\n[ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continue
 1|builder/build.sh|~|if [ "${PLATFORM:-pi}" = pi ]; then => if [ "${PLATFORM:-pi}" = pc ]; then
@@ -35,6 +43,7 @@
 1|builder/check-composition.py|+|plat = os.environ.get("PLATFORM", "pi")\nif plat == "pc":\n    pass
 1|builder/lib.sh|+|[ "$p" = pc ] && :
 0|builder/build.sh|+|cp -a x "$OUT/logs-$VARIANT/" 2>/dev/null || true
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/build.sh|cp -a x "$OUT/logs-$VARIANT/" 2>/dev/null || true
 0|overlay/usr/local/sbin/lhpc-firstboot|+|# [ "$VARIANT" = lite ] && :
 0|builder/build.sh|+|install x "assets/desktop/a.desktop" "logs-lite/"
 # one STOP (2) + one control (0) per fail-closed position (0)-(9); controls that are tree lines run as the unchanged copy
@@ -53,7 +62,9 @@
 2|builder/build.sh|+|cat > "$ROOT/usr/local/sbin/x" <<'EOF'\n[ "$VARIANT" = lite ]\nEOF
 1|builder/lib.sh|+|trap '[ "$VARIANT" = lite ] && x' EXIT
 2|overlay/usr/local/sbin/lhpc-firstboot|+|run_step x "$fn"
-1|builder/build.sh|+|(( GROW_MB > 0 ))
+2|builder/build.sh|+|(( GROW_MB > 0 ))
+0|builder/build.sh|+|(( GROW_MB > 0 ))
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|(( GROW_MB > 0 ))
 # a reviewed I row whose line text changed by one character
 2|builder/provision.sh|~|as_op "$LHPC_BIN" status            > => as_op "$LHPC_BIN" status           >
 # the further stop rows (2), gate-in-code rows (1) and a control (0) of the earlier rounds, as data
@@ -91,6 +102,7 @@
 1|builder/lib.sh|+|python3 - <<'PY'\nimport os\nprint(os.environ["VARIANT"] == "lite")\nPY
 1|builder/provision.sh|+|as_op bash -lc '[ "$VARIANT" = lite ]'
 0|builder/build.sh|+|cp -a \\n  "$src" /x
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/build.sh|cp -a   "$src" /x
 2|tests/data/variant-gates.txt|~|X|test tests/parser.sh: boot dir from image.env (config read from BOOT_DIR)| => X| |
 1|builder/ci-assert.sh|~|as_op "$LHPC" status > /tmp/st.txt => as_op lhpc status > /tmp/st.txt
 1|builder/lib.sh|+|w1() { w2 "$@"; }\nw2() { w3 "$@"; }\nw3() { w4 "$@"; }\nw4() { x "$@"; }\nw1 "$VARIANT"
@@ -104,7 +116,9 @@
 # statement's later line stops (2); a `\`-newline inside a word or inside double quotes joins too (0: same text)
 1|builder/lib.sh|~|EXCEEDS the cap of $CAP bytes => EXCEEDS a cap of $CAP bytes
 2|builder/provision.sh|~|COMPOSITION_REPORT="$COMP_JSON" \ => COMPOSITION_REPORT="$COMP_JSON" X=1 \
-1|builder/check-composition.py|~|row = {"stack": stack.id, "component": comp.id, "pin": pin, => row = {"stack": stack.id, "component": comp.id, "pin": pin, "x": 1,
+2|builder/check-composition.py|~|row = {"stack": stack.id, "component": comp.id, "pin": pin, => row = {"stack": stack.id, "component": comp.id, "pin": pin, "x": 1,
+0|builder/check-composition.py|~|row = {"stack": stack.id, "component": comp.id, "pin": pin, => row = {"stack": stack.id, "component": comp.id, "pin": pin, "x": 1,
+&|tests/data/variant-gates.txt|~|"pin": pin, "gui_optional_here": comp.id in skippable} => "pin": pin, "x": 1, "gui_optional_here": comp.id in skippable}
 0|builder/lib.sh|~|-le "$CAP" ] \ => -le "$CAP"\\n ] \
 0|builder/lib.sh|~|die "final ${VARIANT:-image} asset => die "final \\n${VARIANT:-image} asset
 1|builder/build.sh|~|<device-suffix>#g" \\n      -e "s#@AP_PSK@ => <device-suffix>#g"\\n-e "s#@AP_PSK@
@@ -150,9 +164,9 @@
 1|builder/lib.sh|+|[ "${VARIANT:-pc\nx}" = pc ] && :
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "${VARIANT:-pc␤  x}" = pc ] && :
 0|builder/lib.sh|+|[ $(( ${#VARIANT}\n  + 1 )) -gt 2 ] && :
-&|tests/data/variant-gates.txt|+|X|self-test fixture|builder/lib.sh|[ $(( ${#VARIANT}␤  + 1 )) -gt 2 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ $(( ${#VARIANT}␤  + 1 )) -gt 2 ] && :
 1|builder/lib.sh|+|[ $(( ${#VARIANT}\n+ 1 )) -gt 2 ] && :
-&|tests/data/variant-gates.txt|+|X|self-test fixture|builder/lib.sh|[ $(( ${#VARIANT}␤  + 1 )) -gt 2 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ $(( ${#VARIANT}␤  + 1 )) -gt 2 ] && :
 0|builder/lib.sh|+|[ "${#VARIANT:-a\n  b}" = 2 ] && :
 &|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|[ "${#VARIANT:-a␤  b}" = 2 ] && :
 2|builder/lib.sh|+|[ "${#VARIANT:-a\nb}" = 2 ] && :
@@ -195,15 +209,20 @@
 # R1 a name operand that reads a key is a read (1); a key name as a literal word stops (2); controls (0)
 1|builder/lib.sh|+|[[ -v VARIANT ]] && x=1
 1|builder/lib.sh|+|declare -p VARIANT >/dev/null && x=1
-1|builder/lib.sh|+|y=${a[GROW_MB]}; [ "$y" = 1 ] && :
+2|builder/lib.sh|+|y=${a[GROW_MB]}; [ "$y" = 1 ] && :
+0|builder/lib.sh|+|y=${a[GROW_MB]}; [ "$y" = 1 ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|y=${a[GROW_MB]}; [ "$y" = 1 ] && :
 1|builder/lib.sh|+|[ -n "${a[GROW_MB]}" ] && :
-1|builder/lib.sh|+|x="${a[GROW_MB]}/y"; [ "$x" = 1 ] && :
+2|builder/lib.sh|+|x="${a[GROW_MB]}/y"; [ "$x" = 1 ] && :
+0|builder/lib.sh|+|x="${a[GROW_MB]}/y"; [ "$x" = 1 ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|x="${a[GROW_MB]}/y"; [ "$x" = 1 ] && :
 1|overlay/usr/local/sbin/lhpc-firstboot|+|[ "$(ov WIFI_MODE x)" = ap ] && :
 2|builder/lib.sh|+|env | grep VARIANT
 2|builder/lib.sh|+|keys="VARIANT PLATFORM"
 0|builder/lib.sh|+|[[ -v nosuch ]] && x=1
 2|builder/lib.sh|+|echo "VARIANT is set"
 0|builder/lib.sh|+|export VARIANT
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|export VARIANT
 # R1 a key token in any word of any statement stops (2): array elements, redirection targets, heredoc bodies,
 # printf -v, for lists, case patterns; the token edges and the $'..' / escaped parts it reads; controls (0)
 2|builder/lib.sh|+|ks=(VARIANT PLATFORM)
@@ -238,3 +257,434 @@
 2|builder/lib.sh|+|f9() { echo VARIANT; }; f9 | xargs -I{} grep -q "^{}=pc" /etc/lhpc/image.env
 0|builder/lib.sh|+|echo "variant is set"
 0|builder/lib.sh|+|echo "$VARIANT is set"
+# Fail-closed scan (SCOPE, BIND, the channel table): one case per cell and clause; 2 = a STOP, with its 0 twin
+# listing the STOP statement as an I row (and the twin's other new rows); 0 = the exact new rows (& lines)
+# --- per cell (builder/lib.sh)
+0|builder/lib.sh|+|X="$VARIANT"
+&|builder/lib.sh|+|[ "$X" = 1 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$X" = 1 ] && :
+0|builder/lib.sh|+|X+="$VARIANT"
+&|builder/lib.sh|+|[ "$X" = 1 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$X" = 1 ] && :
+2|builder/lib.sh|+|declare -x X="$VARIANT"
+0|builder/lib.sh|+|declare -x X="$VARIANT"
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|declare -x X="$VARIANT"
+2|builder/lib.sh|+|qd(){ local -r X="$VARIANT"; }; qd
+0|builder/lib.sh|+|qd(){ local -r X="$VARIANT"; }; qd
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|qd(){ local -r X="$VARIANT"; }; qd
+2|builder/lib.sh|+|Y="${M3:=$VARIANT}"
+0|builder/lib.sh|+|Y="${M3:=$VARIANT}"
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|Y="${M3:=$VARIANT}"
+2|builder/lib.sh|+|X="$(echo "$VARIANT")"
+0|builder/lib.sh|+|X="$(echo "$VARIANT")"
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|X="$(echo "$VARIANT")"
+2|builder/lib.sh|+|X=$((GROW_MB+1))
+0|builder/lib.sh|+|X=$((GROW_MB+1))
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|X=$((GROW_MB+1))
+0|builder/lib.sh|+|export M9
+&|builder/lib.sh|+|M9="$VARIANT"
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|M9="$VARIANT"
+0|builder/lib.sh|+|for v in "$VARIANT"; do [ "$v" = 1 ] && :; done
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|for v in "$VARIANT"; do [ "$v" = 1 ] && :; done
+0|builder/lib.sh|+|for p in $VARIANT; do F=1; done
+&|builder/lib.sh|+|[ "$F" = 1 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$F" = 1 ] && :
+2|builder/lib.sh|+|f(){ for a; do :; done; }; f "$VARIANT"
+0|builder/lib.sh|+|f(){ for a; do :; done; }; f "$VARIANT"
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|local a; a="$(uname -m)"
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|f(){ for a; do :; done; }; f "$VARIANT"
+2|builder/lib.sh|+|select v in "$VARIANT"; do :; done
+0|builder/lib.sh|+|select v in "$VARIANT"; do :; done
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|select v in "$VARIANT"; do :; done
+0|builder/lib.sh|+|qe(){ [ "$VARIANT" = 1 ]; }
+&|builder/lib.sh|+|qe || K=1
+&|builder/lib.sh|+|[ "$K" = 2 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|qe(){ [ "$VARIANT" = 1 ]; }
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|qe || K=1
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$K" = 2 ] && :
+0|builder/lib.sh|+|pv(){ echo "$VARIANT"; }
+&|builder/lib.sh|+|pv | tee "$OUT/v"
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|pv(){ echo "$VARIANT"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|pv | tee "$OUT/v"
+0|builder/lib.sh|+|sm(){ M=1; }
+&|builder/lib.sh|+|[ "$VARIANT" = 1 ] && sm
+&|builder/lib.sh|+|[ "$M" = 2 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ] && sm
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$M" = 2 ] && :
+0|builder/lib.sh|+|fw(){ echo "$@" | tee o; }; fw "$VARIANT"
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|fw(){ echo "$@" | tee o; }; fw "$VARIANT"
+2|builder/lib.sh|+|fs(){ shift; }; fs "$VARIANT"
+0|builder/lib.sh|+|fs(){ shift; }; fs "$VARIANT"
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|fs(){ shift; }; fs "$VARIANT"
+0|builder/lib.sh|+|if grep -q x "$OUT/$VARIANT.f"; then K=1; fi
+&|builder/lib.sh|+|[ "$K" = 1 ] && :
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|if grep -q x "$OUT/$VARIANT.f"; then K=1; fi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$K" = 1 ] && :
+0|builder/lib.sh|+|printf '%s' "$VARIANT" | grep -qx 1 && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|printf '%s' "$VARIANT" | grep -qx 1 && :
+2|builder/lib.sh|+|[ "$VARIANT" = 1 ]; r=$?
+0|builder/lib.sh|+|[ "$VARIANT" = 1 ]; r=$?
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ]; r=$?
+0|builder/lib.sh|+|say "$VARIANT"
+0|builder/lib.sh|+|say "$VARIANT" > f
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|say "$VARIANT" > f
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/provision.sh|say() { printf '[%s] provision: %s\n' "$(ts)" "$*"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-firstboot|say(){ printf '[%s] firstboot: %s\n' "$(ts)" "$*"; }
+0|builder/lib.sh|+|say "$VARIANT" | tee f
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|say "$VARIANT" | tee f
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/provision.sh|say() { printf '[%s] provision: %s\n' "$(ts)" "$*"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-firstboot|say(){ printf '[%s] firstboot: %s\n' "$(ts)" "$*"; }
+2|builder/lib.sh|+|x=$(say "$VARIANT")
+0|builder/lib.sh|+|x=$(say "$VARIANT")
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|x=$(say "$VARIANT")
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/provision.sh|say() { printf '[%s] provision: %s\n' "$(ts)" "$*"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-firstboot|say(){ printf '[%s] firstboot: %s\n' "$(ts)" "$*"; }
+2|builder/lib.sh|+|[ -f "$OUT/$VARIANT.f" ] && :
+0|builder/lib.sh|+|[ -f "$OUT/$VARIANT.f" ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|[ -f "$OUT/$VARIANT.f" ] && :
+0|builder/lib.sh|+|qr(){ [ "$VARIANT" = 1 ] || return 0; M=big; }
+&|builder/lib.sh|+|[ "$M" = 1 ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|qr(){ [ "$VARIANT" = 1 ] || return 0; M=big; }
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$M" = 1 ] && :
+0|builder/lib.sh|+|for v in a b; do [ "$VARIANT" = 1 ] && continue; F=1; done
+&|builder/lib.sh|+|[ "$F" = 1 ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|for v in a b; do [ "$VARIANT" = 1 ] && continue; F=1; done
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$F" = 1 ] && :
+0|builder/lib.sh|+|[ "$VARIANT" = 1 ] || exit 3
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ] || exit 3
+2|builder/lib.sh|+|( [ "$VARIANT" = 1 ] || exit 0 ); M=1
+0|builder/lib.sh|+|( [ "$VARIANT" = 1 ] || exit 0 ); M=1
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|( [ "$VARIANT" = 1 ] || exit 0 ); M=1
+0|builder/lib.sh|+|cp "$VARIANT" b
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|cp "$VARIANT" b
+0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\n  cp a b\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|cp a b
+0|builder/lib.sh|+|env X="$VARIANT" python3 t.py
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|env X="$VARIANT" python3 t.py
+0|builder/lib.sh|+|./t.sh "$VARIANT"
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|./t.sh "$VARIANT"
+2|builder/lib.sh|+|read -r X < "$VARIANT"
+0|builder/lib.sh|+|read -r X < "$VARIANT"
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|read -r X < "$VARIANT"
+2|builder/lib.sh|+|set -a
+0|builder/lib.sh|+|set -a
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|set -a
+0|builder/lib.sh|+|echo "$GROW_MB" > f
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|echo "$GROW_MB" > f
+0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\n  echo big > "$OUT/mode"\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|echo big > "$OUT/mode"
+# --- Python per cell (builder/signature.py, src v = os.environ.get("VARIANT"))
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|w = v
+&|builder/signature.py|+|if w == 1:\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if w == 1:
+2|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|v += "x"
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|v += "x"
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|v += "x"
+2|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|a.b = v
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|a.b = v
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|a.b = v
+2|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if (w2 := v) == 1:\n    pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if (w2 := v) == 1:\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|if (w2 := v) == 1:
+2|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|def g9():\n    global v\n    return 1
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|def g9():\n    global v\n    return 1
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|global v
+2|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|match v:\n    case [x]:\n        pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|match v:\n    case [x]:\n        pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|match v:
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|match v:\n    case 1:\n        pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|match v:
+2|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|with open(v) as fh:\n    pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|with open(v) as fh:\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|with open(v) as fh:
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|with open(v):\n    w3 = 1
+&|builder/signature.py|+|if w3 == 2:\n    pass
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|with open(v):
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if w3 == 2:
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|print(v)
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|print(v)
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|print(v, file=fh)
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|print(v, file=fh)
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|json.dump(v, fh)
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|json.dump(v, fh)
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if v == 1:\n    sys.exit(3)
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
+2|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|try:\n    if v == 1:\n        sys.exit(0)\nexcept SystemExit:\n    pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|try:\n    if v == 1:\n        sys.exit(0)\nexcept SystemExit:\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|sys.exit(0)
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|for x in [1, 2]:\n    if v == 1:\n        continue\n    w4 = 1
+&|builder/signature.py|+|if w4 == 1:\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|continue
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if w4 == 1:
+# --- v3 lines
+0|builder/build.sh|+|[ "$VARIANT" = 1 ] || exit 0
+&|builder/build.sh|+|cp a b
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|[ "$VARIANT" = 1 ] || exit 0
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/build.sh|cp a b
+0|builder/lib.sh|+|[ "$VARIANT" = 1 ] || exit 3
+&|builder/lib.sh|+|cp a b
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ] || exit 3
+0|builder/build.sh|+|q0(){ exit 0; }
+&|builder/build.sh|+|[ "$VARIANT" = 1 ] && q0
+&|builder/build.sh|+|cp a b
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|q0(){ exit 0; }
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|[ "$VARIANT" = 1 ] && q0
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/build.sh|cp a b
+0|builder/ci-assert.sh|+|[ "$VARIANT" = 1 ] && fail x
+&|builder/ci-assert.sh|+|cp a b
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/ci-assert.sh|[ "$VARIANT" = 1 ] && fail x
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/ci-assert.sh|cp a b
+0|builder/slim.sh|+|[ "$VARIANT" != 1 ] && exit 0
+&|builder/slim.sh|+|M=1
+&|builder/slim.sh|+|[ "$M" = 2 ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/slim.sh|[ "$VARIANT" != 1 ] && exit 0
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/slim.sh|[ "$M" = 2 ] && :
+2|builder/lib.sh|+|: "${M3:=$VARIANT}"
+&|builder/lib.sh|+|[ "$M3" = 1 ] && :
+0|builder/lib.sh|+|: "${M3:=$VARIANT}"
+&|builder/lib.sh|+|[ "$M3" = 1 ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|: "${M3:=$VARIANT}"
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$M3" = 1 ] && :
+2|builder/lib.sh|+|echo "${M4=$VARIANT}"
+0|builder/lib.sh|+|echo "${M4=$VARIANT}"
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|echo "${M4=$VARIANT}"
+2|builder/lib.sh|+|[ "$VARIANT" = 1 ] && echo "$((N9++))"
+0|builder/lib.sh|+|[ "$VARIANT" = 1 ] && echo "$((N9++))"
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ] && echo "$((N9++))"
+0|builder/lib.sh|+|printf '%s' "$VARIANT" |\n  tee f
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|printf '%s' "$VARIANT" |
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|tee f
+0|builder/lib.sh|+|printf '%s' "$VARIANT" |\n  grep -qx 1 && :
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|printf '%s' "$VARIANT" |
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|grep -qx 1 && :
+2|builder/lib.sh|+|rd(){ cat; }
+&|builder/lib.sh|+|echo "$VARIANT" | rd
+0|builder/lib.sh|+|rd(){ cat; }
+&|builder/lib.sh|+|echo "$VARIANT" | rd
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|rd(){ cat; }
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|echo "$VARIANT" | rd
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|print(v)
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|print(v)
+0|builder/check-composition.py|+|v = os.environ.get("VARIANT")
+&|builder/check-composition.py|+|print(v)
+2|builder/build.sh|+|install -m0755 "$_here/signature.py" "$ROOT/usr/local/sbin/lhpc-sig"
+0|builder/build.sh|+|install -m0755 "$_here/signature.py" "$ROOT/usr/local/sbin/lhpc-sig"
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|install -m0755 "$_here/signature.py" "$ROOT/usr/local/sbin/lhpc-sig"
+0|builder/build.sh|+|install -m0755 "$_here/signature.py" "$ROOT/usr/local/sbin/lhpc-signature"
+2|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|w6 = str(v)
+&|builder/signature.py|+|if w6 == 1:\n    pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|w6 = str(v)
+&|builder/signature.py|+|if w6 == 1:\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|w6 = str(v)
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if w6 == 1:
+2|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|pp = []
+&|builder/signature.py|+|pp.append(v)
+&|builder/signature.py|+|if pp == 1:\n    pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|pp = []
+&|builder/signature.py|+|pp.append(v)
+&|builder/signature.py|+|if pp == 1:\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|pp = []
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|pp.append(v)
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if pp == 1:
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if v == 1:\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if v == 1:\n    sys.exit(0)\nw7 = 1\nif w7 == 2:\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|sys.exit(0)
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if w7 == 2:
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if v == 1:\n    sys.exit("FATAL: x")
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|def h(a):\n    if a == 1:\n        pass\nh(v)
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if a == 1:
+# --- v4 lines (BIND)
+0|builder/lib.sh|+|X="$(echo "$VARIANT")"
+&|builder/lib.sh|+|[ "$X" = 1 ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|X="$(echo "$VARIANT")"
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$X" = 1 ] && :
+0|builder/lib.sh|+|X=$((GROW_MB+1))
+&|builder/lib.sh|+|[ "$X" = 1 ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|X=$((GROW_MB+1))
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$X" = 1 ] && :
+0|builder/lib.sh|+|read -r X < "$VARIANT"
+&|builder/lib.sh|+|[ "$X" = 1 ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|read -r X < "$VARIANT"
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$X" = 1 ] && :
+0|builder/lib.sh|+|printf -v X '%s' "$VARIANT"
+&|builder/lib.sh|+|[ "$X" = 1 ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|printf -v X '%s' "$VARIANT"
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$X" = 1 ] && :
+0|builder/lib.sh|+|select v in "$VARIANT"; do break; done
+&|builder/lib.sh|+|[ "$v" = 1 ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|select v in "$VARIANT"; do break; done
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$v" = 1 ] && :
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|pp = []
+&|builder/signature.py|+|pp.append(v)
+&|builder/signature.py|+|if pp == 1:\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|pp = []
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|pp.append(v)
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if pp == 1:
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|with open(v) as fh:\n    pass
+&|builder/signature.py|+|if fh == 1:\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|with open(v) as fh:
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if fh == 1:
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|a = {}
+&|builder/signature.py|+|a["k"] = v
+&|builder/signature.py|+|if a == 1:\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|a = {}
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|a["k"] = v
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if a == 1:
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if v == 1:\n    os.remove("f")
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|os.remove("f")
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|import subprocess
+&|builder/signature.py|+|if v == 1:\n    subprocess.run(["gh", "release", "delete", "x"])
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|subprocess.run(["gh", "release", "delete", "x"])
+0|builder/check-composition.py|+|v = os.environ.get("VARIANT")
+&|builder/check-composition.py|+|if v == 1:\n    print("x")
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/check-composition.py|if v == 1:
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|parts = [[]]
+&|builder/signature.py|+|parts[0].append(v)
+&|builder/signature.py|+|if parts == 1:\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|parts = [[]]
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|parts[0].append(v)
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if parts == 1:
+0|builder/check-composition.py|+|v = os.environ.get("VARIANT")
+&|builder/check-composition.py|+|log = logging.getLogger("x")
+&|builder/check-composition.py|+|if v == 1:\n    log.info(v)
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/check-composition.py|if v == 1:
+0|builder/build.sh|+|qn(){ exit "$1"; }
+&|builder/build.sh|+|[ "$VARIANT" = 1 ] && qn 0
+&|builder/build.sh|+|cp a b
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|qn(){ exit "$1"; }
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|[ "$VARIANT" = 1 ] && qn 0
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/build.sh|cp a b
+2|builder/build.sh|+|S="$_here/x.sh"
+&|builder/build.sh|+|Y="$("$S")"
+# --- v5 lines (D4)
+0|builder/lib.sh|+|[ "$VARIANT" = 1 ] && LC_ALL=C grep -q x f
+&|builder/lib.sh|+|[ "$LC_ALL" = 1 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ] && LC_ALL=C grep -q x f
+0|builder/lib.sh|+|[ "$VARIANT" = 1 ] && LC_ALL=C
+&|builder/lib.sh|+|[ "$LC_ALL" = 1 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ] && LC_ALL=C
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$LC_ALL" = 1 ] && :
+0|builder/lib.sh|+|[ "$VARIANT" = 1 ] && env HOME=/x true
+&|builder/lib.sh|+|[ "$HOME" = 1 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ] && env HOME=/x true
+0|builder/lib.sh|+|fx(){ :; }
+&|builder/lib.sh|+|[ "$VARIANT" = 1 ] && LC_ALL=C fx
+&|builder/lib.sh|+|[ "$LC_ALL" = 1 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ] && LC_ALL=C fx
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$LC_ALL" = 1 ] && :
+0|builder/build.sh|+|[ "$VARIANT" = 1 ] || exit "$rc"
+&|builder/build.sh|+|cp a b
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|[ "$VARIANT" = 1 ] || exit "$rc"
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/build.sh|cp a b
+# --- v6 lines
+0|builder/check-binary-index.py|+|import os
+&|builder/check-binary-index.py|+|v = os.environ.get("VARIANT")
+&|builder/check-binary-index.py|+|print(v)
+2|builder/lib.sh|+|S="$_here/x.py"
+&|builder/lib.sh|+|Y="$(python3 "$S")"
+0|builder/lib.sh|+|S="$_here/x.py"
+&|builder/lib.sh|+|Y="$(python3 "$S")"
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|Y="$(python3 "$S")"
+2|builder/lib.sh|+|bash "$S8" > f
+0|builder/lib.sh|+|bash "$S8" > f
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|bash "$S8" > f
+2|builder/lib.sh|+|python3 -m json.tool > f
+0|builder/lib.sh|+|python3 -m json.tool > f
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|python3 -m json.tool > f
+2|builder/lib.sh|+|python3 -c 'print(1)' > f
+0|builder/lib.sh|+|python3 -c 'print(1)' > f
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|python3 -c 'print(1)' > f
+0|builder/lib.sh|+|bash "$S8"
+2|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|os.environ["X"] = v
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|os.environ["X"] = v
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|os.environ["X"] = v
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|import subprocess
+&|builder/signature.py|+|subprocess.run(["t"], env={"X": v})
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|subprocess.run(["t"], env={"X": v})
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|os.putenv("X", v)
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|os.putenv("X", v)
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if v == 1:\n    os.environ.update(X="1")
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|os.environ.update(X="1")
+# code-time clauses (w54): def/class header STOP, With head call S, $? after an in-scope statement, arith word in scope
+2|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if v == 1:\n    def h2(a=print(v)):\n        pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if v == 1:\n    def h2(a=print(v)):\n        pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|def h2(a=print(v)):
+2|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if v == 1:\n    @staticmethod\n    def h3(a):\n        pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if v == 1:\n    @staticmethod\n    def h3(a):\n        pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|def h3(a):
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if v == 1:\n    def h4(a=None):\n        pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if v == 1:\n    with open("x"):\n        pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|with open("x"):
+2|builder/lib.sh|+|[ "$VARIANT" = 1 ]; r=$?
+0|builder/lib.sh|+|[ "$VARIANT" = 1 ]; r=$?
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ]; r=$?
+0|builder/lib.sh|+|[ "$OTHER_X" = 1 ]; r=$?
+2|builder/lib.sh|+|Z=$((GROW_MB+1))
+0|builder/lib.sh|+|Z=$((GROW_MB+1))
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|Z=$((GROW_MB+1))
+0|builder/signature.py|+|v = os.environ.get("VARIANT")
+&|builder/signature.py|+|if v == 1:\n    sys.exit("x")
+&|builder/signature.py|+|w8 = 1
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:

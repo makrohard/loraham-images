@@ -51,11 +51,11 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   prebuilt-binary check and the regulatory-domain step per platform (`tests/platform.sh`); the seal's account, platform and
   network checks on fixture roots (`tests/seal-asserts.sh`); and every condition and every option
   passed to another program in the builder, overlay and workflows that reads a variant or platform
-  config key or value being a reviewed row naming its holder, or `OPEN` for a known gap
-  (`tests/variant-gates.py` against `tests/data/variant-gates.txt`; a form the scan does not follow
-  (eval, indirect names, computed strings, computed command words, code strings it cannot read, a key
-  name passed as a literal word)
-  fails the scan unless its statement is a reviewed row)
+  config key or value, and every value or effect that depends on one (given to a program outside
+  the scan, written to a file, a pipe or a child environment, or run only in a branch or after an
+  early success exit that depends on one), being a reviewed row naming its holder, or `OPEN` for a
+  known gap (`tests/variant-gates.py` against `tests/data/variant-gates.txt`; a statement the scan
+  does not follow there fails the scan unless its statement is a reviewed row)
 - final compressed size ≤ the platform's cap (hard, fail-closed): 2 GiB (2147483648 bytes) on `pi`,
   1.9 GB (1900000000 bytes, GB = 10^9) on `pc`; a **soft warning** fires below 250 MiB of headroom
 

@@ -1,7 +1,7 @@
 # Self-test of tests/variant-gates.py (--self-test, run by tests/static.sh): each line `expect|file|op|text` is applied
 # to a fresh copy of the tree (op + appends the text as a line, ~ replaces `old => new` once, - deletes the line
 # equal to text; \n = a newline) and the scan must exit `expect`: 0 = matches the list, 1 = a row differs, 2 = a stop
-# or a parse failure. The unchanged copy must exit 0.
+# or a parse failure. An `&|file|op|text` line after a mutant applies to the same copy. The unchanged copy must exit 0.
 # G0 mutants (one line appended; 1 = a new row, 0 = no row, 2 = parse failure)
 1|builder/lib.sh|+|[[ "$VARIANT" =~ ^pc ]] && x=1
 1|.github/workflows/build-images.yml|~|      - name: Assert native arm64 runner =>       - name: Assert native arm64 runner\n        if: startsWith(inputs.variant, 'pc')
@@ -108,6 +108,90 @@
 0|builder/lib.sh|~|-le "$CAP" ] \ => -le "$CAP"\\n ] \
 0|builder/lib.sh|~|die "final ${VARIANT:-image} asset => die "final \\n${VARIANT:-image} asset
 1|builder/build.sh|~|<device-suffix>#g" \\n      -e "s#@AP_PSK@ => <device-suffix>#g"\\n-e "s#@AP_PSK@
+# R4 a newline inside a literal is kept as ␤ with both lines exact, per form (heredoc << <<- <<'X' <<"X",
+# here-string, '..' ".." $'..' ${..} $((..)), a backtick (a stop: as an I row); Python """ ''' r b f, a `\`-newline
+# in quotes, blanks before a literal newline on a bracket line): the statement + its row (0), the same with one
+# literal line's blanks changed and the old row (1; 2 for an I row: its stop is no longer covered); a body line of
+# the reviewed heredoc I row stops (2); ␤ in a row's or a stop's statement is fatal (2)
+0|builder/lib.sh|+|[ "$VARIANT" = pc ] && cat <<EOF\nx\n  y\nEOF
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = pc ] && cat <<EOF␤x␤  y␤EOF
+1|builder/lib.sh|+|[ "$VARIANT" = pc ] && cat <<EOF\nx\ny\nEOF
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = pc ] && cat <<EOF␤x␤  y␤EOF
+0|builder/lib.sh|+|[ "$VARIANT" = pc ] && cat <<-EOF\n	x\n	  y\n	EOF
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = pc ] && cat <<-EOF␤	x␤	  y␤	EOF
+1|builder/lib.sh|+|[ "$VARIANT" = pc ] && cat <<-EOF\n	x\n	y\n	EOF
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = pc ] && cat <<-EOF␤	x␤	  y␤	EOF
+0|builder/lib.sh|+|[ "$VARIANT" = pc ] && cat <<'EOF'\nx\n  y\nEOF
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = pc ] && cat <<'EOF'␤x␤  y␤EOF
+1|builder/lib.sh|+|[ "$VARIANT" = pc ] && cat <<'EOF'\nx\ny\nEOF
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = pc ] && cat <<'EOF'␤x␤  y␤EOF
+0|builder/lib.sh|+|[ "$VARIANT" = pc ] && cat <<"EOF"\nx\n  y\nEOF
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = pc ] && cat <<"EOF"␤x␤  y␤EOF
+1|builder/lib.sh|+|[ "$VARIANT" = pc ] && cat <<"EOF"\nx\ny\nEOF
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = pc ] && cat <<"EOF"␤x␤  y␤EOF
+0|builder/lib.sh|+|[ "$VARIANT" = pc ] && cat <<< "x\n  y"
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = pc ] && cat <<< "x␤  y"
+1|builder/lib.sh|+|[ "$VARIANT" = pc ] && cat <<< "x\ny"
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = pc ] && cat <<< "x␤  y"
+0|builder/lib.sh|+|[ "$VARIANT" = 'pc\n  x' ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = 'pc␤  x' ] && :
+1|builder/lib.sh|+|[ "$VARIANT" = 'pc\nx' ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = 'pc␤  x' ] && :
+0|builder/lib.sh|+|[ "$VARIANT" = "pc\n  x" ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = "pc␤  x" ] && :
+1|builder/lib.sh|+|[ "$VARIANT" = "pc\nx" ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = "pc␤  x" ] && :
+0|builder/lib.sh|+|[ "$VARIANT" = $'pc\n  x' ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = $'pc␤  x' ] && :
+1|builder/lib.sh|+|[ "$VARIANT" = $'pc\nx' ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$VARIANT" = $'pc␤  x' ] && :
+0|builder/lib.sh|+|[ "${VARIANT:-pc\n  x}" = pc ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "${VARIANT:-pc␤  x}" = pc ] && :
+1|builder/lib.sh|+|[ "${VARIANT:-pc\nx}" = pc ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "${VARIANT:-pc␤  x}" = pc ] && :
+0|builder/lib.sh|+|[ $(( ${#VARIANT}\n  + 1 )) -gt 2 ] && :
+&|tests/data/variant-gates.txt|+|X|self-test fixture|builder/lib.sh|[ $(( ${#VARIANT}␤  + 1 )) -gt 2 ] && :
+1|builder/lib.sh|+|[ $(( ${#VARIANT}\n+ 1 )) -gt 2 ] && :
+&|tests/data/variant-gates.txt|+|X|self-test fixture|builder/lib.sh|[ $(( ${#VARIANT}␤  + 1 )) -gt 2 ] && :
+0|builder/lib.sh|+|[ "${#VARIANT:-a\n  b}" = 2 ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|[ "${#VARIANT:-a␤  b}" = 2 ] && :
+2|builder/lib.sh|+|[ "${#VARIANT:-a\nb}" = 2 ] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|[ "${#VARIANT:-a␤  b}" = 2 ] && :
+0|builder/lib.sh|+|x=`printf %s "$VARIANT"\n  `
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|x=`printf %s "$VARIANT"␤  `
+2|builder/lib.sh|+|x=`printf %s "$VARIANT"\n`
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|x=`printf %s "$VARIANT"␤  `
+0|builder/signature.py|+|if os.environ["VARIANT"] in """lite\n desktop""".splitlines():\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if os.environ["VARIANT"] in """lite␤ desktop""".splitlines():
+1|builder/signature.py|+|if os.environ["VARIANT"] in """lite\ndesktop""".splitlines():\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if os.environ["VARIANT"] in """lite␤ desktop""".splitlines():
+0|builder/signature.py|+|if os.environ["VARIANT"] in '''lite\n desktop'''.splitlines():\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if os.environ["VARIANT"] in '''lite␤ desktop'''.splitlines():
+1|builder/signature.py|+|if os.environ["VARIANT"] in '''lite\ndesktop'''.splitlines():\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if os.environ["VARIANT"] in '''lite␤ desktop'''.splitlines():
+0|builder/signature.py|+|if os.environ["VARIANT"] in r"""lite\n desktop""".splitlines():\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if os.environ["VARIANT"] in r"""lite␤ desktop""".splitlines():
+1|builder/signature.py|+|if os.environ["VARIANT"] in r"""lite\ndesktop""".splitlines():\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if os.environ["VARIANT"] in r"""lite␤ desktop""".splitlines():
+0|builder/signature.py|+|if os.environ["VARIANT"].encode() in b"""lite\n desktop""".splitlines():\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if os.environ["VARIANT"].encode() in b"""lite␤ desktop""".splitlines():
+1|builder/signature.py|+|if os.environ["VARIANT"].encode() in b"""lite\ndesktop""".splitlines():\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if os.environ["VARIANT"].encode() in b"""lite␤ desktop""".splitlines():
+0|builder/signature.py|+|if os.environ["VARIANT"] in f"""lite\n desktop""".splitlines():\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if os.environ["VARIANT"] in f"""lite␤ desktop""".splitlines():
+1|builder/signature.py|+|if os.environ["VARIANT"] in f"""lite\ndesktop""".splitlines():\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if os.environ["VARIANT"] in f"""lite␤ desktop""".splitlines():
+0|builder/signature.py|+|if os.environ["VARIANT"] in "lite \\n desktop".split():\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if os.environ["VARIANT"] in "lite \␤ desktop".split():
+1|builder/signature.py|+|if os.environ["VARIANT"] in "lite \\ndesktop".split():\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if os.environ["VARIANT"] in "lite \␤ desktop".split():
+0|builder/signature.py|+|if os.environ["VARIANT"] in (\n    """lite  \ndesktop""").splitlines():\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if os.environ["VARIANT"] in ( """lite  ␤desktop""").splitlines():
+1|builder/signature.py|+|if os.environ["VARIANT"] in (\n    """lite\ndesktop""").splitlines():\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if os.environ["VARIANT"] in ( """lite  ␤desktop""").splitlines():
+2|builder/lib.sh|~|VARIANT=$VARIANT\nBOOTSTRAP_GUI= => VARIANT=desktop$VARIANT\nBOOTSTRAP_GUI=
+2|builder/lib.sh|~|SSH_ENABLE=${SSH_ENABLE:-off}\nOPERATOR_USER => SSH_ENABLE=${SSH_ENABLE:-on}\nOPERATOR_USER
+2|builder/lib.sh|+|[ "$VARIANT" = "a␤b" ] && :
 # R1 a name operand that reads a key is a read (1); a key name as a literal word stops (2); controls (0)
 1|builder/lib.sh|+|[[ -v VARIANT ]] && x=1
 1|builder/lib.sh|+|declare -p VARIANT >/dev/null && x=1
@@ -141,6 +225,8 @@
 2|builder/lib.sh|+|printf '%s\n' VARIANT | xargs -I{} grep -q "^{}=pc" /etc/lhpc/image.env
 2|builder/lib.sh|+|x="$(echo VARIANT)"
 2|builder/lib.sh|+|echo VARIANT > /etc/lhpc/keys
+2|builder/lib.sh|+|echo hi > /etc/lhpc/VARIANT
+0|builder/lib.sh|+|echo hi > /etc/lhpc/variant
 2|builder/lib.sh|+|zq=VARIANT log hi
 2|builder/lib.sh|+|{ echo VARIANT; } | xargs -I{} grep -q "^{}=pc" /etc/lhpc/image.env
 2|builder/lib.sh|+|( echo VARIANT ) | xargs -I{} grep -q "^{}=pc" /etc/lhpc/image.env

@@ -91,11 +91,6 @@ X|test tests/seal-asserts.sh: wait_online_ok pi/pc + seal.sh dispatch per PLATFO
 G|test tests/seal-asserts.sh: wait_online_ok pi masked, pc unmasked + drop-in|builder/lib.sh|case "$p" in
 G|test tests/seal-asserts.sh: wait_online_ok pi without the link dies|builder/lib.sh|pi) [ "$l" = /dev/null ] || die "seal failed: systemd-networkd-wait-online.service is not masked" ;;
 G|test tests/seal-asserts.sh: wait_online_ok pc masked dies|builder/lib.sh|pc) [ "$l" != /dev/null ] || die "seal failed: systemd-networkd-wait-online.service is masked on pc"
-X|test tests/platform.sh: image_env_write == golden (pi-defaults, pi-set)|builder/lib.sh|BOOTSTRAP_GUI=${BOOTSTRAP_GUI:-}
-X|test tests/platform.sh: image_env_write == golden (pi-defaults, pi-set)|builder/lib.sh|WIFI_MODE=${WIFI_MODE:-ap}
-X|test tests/platform.sh: image_env_write == golden (pi-defaults, pi-set)|builder/lib.sh|EXPOSE_SCOPE=${EXPOSE_SCOPE:-none}
-X|test tests/platform.sh: image_env_write == golden (pi-defaults, pi-set)|builder/lib.sh|PROXY_MODE=${PROXY_MODE:-none}
-X|test tests/platform.sh: image_env_write == golden (pi-defaults, pi-set)|builder/lib.sh|SSH_ENABLE=${SSH_ENABLE:-off}
 G|test tests/platform.sh: image_env_write pc adds BOOT_DIR + PLATFORM, pi does not|builder/lib.sh|if [ "${PLATFORM:-pi}" = pc ]; then
 G|test tests/platform.sh: pc_binaries_held pc dies on source/missing, pi not checked|builder/lib.sh|[ "${PLATFORM:-pi}" = pc ] || return 0
 G|dies: host arch != UNAME_M|builder/lib.sh|[ "$a" = "$UNAME_M" ] || die "host arch is $a, expected $UNAME_M (native $ARCH runner required)"
@@ -188,7 +183,7 @@ I|none: a hash of the overrides, no variant decision (value use, reviewed)|overl
 I|the sources rule: every ov call passes a literal key, read as a D read of that key|overlay/usr/local/sbin/lhpc-firstboot|ov(){ local k="$1" d="$2"; [ -n "${CFG[$k]:-}" ] && printf '%s' "${CFG[$k]}" || printf '%s' "$d"; }
 I|none: the installed lhpc path as a computed command word, no variant decision|overlay/usr/local/sbin/lhpc-firstboot|lhpc(){ as_op "$LHPC_BIN" "$@"; }
 I|the sources rule: a KEY=value loader binds the file's keys as themselves (D names)|overlay/usr/local/sbin/lhpc-firstboot|case "$k" in [A-Z_][A-Z0-9_]*) printf -v "$k" '%s' "$v"; export "${k?}";; esac
-I|test tests/platform.sh: image_env_write == golden (pi-defaults, pi-set); the heredoc writes the keys by name|builder/lib.sh|cat > "$f" <<EOF
+I|test tests/platform.sh: image_env_write == golden (pi-defaults, pi-set); the heredoc writes the keys by name|builder/lib.sh|cat > "$f" <<EOF␤VARIANT=$VARIANT␤BOOTSTRAP_GUI=${BOOTSTRAP_GUI:-}␤WIFI_MODE=${WIFI_MODE:-ap}␤EXPOSE_SCOPE=${EXPOSE_SCOPE:-none}␤PROXY_MODE=${PROXY_MODE:-none}␤SSH_ENABLE=${SSH_ENABLE:-off}␤OPERATOR_USER=$OPERATOR_USER␤OPERATOR_PASSWORD=$OPERATOR_PASSWORD␤LHPC_RESOLVED_SHA=$LHPC_SHA␤EXPECTED_LHPC_SHA=${EXPECTED_LHPC_SHA:-}␤WORKFLOW_RUN_ID=${WORKFLOW_RUN_ID:-}␤IMAGE_BUILD_COMMIT=${IMAGE_BUILD_COMMIT:-}␤BASE_URL=$BASE_URL␤BASE_SHA256=$BASE_SHA256␤CONSOLE_PORT=${CONSOLE_PORT:-8443}␤EOF
 I|dies: a bad EXPOSE_SCOPE value is rejected (cfg_reject); the config parser's arm for that key|overlay/usr/local/sbin/lhpc-firstboot|EXPOSE_SCOPE) case "$v" in ap|none) CFG["$k"]="$v";; *) cfg_reject "EXPOSE_SCOPE must be 'ap' or 'none'";; esac ;;
 I|none: a message naming the key, no decision|builder/ci-assert.sh|echo "$listeners" | grep -qE '(^0\.0\.0\.0:22$|^\*:22$|^\[::\]:22$)'     || fail "SSH_ENABLE=on but sshd is not listening on all interfaces (got: ${listeners:-none})"
 I|dies: sshd listen state disagreeing with SSH_ENABLE fails either side|builder/ci-assert.sh|[ -z "$listeners" ] || fail "SSH_ENABLE!=on, but port 22 listens: $listeners"

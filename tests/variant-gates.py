@@ -15,7 +15,9 @@ attributes matching a key, `os.environ["KEY"]`), workflows by `yaml.compose` (`$
 step and job outputs, env names).
 ROWS (one per statement, at its first line; I > G > L > X > S > P). R4: a row's text is its whole statement = its
 physical lines, trimmed, a `\\`-newline removed (the next line joins raw, as the shell and Python read it), a Python
-bracket line joined with one space:
+bracket line joined with one space; a newline inside a literal (a shell quote, `$'..'`, `${..}`, arithmetic, a heredoc
+header to its terminator, a Python string token) is kept as `␤` with both lines exact (a row's or a stop's
+statement holding `␤` is fatal):
   G condition: a test (`[`, `[[`, `test`, case subject, case pattern) or any condition command reading a D word, a P
     word in a string compare, or an identity literal; a predicate call (an in-scan function holding a gate) in a
     condition; Python tests, Compare, BoolOp, Match; a workflow `if:`.
@@ -117,6 +119,7 @@ STOPPROG = {"perl", "node", "ruby", "dash", "busybox", "flock", "script", "ssh"}
 SHELLS = {"bash", "sh"}
 PYS = {"python3", "python"}
 DOLLAR = re.compile(r"\$[A-Za-z_{(0-9@*#?$!-]")
+NL = "␤"  # R4: a newline inside a literal, in a row's text
 PROBE = re.compile(r"command -v|/sys/|/proc/|/dev/|\buname\b|dpkg --print-architecture|\bid -?[a-z]|cpuinfo")
 GH_CTX = {"matrix", "inputs", "github", "env", "steps", "needs", "job", "runner"}
 GH_FUNCS = {"always", "success", "failure", "cancelled", "fromJSON", "contains", "startsWith", "endsWith", "format"}
@@ -200,6 +203,12 @@ class Lexer:
     def fatal(self, line, what):
         raise Fatal(f"{self.ctx.rel}:{line}: {what}")
 
+    def lit(self, text):
+        """R4: text read from self.line on holds literal newlines: mark their lines, move self.line past them."""
+        n = text.count("\n")
+        self.ctx.lit.update(range(self.line, self.line + n))
+        self.line += n
+
     def tokens(self, stop=False):
         """Tokens: ("W", word) ("OP", op, line) ("NL", line) ("R", op, target, heredoc) ("ARITH", text, line)."""
         toks, depth, cases, dbl = [], 0, 0, False
@@ -280,7 +289,7 @@ class Lexer:
             if self.s.startswith(close, self.i) and depth == 1:
                 text = self.s[start:self.i]
                 self.i += len(close)
-                self.line += text.count("\n")
+                self.lit(text)
                 return text
             depth += (self.peek() == "(") - (self.peek() == ")")
             self.i += 1
@@ -301,6 +310,7 @@ class Lexer:
                     break
                 body.append(ln)
             hd["text"] = "\n".join(body)
+            self.ctx.lit.update(range(hd["line"] - 1, self.line - 1))  # R4: header to terminator, one statement
             if not hd["quoted"]:
                 hd["parts"] = Lexer(self.ctx, hd["text"], hd["line"]).dq(None)
         self.pending = []
@@ -331,7 +341,7 @@ class Lexer:
                     self.fatal(ln, "single quote open at EOF")
                 text = self.s[self.i + 1:j]
                 parts.append(("Q", text, ln))
-                self.line += text.count("\n")
+                self.lit(text)
                 self.i = j + 1
             elif c == '"':
                 self.i += 1
@@ -356,7 +366,7 @@ class Lexer:
         j = self.s.find("`", self.i + 1)
         if j < 0:
             self.fatal(self.line, "backtick open at EOF")
-        self.line += self.s[self.i:j].count("\n")
+        self.lit(self.s[self.i:j])
         self.i = j + 1
 
     def dq(self, end, line=None):
@@ -379,7 +389,7 @@ class Lexer:
             elif c == "`":
                 self.backtick()
             else:
-                self.line += c == "\n"
+                self.lit(c)
                 parts.append(("L", c))
                 self.i += 1
         if end:
@@ -395,7 +405,7 @@ class Lexer:
             if j >= len(self.s):
                 self.fatal(line, "$' quote open at EOF")
             text = self.s[self.i + 2:j]
-            self.line += text.count("\n")
+            self.lit(text)
             self.i = j + 1
             return ("I", text)
         if nx == '"':
@@ -416,7 +426,7 @@ class Lexer:
             if depth:
                 self.fatal(line, "`${` not closed")
             inner = self.s[self.i + 2:j - 1]
-            self.line += inner.count("\n")
+            self.lit(inner)
             self.i = j
             return self.brace(inner, line)
         m = re.match(r"[A-Za-z_]\w*|[0-9@*#?$!-]", self.s[self.i + 1:])
@@ -651,6 +661,7 @@ class File:
         self.cmds, self.py, self.stops, self.local_d, self.local_p = [], [], [], set(), set()
         self.yml_if, self.yml_ctl, self.exprs, self.outputs = [], [], {}, []
         self.joins = set()  # R4: lines whose statement goes on on the next line
+        self.lit = set()  # R4: lines whose newline is inside a literal (kept exact as NL in the row text)
         first = self.text.split("\n", 1)[0]
         if path.suffix == ".sh" or re.match(r"#!.*\b(ba)?sh\b", first):
             self.kind = "sh"
@@ -667,9 +678,9 @@ class File:
     def span(self, n):
         """R4: the first and last line of the statement holding line n."""
         s = e = n
-        while s - 1 in self.joins:
+        while s - 1 in self.joins or s - 1 in self.lit:
             s -= 1
-        while e in self.joins and e < len(self.lines):
+        while (e in self.joins or e in self.lit) and e < len(self.lines):
             e += 1
         return s, e
 
@@ -678,12 +689,17 @@ class File:
         if not 0 < n <= len(self.lines):
             return ""
         s, e = self.span(n)
+        if any(NL in ln for ln in self.lines[s - 1:e]):
+            raise Fatal(f"{self.rel}:{s}: a statement holds the row newline mark {NL}")
         out = self.lines[s - 1]
-        for prev, ln in zip(self.lines[s - 1:e - 1], self.lines[s:e]):
-            if prev.endswith("\\"):  # `\`-newline: only those two characters go, the next line joins raw
+        for k in range(s, e):  # line k ends, line k + 1 (self.lines[k]) joins
+            ln = self.lines[k]
+            if k in self.lit:  # a newline inside a literal: both lines exact
+                out += NL + ln
+            elif self.lines[k - 1].endswith("\\"):  # `\`-newline: only those two characters go, the next joins raw
                 out = out[:-1] + ln
             else:  # a Python bracket line: one space
-                out = out.rstrip() + " " + ln.strip()
+                out = out.rstrip() + " " + ln.lstrip()
         return out.strip()
 
     def parse(self, toks, parent):
@@ -1120,6 +1136,8 @@ class Scan:
             return
         start = None  # R4: a Python statement = its logical line
         for t in tokenize.generate_tokens(io.StringIO(text).readline):
+            if t.start[0] < t.end[0]:  # a token over lines = a string: its newlines are literal
+                f.lit.update(range(t.start[0] + line - 1, t.end[0] + line - 1))
             if t.type == tokenize.NEWLINE and start is not None:
                 f.joins.update(range(start + line - 1, t.start[0] + line - 1))
                 start = None
@@ -1485,21 +1503,31 @@ def check(root, quiet=False):
 
 def self_test(root):
     """Each line `expect|file|op|text` of the mutant list on a fresh copy (op + appends a line, ~ replaces
-    `old => new` once, - deletes a line; \\n = newline); expect 0 green, 1 a row differs, 2 a stop."""
-    bad, cases = 0, [None] + [ln for ln in (root / MUTANTS).read_text().splitlines()
-                              if ln and not ln.startswith("#")]
+    `old => new` once, - deletes a line; \\n = newline), with the `&|file|op|text` lines after it applied to the
+    same copy; expect 0 green, 1 a row differs, 2 a stop."""
+    bad, cases = 0, [None]
+    for ln in (root / MUTANTS).read_text().splitlines():
+        if ln.startswith("&|"):
+            if not cases[-1]:
+                raise Fatal(f"{MUTANTS}: an `&|` line with no mutant before it: {ln}")
+            cases[-1].append(ln[2:])
+        elif ln and not ln.startswith("#"):
+            cases.append([ln])
     with tempfile.TemporaryDirectory(prefix="variant-gates-") as tmp:
-        for ln in cases:
+        for case in cases:
             d = pathlib.Path(tmp) / "t"
             shutil.rmtree(d, ignore_errors=True)
             for top in SCAN + ("config",):
                 shutil.copytree(root / top, d / top)
             (d / "tests/data").mkdir(parents=True)
             shutil.copy(root / LIST, d / LIST)
-            want = 0
-            if ln is not None:
-                want, rel, op, text = ln.split("|", 3)
-                want, text, p = int(want), text.replace("\\n", "\n"), d / rel
+            want, ok, name = 0, True, " &| ".join(case) if case else "the unchanged copy"
+            for k, ln in enumerate(case or []):
+                if k == 0:
+                    want, ln = ln.split("|", 1)
+                    want = int(want)
+                rel, op, text = ln.split("|", 2)
+                text, p = text.replace("\\n", "\n"), d / rel
                 s = p.read_text()
                 if op == "+":
                     s += ("" if s.endswith("\n") else "\n") + text + "\n"
@@ -1509,13 +1537,16 @@ def self_test(root):
                     s = "\n".join(x for x in s.split("\n") if x.strip() != text.strip())
                 else:
                     print(f"  SETUP: {ln}")
-                    bad += 1
-                    continue
+                    ok = False
+                    break
                 p.write_text(s)
+            if not ok:
+                bad += 1
+                continue
             got = check(d, quiet=True)
             if got != want:
                 bad += 1
-                print(f"  WRONG want={want} got={got}: {ln or 'the unchanged copy'}")
+                print(f"  WRONG want={want} got={got}: {name}")
     print(f"== variant-gates self-test: {len(cases)} cases, {bad} wrong ==")
     return 1 if bad else 0
 

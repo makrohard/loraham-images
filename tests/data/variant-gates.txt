@@ -18,17 +18,38 @@ L|per-variant loop|.github/workflows/build-images.yml|for v in lite desktop; do
 G|OPEN: desktop skipping the slim-report check publishes silently; no test|.github/workflows/build-images.yml|if [ "$v" = desktop ]; then
 L|per-variant loop|.github/workflows/build-images.yml|for v in lite desktop; do
 L|per-variant loop|.github/workflows/build-images.yml|for v in lite desktop; do
-S|none: value use, reviewed|.github/workflows/build-images.yml|got=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('lhpc_commit',''))" "rel/provenance-$v.json")
 G|dies: provenance lhpc_commit != expected exits 1|.github/workflows/build-images.yml|[ "$got" = "$EXPECTED_LHPC" ]                 || { echo "::error::$v was built from lhpc $got, but $TAG stands for $EXPECTED_LHPC"; exit 1; }
 L|per-variant loop|.github/workflows/build-images.yml|for v in lite desktop; do
 G|dies: uploaded asset digest differs exits 1|.github/workflows/build-images.yml|[ "$a" = "$c" ] || { echo "::error::$b differs after upload ($a != $c)"; exit 1; }
 L|per-variant loop|.github/workflows/build-images.yml|for v in lite desktop; do
 G|OPEN: desktop skipping the slim-report check publishes silently; no test|.github/workflows/build-images.yml|if [ "$v" = desktop ]; then
 L|per-variant loop|.github/workflows/build-images.yml|for v in lite desktop; do
+I|tag publish: skips a variant with no image (independent publish); a marked release dies at build-images.yml:250-251 for a missing one|.github/workflows/build-images.yml|[ -f "$img" ] || { echo "no image for $v (independent publish)"; continue; }
+I|sz = the variant image size; the same line dies over 2 GiB|.github/workflows/build-images.yml|sz=$(stat -c%s "$img"); [ "$sz" -le 2147483648 ] || { echo "::error::$v $sz > 2GiB"; exit 1; }
+S|none: path only (image + .sha256 into rel/), reviewed; build-images.yml:264-266 dies on missing evidence, :289-292 verifies the upload|.github/workflows/build-images.yml|cp "dl/image-$v/loraham-lhpc-$v.img.xz" "dl/image-$v/loraham-lhpc-$v.img.xz.sha256" rel/ 2>/dev/null || true
+S|read back by build-images.yml:255 (marked: lhpc_commit) and :266 (evidence present); path only|.github/workflows/build-images.yml|cp "dl/logs-$v/lhpc-image.json" "rel/provenance-$v.json" 2>/dev/null || true
+S|read back by build-images.yml:266 (evidence present, non-empty); path only, reviewed|.github/workflows/build-images.yml|cp "dl/logs-$v/lhpc-packages.log" "rel/packages-$v.txt" 2>/dev/null || true
+S|read back by build-images.yml:266 (evidence present, non-empty); path only, reviewed|.github/workflows/build-images.yml|cp "dl/logs-$v/lhpc-versions.log" "rel/components-$v.txt" 2>/dev/null || true
+S|effect of the desktop arm build-images.yml:235-236 (dies without the slim report); path only, reviewed|.github/workflows/build-images.yml|cp "dl/logs-desktop/lhpc-slim.log" "rel/slim-report-desktop.txt"
+I|marked release: dies unless both variant images are present (all or nothing)|.github/workflows/build-images.yml|[ -f "rel/loraham-lhpc-$v.img.xz" ]                 || { echo "::error::$TAG is an automated release: it publishes BOTH variants or none - $v is missing"; exit 1; }
+I|none: value use, reviewed|.github/workflows/build-images.yml|got=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('lhpc_commit',''))" "rel/provenance-$v.json")
+I|evidence check: skips a variant with no image (tag publish independence); its own evidence dies at :266|.github/workflows/build-images.yml|[ -f "rel/loraham-lhpc-$v.img.xz" ] || continue
+I|dies: a published variant image without its evidence files|.github/workflows/build-images.yml|[ -s "rel/$f" ] || { echo "::error::published $v image is missing evidence: $f"; exit 1; }
+I|b = the asset's file name, for the read-back compare :290-292|.github/workflows/build-images.yml|b="$(basename "$f")"
+I|dies: an asset did not reach the release (read-back)|.github/workflows/build-images.yml|[ -f "verify/$b" ] || { echo "::error::$b did not reach the release"; exit 1; }
+I|a, c = sha256 of the built and the downloaded asset; read by :292 (dies on a difference)|.github/workflows/build-images.yml|a="$(sha256sum "$f" | cut -d" " -f1)"; c="$(sha256sum "verify/$b" | cut -d" " -f1)"
+I|refresh publish: skips a variant with no image; build-images.yml:362-363 then dies (both or none)|.github/workflows/build-images.yml|[ -f "$img" ] || { echo "no image for $v"; continue; }
+I|sz = the variant image size; the same line dies over 2 GiB|.github/workflows/build-images.yml|sz=$(stat -c%s "$img"); [ "$sz" -le 2147483648 ] || { echo "::error::$v $sz > 2GiB"; exit 1; }
+S|none: path only (image + .sha256 into rel/), reviewed; cp fails the step (set -e) if missing|.github/workflows/build-images.yml|cp "dl/image-$v/loraham-lhpc-$v.img.xz" "dl/image-$v/loraham-lhpc-$v.img.xz.sha256" rel/
+S|read back by build-images.yml:365 (evidence present); cp fails the step if missing|.github/workflows/build-images.yml|cp "dl/logs-$v/lhpc-image.json"    "rel/provenance-$v.json"
+S|read back by build-images.yml:365 (evidence present); cp fails the step if missing|.github/workflows/build-images.yml|cp "dl/logs-$v/lhpc-packages.log"  "rel/packages-$v.txt"
+S|read back by build-images.yml:365 (evidence present); cp fails the step if missing|.github/workflows/build-images.yml|cp "dl/logs-$v/lhpc-versions.log"  "rel/components-$v.txt"
+S|effect of the desktop arm build-images.yml:235-236 (dies without the slim report); path only, reviewed|.github/workflows/build-images.yml|cp "dl/logs-desktop/lhpc-slim.log" "rel/slim-report-desktop.txt"
+I|refresh: dies unless both variant images are present (both or none)|.github/workflows/build-images.yml|[ -f "rel/loraham-lhpc-$v.img.xz" ]               || { echo "::error::a refresh publishes BOTH variants or none - $v is missing"; exit 1; }
+I|dies: a refreshed variant without its evidence files|.github/workflows/build-images.yml|[ -s "rel/$f" ] || { echo "::error::$v is missing evidence: $f"; exit 1; }
 L|dies: VARIANT :? usage|builder/build.sh|VARIANT="${1:?usage: build.sh <lite|desktop|pc-headless>}"
 X|dies: GROW_MB/OPERATOR_USER/OPERATOR_PASSWORD :?|builder/build.sh|: "${GROW_MB:?}"; : "${OPERATOR_USER:?}"; : "${OPERATOR_PASSWORD:?}"
 G|test tests/platform.sh: platform_load ROOT_PART per platform (pi 2, pc 1)|builder/build.sh|parted -s "$IMG" resizepart "$ROOT_PART" 100% || parted -s "$IMG" unit '%' resizepart "$ROOT_PART" 100
-S|none: value use, reviewed|builder/build.sh|gsz="$(blockdev --getsize64 "${LOOPDEV}p${ROOT_PART}")"
 G|OPEN: pc skip dies at seal (cloud_init_off, net_default_on); Pi entering not caught|builder/build.sh|if [ "${PLATFORM:-pi}" = pc ]; then
 G|OPEN: pc entering dies in ci-assert P3; lite entering or desktop skip not caught|builder/build.sh|if [ "$VARIANT" = "desktop" ]; then
 S|none: value use, reviewed|builder/build.sh|sed -e "s#@AP_SSID@#${AP_SSID_BASE:-lhpc}-<device-suffix>#g"       -e "s#@AP_PSK@#${AP_PSK:-lorahampi}#g"       -e "s#@AP_ADDR@#${AP_ADDR:-10.42.0.1}#g"       -e "s#@CONSOLE_PORT@#${CONSOLE_PORT:-8443}#g"       -e "s#@OPERATOR_USER@#${OPERATOR_USER}#g"       -e "s#@OPERATOR_PASSWORD@#${OPERATOR_PASSWORD}#g"       -e "s#@WIFI_COUNTRY@#${WIFI_COUNTRY:-DE}#g"       -e "s#@TIMEZONE@#${TIMEZONE:-Europe/Berlin}#g"       -e "s#@KEYBOARD@#${KEYBOARD:-gb}#g"       "$src"
@@ -36,21 +57,83 @@ G|OPEN: no test runs the drop-in branch; static.sh checks only the env values|bu
 G|OPEN: desktop w/o slim dies at publish (slim report); lite relies on slim.sh no-op|builder/build.sh|if [ "$VARIANT" = "desktop" ]; then
 G|dies: seal wait_online_ok (pi must be masked, pc unmasked); seal-asserts tests it|builder/build.sh|if [ "${PLATFORM:-pi}" = pi ]; then
 S|none: value use, reviewed|builder/build.sh|log "final compressed size: $sz bytes ($(numfmt --to=iec "$sz")) — cap $CAP ($(numfmt --to=iec "$CAP"))"
-X|none: value use, reviewed|builder/build.sh|head_room=$(( CAP - sz ))
-S|none: value use, reviewed|builder/build.sh|sed -n 's/^.*slim WARNING: //p' "$SLIM_REPORT" | while IFS= read -r _w; do
+S|none: value use (GROW_MB sizes the build-time growth; :? dies if unset), reviewed|builder/build.sh|truncate -s "+${GROW_MB}M" "$IMG"
+S|test tests/platform.sh: platform_load ROOT_PART per platform (pi 2, pc 1)|builder/build.sh|resize2fs "${LOOPDEV}p${ROOT_PART}"
+I|none: value use, reviewed|builder/build.sh|gsz="$(blockdev --getsize64 "${LOOPDEV}p${ROOT_PART}")"
+S|read back by builder/lib.sh:219 (seal cloud_init_off dies if missing); effect of G build.sh:79 (pc)|builder/build.sh|mkdir -p "$ROOT/etc/cloud" && : > "$ROOT/etc/cloud/cloud-init.disabled"
+S|read back by builder/lib.sh:241-243 (seal net_default_on: file, mode 0600, dhcp4); effect of G build.sh:79 (pc)|builder/build.sh|install -D -m 0600 "$_here/pc/90-lhpc-default.yaml" "$ROOT/etc/netplan/90-lhpc-default.yaml"
+S|read back by builder/lib.sh:252-256 (seal wait_online_ok pi/pc); effect of G build.sh:79 (pc)|builder/build.sh|install -D -m 0644 "$_here/pc/wait-online-any.conf"     "$ROOT/etc/systemd/system/systemd-networkd-wait-online.service.d/lhpc-any.conf"
+S|read back by builder/ci-assert.sh:85 (P3 pc: mdview absent); effect of G build.sh:110 (desktop)|builder/build.sh|install -D -m0755 -o root -g root "$_repo/assets/desktop/mdview" "$ROOT/usr/local/bin/mdview"
+S|read back by builder/ci-assert.sh:85 (P3 pc: mdview.desktop absent); effect of G build.sh:110 (desktop)|builder/build.sh|install -D -m0644 -o root -g root "$_repo/assets/desktop/mdview.desktop"           "$ROOT/usr/share/applications/mdview.desktop"
+G|OPEN: a variant with no docs/first-steps.<variant>.src.md (pc-headless) gets the lite text silently; no test|builder/build.sh|[ -f "$src" ] || src="$_repo/docs/first-steps.lite.src.md"
+S|none: path only (BOOT_DIR from platform_load), reviewed; the text is the human's README, no reader in tree|builder/build.sh|render_doc > "$ROOT$BOOT_DIR/README.txt"
+S|none: path only, reviewed; the MOTD text is read by a human, no reader in tree|builder/build.sh|render_doc > "$ROOT/etc/motd"
+S|effect of G build.sh:140 (WIFI_POWERSAVE_DISABLE): the conf.d dir only; OPEN on that G row (no test runs the branch)|builder/build.sh|install -d -m0755 "$ROOT/etc/NetworkManager/conf.d"
+S|effect of G build.sh:140 (WIFI_POWERSAVE_DISABLE): the drop-in; OPEN on that G row (no test runs the branch)|builder/build.sh|cat > "$ROOT/etc/NetworkManager/conf.d/wifi-nopowersave.conf" <<'EOF'␤# loraham-images: keep the Zero 2 W Wi-Fi AP alive under sustained load.␤# Undo: remove this file and `systemctl restart NetworkManager`.␤[connection]␤wifi.powersave = 2␤EOF
+S|read back by builder/ci-assert.sh:85 (P3 pc: lhpc-slim absent); effect of G build.sh:159 (desktop)|builder/build.sh|install -m0755 "$_here/slim.sh"            "$ROOT/usr/local/sbin/lhpc-slim"
+S|effect of G build.sh:159 (desktop): the list lhpc-slim reads; desktop w/o it dies at publish (slim report)|builder/build.sh|install -D -m0644 "$_here/slim-packages.list" "$ROOT/usr/local/share/lhpc-slim.list"
+S|read back by .github/workflows/build-images.yml:187-188 (logs-<variant> artifact upload)|builder/build.sh|mkdir -p "$OUT/logs-$VARIANT"
+S|read back by .github/workflows/build-images.yml:187-188 (logs artifact); path only, reviewed|builder/build.sh|cp -a "$ROOT/var/log/lhpc-provision.log" "$OUT/logs-$VARIANT/" 2>/dev/null || true
+S|read back by .github/workflows/build-images.yml:201 (composition json uploaded per variant)|builder/build.sh|cp -a "$ROOT/var/log/lhpc-composition.json" "$OUT/logs-$VARIANT/" 2>/dev/null || true
+S|read back by .github/workflows/build-images.yml:229-231 (packages/components logs into the release)|builder/build.sh|cp -a "$ROOT/var/log/"*.log "$OUT/logs-$VARIANT/" 2>/dev/null || true
+S|read back by .github/workflows/build-images.yml:200 + :229 (provenance-<variant>.json, publish checks lhpc_commit)|builder/build.sh|cp -a "$ROOT/etc/lhpc-image.json" "$OUT/logs-$VARIANT/" 2>/dev/null || true
+S|effect of G build.sh:296 (pi): read back by builder/lib.sh:251-256 (seal wait_online_ok: pi masked, pc unmasked)|builder/build.sh|ln -sf /dev/null "$ROOT/etc/systemd/system/systemd-networkd-wait-online.service"
+S|none: path only (IMG), reviewed; shrink.sh's own rows hold its platform branches|builder/build.sh|"$_here/shrink.sh" "$IMG"
+S|none: value use, reviewed; gate-a2.sh is scanned, its rows hold the per-variant boot (VARIANT :? there)|builder/build.sh|"$_here/gate-a2.sh" "$IMG" "$VARIANT"
+S|none: path only (FINAL names the variant), reviewed; size_gate build.sh:383 fails the cap closed|builder/build.sh|xz -9 -T0 -c "$IMG" > "$FINAL"
+I|sz = the compressed size of the variant image file; read by size_gate build.sh:383 (cap, fail closed) and .size|builder/build.sh|sz="$(stat -c%s "$FINAL")"
+S|read back by .github/workflows/build-images.yml (release assets carry the .sha256 beside the image); path only, reviewed|builder/build.sh|( cd "$OUT" && sha256sum "$(basename "$FINAL")" > "$(basename "$FINAL").sha256" )
+S|read back by .github/workflows/build-images.yml:199 (<variant>.size uploaded); path only, reviewed|builder/build.sh|echo "$sz" > "$OUT/$VARIANT.size"
+G|OPEN: desktop skipping the slim-report check publishes silently; no test|builder/build.sh|if [ -s "$SLIM_REPORT" ]; then
+I|none: value use, reviewed|builder/build.sh|head_room=$(( CAP - sz ))
+S|none: value use (numbers appended to the slim report), reviewed; read by a human in slim-report-<variant>.txt|builder/build.sh|printf 'final %s: %s bytes — cap %s bytes, headroom %s bytes\n'            "$(basename "$FINAL")" "$sz" "$CAP" "$head_room"
+S|read back by .github/workflows/build-images.yml:236-238 (desktop slim report into the release)|builder/build.sh|} >> "$SLIM_REPORT"
+G|none: value use, reviewed|builder/build.sh|sed -n 's/^.*slim WARNING: //p' "$SLIM_REPORT" | while IFS= read -r _w; do
+G|none: a soft ::warning:: only (headroom < 250 MiB); the hard cap is size_gate build.sh:383, fail closed|builder/build.sh|if [ "$head_room" -lt $((250 * 1024 * 1024)) ]; then
 G|test tests/composition-policy.py: omission_allowance lite/desktop/pc-headless|builder/check-composition.py|if variant == "desktop":
 G|OPEN: main() desktop flag (GUI-built check) not run by any test|builder/check-composition.py|desktop = variant == "desktop"
 G|dies: broken variant -> bad -> rc 1 -> provision dies|builder/check-composition.py|if broken:
 G|dies: unbuilt desktop GUI component -> rc 1 -> provision dies|builder/check-composition.py|if desktop and _needs_display(comp) and not _built(svc, comp):
 G|dies: absent mandatory component -> rc 1 -> provision dies|builder/check-composition.py|if comp.id not in skippable:
-G|none: value use, reviewed|builder/check-composition.py|row = {"stack": stack.id, "component": comp.id, "pin": pin, "gui_optional_here": comp.id in skippable}
+I|omission_allowance desktop: problem = the unavailable GUI components; test tests/composition-policy.py: omission_allowance lite/desktop/pc-headless|builder/check-composition.py|problem = (f"GUI components are unavailable on DESKTOP " f"({', '.join(sorted(unavailable))}) — the toolkit is missing" if unavailable else "")
+I|omission_allowance desktop: nothing may be absent + the problem; test tests/composition-policy.py|builder/check-composition.py|return set(), problem
+I|omission_allowance non-desktop: the unavailable set may be absent; test tests/composition-policy.py|builder/check-composition.py|return set(unavailable), ""
+I|_needs_display: LHPC's GUI predicate for a component, called under the desktop check; OPEN on G desktop flag (no test runs main)|builder/check-composition.py|return any(getattr(r, "gui", False) for r in (getattr(comp, "requires", None) or ()))
+I|_built: LHPC's build predicate, called under the desktop check; OPEN on G desktop flag (no test runs main)|builder/check-composition.py|return bool(svc.is_built(comp))
+I|_built: False when the predicate raises (counts as not built = a problem on desktop)|builder/check-composition.py|return False
+I|rows, bad = the report rows and the problems; bad decides main's return :157|builder/check-composition.py|rows, bad = [], []
+I|skippable, broken = omission_allowance per variant; test tests/composition-policy.py; broken -> bad (G if broken: dies)|builder/check-composition.py|skippable, broken = omission_allowance( variant, set(svc.gui_unavailable_components(stack)))
+I|bad.append: a problem, main returns 1 on any (provision.sh:292 dies)|builder/check-composition.py|bad.append(f"{stack.id}: {broken}")
+I|none: value use, reviewed|builder/check-composition.py|row = {"stack": stack.id, "component": comp.id, "pin": pin, "gui_optional_here": comp.id in skippable}
+I|bad.append: a problem, main returns 1 on any (provision.sh:292 dies) (unbuilt desktop GUI component)|builder/check-composition.py|bad.append(f"{stack.id}/{comp.id}: a GUI component that Desktop must build is " f"not built")
+I|state from-artifact for the report row, no decision|builder/check-composition.py|row["state"] = "from-artifact"
+I|rows.append: a report row for the composition json (logs artifact), no decision|builder/check-composition.py|rows.append(row)
+I|state absent for the report row, no decision|builder/check-composition.py|row["state"] = "absent"
+I|rows.append: a report row for the composition json (logs artifact), no decision|builder/check-composition.py|rows.append(row)
+I|bad.append: a problem, main returns 1 on any (provision.sh:292 dies) (absent mandatory component)|builder/check-composition.py|bad.append(f"{stack.id}/{comp.id}: mandatory component is not installed")
+I|state unprovable for the report row, no decision|builder/check-composition.py|row["state"] = "unprovable"
+I|reason for the report row, no decision|builder/check-composition.py|row["reason"] = why
+I|rows.append: a report row for the composition json (logs artifact), no decision|builder/check-composition.py|rows.append(row)
+I|bad.append: a problem, main returns 1 on any (provision.sh:292 dies) (identity not provable)|builder/check-composition.py|bad.append(f"{stack.id}/{comp.id}: identity not provable — {why}")
+I|head for the report row, no decision|builder/check-composition.py|row["head"] = head
+I|state match/differs for the report row; the differs case also hits bad :95|builder/check-composition.py|row["state"] = "match" if head == pin else "differs"
+I|rows.append: a report row for the composition json (logs artifact), no decision|builder/check-composition.py|rows.append(row)
+I|bad.append: a problem, main returns 1 on any (provision.sh:292 dies) (installed head differs from the pin)|builder/check-composition.py|bad.append(f"{stack.id}/{comp.id}: installed {head[:9]} but the manifest pins " f"{pin[:9]}")
+I|row = the binary receipt's report row, no decision|builder/check-composition.py|row = {"stack": stack.id, "component": f"{stack.id} (binary)", "state": state}
+I|rows.append: a report row for the composition json (logs artifact), no decision|builder/check-composition.py|rows.append(row)
+I|bad.append: a problem, main returns 1 on any (provision.sh:292 dies) (binary receipt not valid)|builder/check-composition.py|bad.append(f"{stack.id}: binary receipt {state} — {why}")
+I|artifact sha for the report row, no decision|builder/check-composition.py|row["artifact"] = rec.artifact_sha256
+I|components for the report row, no decision|builder/check-composition.py|row["components"] = dict(rec.components)
+I|rows.append: a report row for the composition json (logs artifact), no decision|builder/check-composition.py|rows.append(row)
+I|bad.append: a problem, main returns 1 on any (provision.sh:292 dies) (artifact does not match its receipt)|builder/check-composition.py|bad.append(f"{stack.id}: installed artifact does not match its receipt: " f"{mismatched}")
+I|bad.append: a problem, main returns 1 on any (provision.sh:292 dies) (artifact carries a commit the manifest does not pin)|builder/check-composition.py|bad.append(f"{stack.id}: artifact carries {cid} {commit[:9]}, the manifest " f"pins {pins[cid][:9]}")
+S|none: each problem to stderr (the provision log), reviewed|builder/check-composition.py|print(f"[composition] {line}", file=sys.stderr)
+I|report = the composition json (variant, rows, problems); written to REPORT, copied to the logs artifact by provision.sh:288-289|builder/check-composition.py|report = {"variant": variant, "expected_lhpc_commit": expected_lhpc, "components": rows, "problems": bad}
+S|read back by .github/workflows/build-images.yml:201 (composition json uploaded per variant); provision.sh:292 dies on rc 1|builder/check-composition.py|json.dump(report, fh, indent=2, sort_keys=True)
+I|main's verdict: 1 on any problem; read back by builder/provision.sh:292 (dies)|builder/check-composition.py|return 1 if bad else 0
 G|OPEN: a pc image skipping P1-P7 passes silently; Pi entering fails|builder/ci-assert.sh|if [ "${PLATFORM:-pi}" = pc ]; then
-G|dies: pc path present or not inspectable (P1 P3 P6)|builder/ci-assert.sh|if [ -e "$p" ] || [ -L "$p" ]; then echo present; return; fi
-G|dies: pc path present or not inspectable (P1 P3 P6)|builder/ci-assert.sh|while p=${p%/*}; [ -n "$p" ] && ! [ -e "$p" ] && ! [ -L "$p" ]; do :; done
-G|dies: pc path present or not inspectable (P1 P3 P6)|builder/ci-assert.sh|if [ -L "$p" ] && ! [ -e "$p" ]; then echo unknown; return; fi
 G|dies: pc path present or not inspectable (P1 P3 P6)|builder/ci-assert.sh|if [ ! -d "${p:-/}" ] || [ -x "${p:-/}" ]; then echo absent; else echo unknown; fi; }
 G|dies: pc file present or not inspectable (P1 P3)|builder/ci-assert.sh|need_absent(){ case $(path_state "$2") in absent) ;; present) row_bad "$1" "$3 present" ;;
-S|dies: pc desktop-only package installed or not queryable (P2)|builder/ci-assert.sh|rc=0; st="$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" || rc=$?
 G|dies: pc desktop-only package installed or not queryable (P2)|builder/ci-assert.sh|case $rc in
 G|dies: pc desktop-only package installed or not queryable (P2)|builder/ci-assert.sh|0) case $st in
 G|dies: pc desktop-only package installed or not queryable (P2)|builder/ci-assert.sh|not-installed|config-files) ;;
@@ -66,15 +149,103 @@ G|dies: pc nothing listens on the console port (P5)|builder/ci-assert.sh|[ -n "$
 G|OPEN: lite probing 127.0.0.1 instead of the AP address is not shown to fail|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then ADDR="10.42.0.1"; else ADDR="127.0.0.1"; fi
 G|dies: sshd listen state disagreeing with SSH_ENABLE fails either side|builder/ci-assert.sh|if [ "${SSH_ENABLE:-off}" = "on" ]; then
 G|OPEN: desktop skipping the labwc/CA block passes silently; lite entering fails|builder/ci-assert.sh|if [ "${VARIANT:-}" = desktop ]; then
-G|dies: labwc environment file lacks the layout|builder/ci-assert.sh|grep -q "^XKB_DEFAULT_LAYOUT=$KB_WANT\$" "$_f" 2>/dev/null       || fail "keyboard: $_f does not carry XKB_DEFAULT_LAYOUT=$KB_WANT (desktop session would stay on the base layout)"
-S|dies: console CA not in the operator NSS store|builder/ci-assert.sh|runuser -u "$OP" -- certutil -d "sql:$NSSDB" -L -n "LHPC Server TLS CA" >/dev/null 2>&1     || fail "console CA not trusted in $NSSDB — Chromium would show a certificate interstitial"
 G|OPEN: lite skipping the cold-boot AP check passes silently; desktop entering fails|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then
-G|dies: AP profile autoconnect != yes|builder/ci-assert.sh|[ "$ac" = "yes" ] || fail "AP profile autoconnect != yes (got '$ac')"
 G|OPEN: desktop skipping the composition/wallpaper block passes silently|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "desktop" ]; then
-G|dies: desktop composition package not installed|builder/ci-assert.sh|[ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ]       || fail "Desktop composition: $p is not installed, so a slimming purge that relies on it is unsafe"
-G|dies: orphaned wallpaper reference in /etc|builder/ci-assert.sh|[ -z "$wp_missing" ] || fail "slimming orphaned a wallpaper reference in /etc:$wp_missing"
 G|none: value use, reviewed|builder/ci-assert.sh|if [ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ]; then
+I|none: the installed lhpc path as a computed command word, no variant decision|builder/ci-assert.sh|as_op "$LHPC" status > /tmp/st.txt 2>&1 || true
+I|none: the installed lhpc path as a computed command word, no variant decision|builder/ci-assert.sh|out="$(as_op "$LHPC" stack start daemon --yes 2>&1 || true)"
+I|none: the installed lhpc path as a computed command word, no variant decision|builder/ci-assert.sh|as_op "$LHPC" status 2>&1 | grep -E '\[[a-z0-9_-]+\] .*\((running|degraded)\)' && fail "a stack is running"
+I|none: a message naming the key, no decision|builder/ci-assert.sh|echo "$listeners" | grep -qE '(^0\.0\.0\.0:22$|^\*:22$|^\[::\]:22$)'     || fail "SSH_ENABLE=on but sshd is not listening on all interfaces (got: ${listeners:-none})"
+I|dies: sshd listen state disagreeing with SSH_ENABLE fails either side|builder/ci-assert.sh|[ -z "$listeners" ] || fail "SSH_ENABLE!=on, but port 22 listens: $listeners"
+I|none: a message naming the key, no decision|builder/ci-assert.sh|ok "sshd off (SSH_ENABLE!=on)"
+S|none: value use (as_op runs a check as the operator with its user bus), reviewed|builder/ci-assert.sh|as_op(){ runuser -u "$OP" -- env -u INVOCATION_ID HOME="/home/$OP" USER="$OP" LOGNAME="$OP"    XDG_RUNTIME_DIR="$XRD" DBUS_SESSION_BUS_ADDRESS="unix:path=$XRD/bus"    PATH="/home/$OP/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" "$@"; }
+I|fail() ends ci-assert with exit 0 after writing FAIL: <why> to RESULT; read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|fail(){ echo "FAIL: $*"; echo "FAIL: $*" > "$RESULT"; exit 0; }
+G|row_bad collects a failed pc row; read by ci-assert.sh:115 (fails on any row); fail -> gate-a2.sh:145 dies|builder/ci-assert.sh|row_bad(){ case " $ROWS " in *" $1 "*) ;; *) ROWS="${ROWS:+$ROWS }$1" ;; esac; WHY="${WHY:+$WHY; }$1 $2"; }
+I|a wait loop for .firstboot-done (break when present), no variant value; ci-assert.sh:33-36 fails without it|builder/ci-assert.sh|for _ in $(seq 1 150); do [ -f /var/lib/lhpc/.firstboot-done ] && break; sleep 2; done
+I|a user-bus wait loop (break when present), no variant value; ci-assert.sh:41 fails without it|builder/ci-assert.sh|for _ in $(seq 1 30); do [ -S "$XRD/bus" ] && break; sleep 1; done
+I|checks the operator's user manager is active; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|systemctl is-active "user@$UID_OP.service" >/dev/null 2>&1 && ok "user manager active" || fail "user manager not active"
+I|a wait loop for lhpc-web (break when active), no variant value; ci-assert.sh:48 fails if never active|builder/ci-assert.sh|for _ in $(seq 1 45); do as_op systemctl --user is-active lhpc-web.service   >/dev/null 2>&1 && break; sleep 2; done
+I|a wait loop for lhpc-nginx (break when active), no variant value; ci-assert.sh:50 fails if never active|builder/ci-assert.sh|for _ in $(seq 1 45); do as_op systemctl --user is-active lhpc-nginx.service >/dev/null 2>&1 && break; sleep 2; done
+I|checks lhpc-web is active; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|as_op systemctl --user is-active lhpc-web.service >/dev/null 2>&1   || { as_op systemctl --user status lhpc-web.service --no-pager 2>&1 | tail -20; fail "lhpc-web user unit not active"; }
+I|checks lhpc-nginx is active; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|as_op systemctl --user is-active lhpc-nginx.service >/dev/null 2>&1   || { as_op systemctl --user status lhpc-nginx.service --no-pager 2>&1 | tail -20; fail "lhpc-nginx user unit not active"; }
+I|dies: pc path present or not inspectable (P1 P3 P6)|builder/ci-assert.sh|if [ -e "$p" ] || [ -L "$p" ]; then echo present; return; fi
+I|dies: pc path present or not inspectable (P1 P3 P6)|builder/ci-assert.sh|while p=${p%/*}; [ -n "$p" ] && ! [ -e "$p" ] && ! [ -L "$p" ]; do :; done
+I|dies: pc path present or not inspectable (P1 P3 P6)|builder/ci-assert.sh|if [ -L "$p" ] && ! [ -e "$p" ]; then echo unknown; return; fi
+S|dies: pc NetworkManager profile lhpc-ap present (P1); ci-assert.sh:115 fails, gate-a2.sh:145 dies|builder/ci-assert.sh|grep -qsx 'id=lhpc-ap' /etc/NetworkManager/system-connections/* && row_bad P1 "NM profile lhpc-ap present"
+I|dies: pc desktop-only package installed or not queryable (P2)|builder/ci-assert.sh|rc=0; st="$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" || rc=$?
+I|san = the console certificate's subjectAltName on pc; read by G ci-assert.sh:92 (P4)|builder/ci-assert.sh|san="$(openssl s_client -connect "127.0.0.1:$PORT" </dev/null 2>/dev/null     | openssl x509 -noout -ext subjectAltName 2>/dev/null || true)"
+G|dies: pc console certificate names the AP address (P4); ci-assert.sh:115 fails, gate-a2.sh:145 dies|builder/ci-assert.sh|printf '%s\n' "$san" | tr ',' '\n' | sed 's/^ *//' | grep -qxF "IP Address:${AP_ADDR:-10.42.0.1}"     && row_bad P4 "console certificate names the AP address ${AP_ADDR:-10.42.0.1}"
+I|listen = the console's listen addresses on pc; read by G ci-assert.sh:97 (P5)|builder/ci-assert.sh|listen="$(ss -H -tln "sport = :$PORT" 2>/dev/null | awk '{print $4}')"
+G|dies: pc console listens beyond loopback (P5); ci-assert.sh:115 fails, gate-a2.sh:145 dies|builder/ci-assert.sh|printf '%s\n' "$listen" | grep -qv -E '^(127\.0\.0\.1|\[::1\]):'     && row_bad P5 "console listens beyond loopback: ${listen//$'\n'/ }"
+I|names = the entries of a pc NetworkManager profile dir; read by ci-assert.sh:108-109 (row_bad P6)|builder/ci-assert.sh|*) rc=0; names="$(ls -Ab -- "$d")" || rc=$?
+I|dies: pc nmcli present (P7); ci-assert.sh:115 fails, gate-a2.sh:145 dies|builder/ci-assert.sh|command -v nmcli >/dev/null 2>&1 && row_bad P7 "nmcli present: re-measure the AP rows and the B1 radio kills"
+I|the pc rows verdict: any row_bad row fails; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|[ -z "$ROWS" ] || fail "pc rows failed: $ROWS ($WHY)"
+I|a /healthz wait loop (break on answer), no variant value; ci-assert.sh:123 fails if it never answers|builder/ci-assert.sh|for _ in $(seq 1 30); do curl -fsSk --max-time 5 "$HZ" | grep -q '"status"' && break; sleep 2; done
+I|checks /healthz answers; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|curl -fsSk --max-time 5 "$HZ" | grep -q '"status"' || fail "/healthz did not answer at $HZ"
+I|checks the web GUI loads at the variant's ADDR (ci-assert.sh:120 lite AP, else loopback); fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|curl -fsSk --max-time 5 "https://$ADDR:$PORT/" | grep -qiE '<html|lhpc|console' || fail "web GUI did not load at $ADDR"
+I|checks PROXY_STACKS is empty on a fresh image; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|[ -z "${PROXY_STACKS:-}" ] || fail "PROXY_STACKS='$PROXY_STACKS' but the image ships no radio list, so no page can be proxied"
+I|checks the rendered nginx config exists; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|[ -f "$nconf" ] || fail "rendered nginx config missing: $nconf"
+I|extra = nginx listen lines beyond the console port; read by ci-assert.sh:137 (fails on any)|builder/ci-assert.sh|extra=$(grep -oE "listen +[^ ;]+:[0-9]+" "$nconf" | grep -vE ":$PORT\$" || true)
+I|checks no stack page proxy is rendered on a fresh image; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|[ -z "$extra" ] || fail "stack page proxy rendered on a fresh image: ${extra//$'\n'/ }"
+I|listeners = sshd's port-22 listen addresses; read by ci-assert.sh:145-152 (SSH_ENABLE on: all interfaces, else none)|builder/ci-assert.sh|listeners="$(ss -H -tlnp 'sport = :22' 2>/dev/null | awk '{print $4}')"
+I|checks status reports the absent hardware list; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|grep -qF 'No hardware list' /tmp/st.txt || fail "status does not report the absent hardware list: $(head -3 /tmp/st.txt)"
+I|checks a daemon start is refused with no hardware list; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|echo "$out" | grep -qF 'can run on no enabled radio of the hardware list'   || fail "daemon start was NOT refused for want of hardware: $out"
+I|checks no stack is running on a fresh image; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|grep -E '\[[a-z0-9_-]+\] .*\((running|degraded)\)' /tmp/st.txt && fail "a stack is running"
+I|others = normal users besides the operator; read by ci-assert.sh:172 (fails on any)|builder/ci-assert.sh|others="$(getent passwd | awk -F: -v op="$OP" '$3>=1000 && $3<65534 && $1!=op {print $1"("$3")"}' | tr '\n' ' ')"
+I|checks no normal user besides the operator; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|[ -z "$others" ] || fail "unexpected normal user(s) besides $OP: $others"
+I|checks the runtime root exists; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|[ -d "$RUNTIME" ] || fail "runtime root $RUNTIME not found"
+I|cs = the callsign in the runtime local.toml; read by ci-assert.sh:179 (fails unless unset or N0CALL)|builder/ci-assert.sh|cs="$(grep -iE '^[[:space:]]*callsign[[:space:]]*=' "$RUNTIME/config/local.toml" 2>/dev/null | head -1 | sed -E 's/.*=[[:space:]]*//; s/["[:space:]]//g')"
+I|checks the callsign is unset or N0CALL; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|if [ -z "$cs" ] || [ "$cs" = "N0CALL" ]; then ok "callsign unset/default (${cs:-empty})"; else fail "callsign is set to '$cs' (expected unset/N0CALL)"; fi
+I|checks the device PKI server cert + key exist; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|[ -s "$RUNTIME/config/tls/server/server.crt" ] && [ -s "$RUNTIME/config/tls/server/server.key" ]   || fail "device PKI (server cert/key) missing after firstboot"
+I|checks /etc/default/keyboard carries the configured KEYBOARD layout; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|grep -q "^XKBLAYOUT=\"$KB_WANT\"\$" /etc/default/keyboard   || fail "keyboard: /etc/default/keyboard does not carry XKBLAYOUT=\"$KB_WANT\" ($(grep -m1 '^XKBLAYOUT=' /etc/default/keyboard 2>/dev/null || echo 'file missing'))"
+G|dies: keyboard XKBOPTIONS per layout count (multi: alt_shift toggle, single: none); fail -> gate-a2.sh:145|builder/ci-assert.sh|case "$KB_WANT" in
+I|checks a multi-layout KEYBOARD carries the alt_shift toggle; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|*,*) grep -q '^XKBOPTIONS="grp:alt_shift_toggle"$' /etc/default/keyboard          || fail "keyboard: multi-layout '$KB_WANT' has no group toggle" ;;
+I|checks a single-layout KEYBOARD carries no XKBOPTIONS; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|*)   grep -q '^XKBOPTIONS=""$' /etc/default/keyboard          || fail "keyboard: single layout '$KB_WANT' should carry no XKBOPTIONS" ;;
+I|dies: labwc environment file lacks the layout|builder/ci-assert.sh|grep -q "^XKB_DEFAULT_LAYOUT=$KB_WANT\$" "$_f" 2>/dev/null       || fail "keyboard: $_f does not carry XKB_DEFAULT_LAYOUT=$KB_WANT (desktop session would stay on the base layout)"
+I|dies: console CA not in the operator NSS store|builder/ci-assert.sh|runuser -u "$OP" -- certutil -d "sql:$NSSDB" -L -n "LHPC Server TLS CA" >/dev/null 2>&1     || fail "console CA not trusted in $NSSDB — Chromium would show a certificate interstitial"
+I|firstboot mode: checks .firstboot-done exists; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|[ -f /var/lib/lhpc/.firstboot-done ] || fail "firstboot did not complete (.firstboot-done missing)"
+I|firstboot mode: checks a firstboot re-invoke succeeds (idempotent); fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|LHPC_FIRSTBOOT_CI=1 /usr/local/sbin/lhpc-firstboot || fail "firstboot re-invoke failed (not idempotent)"
+I|firstboot mode: checks .firstboot-done survives the re-invoke; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|[ -f /var/lib/lhpc/.firstboot-done ] || fail "firstboot-done vanished on re-invoke"
+G|none: the swap fixture file is made either way (fallocate or dd), no variant value, reviewed|builder/ci-assert.sh|fallocate -l 8M "$T" 2>/dev/null || dd if=/dev/zero of="$T" bs=1M count=8 status=none
+S|none: path only (the swap fixture), reviewed; ci-assert.sh:233 fails on a wrong mode|builder/ci-assert.sh|chmod 0600 "$T"
+I|swap fixture: checks mkswap; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|mkswap "$T" >/dev/null || fail "swap fixture: mkswap failed"
+I|swap fixture: checks mode 600; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|[ "$(stat -c '%a' "$T")" = 600 ] || fail "swap fixture: wrong mode"
+G|none: live swapon is host-restricted in nspawn; either branch only logs or checks the fixture, no variant value, reviewed|builder/ci-assert.sh|if swapon "$T" 2>/dev/null; then
+I|swap fixture: checks the live swap is listed; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|grep -q "^$T " /proc/swaps && ok "swap fixture incl live swapon" || fail "swap fixture: not in /proc/swaps"
+S|none: path only (swap fixture off again), reviewed|builder/ci-assert.sh|swapoff "$T"
+S|none: path only (the swap fixture removed), reviewed|builder/ci-assert.sh|rm -f "$T"
+I|cold mode: checks .firstboot-done exists; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|[ -f /var/lib/lhpc/.firstboot-done ] || fail "firstboot-done missing on cold reboot"
+I|cold mode: checks firstboot did not re-run; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|systemctl is-active lhpc-firstboot.service 2>/dev/null | grep -qx active && fail "firstboot re-ran on cold boot"
+I|bl = the persistent journal's boot list; read by ci-assert.sh:252-253|builder/ci-assert.sh|bl="$(journalctl -D /var/log/journal --list-boots --no-pager 2>&1 || true)"
+I|nb = the count of boots in the journal; read by ci-assert.sh:253 (fails under 2)|builder/ci-assert.sh|nb="$(printf '%s\n' "$bl" | grep -cE '^ *-?[0-9]+ [0-9a-f]{32} ' || true)"
+I|cold mode: checks the persistent journal lists >= 2 boots; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|[ "${nb:-0}" -ge 2 ] || fail "the journal lists ${nb:-0} boot(s) after the cold reboot (persistent: want >= 2): $(printf '%s' "$bl" | tail -3 | tr '\n' ' ')"
+I|ac = the lhpc-ap profile's autoconnect on lite; read by ci-assert.sh:257 (fails unless yes)|builder/ci-assert.sh|ac="$(nmcli -g connection.autoconnect connection show lhpc-ap 2>/dev/null || echo '')"
+I|dies: AP profile autoconnect != yes|builder/ci-assert.sh|[ "$ac" = "yes" ] || fail "AP profile autoconnect != yes (got '$ac')"
+I|cold mode lite: checks 10.42.0.1 is owned; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|ip -4 addr show | grep -q 'inet 10.42.0.1/' || fail "10.42.0.1 not owned on cold boot"
+I|dies: desktop composition package not installed|builder/ci-assert.sh|[ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ]       || fail "Desktop composition: $p is not installed, so a slimming purge that relies on it is unsafe"
+I|reads each wallpaper path /etc points at (desktop); ci-assert.sh:298 fails on any missing|builder/ci-assert.sh|while IFS= read -r w; do
+I|skips an empty line of that list, no variant value|builder/ci-assert.sh|[ -n "$w" ] || continue
+G|desktop: collects a wallpaper path /etc points at that is missing; read by ci-assert.sh:298 (fails on any)|builder/ci-assert.sh|[ -f "$w" ] || wp_missing="$wp_missing $w"
+S|none: the /etc wallpaper references read on desktop, value use, reviewed; ci-assert.sh:298 fails on a missing one|builder/ci-assert.sh|done < <(grep -rhsoE '/usr/share/rpd-wallpaper/[A-Za-z0-9_.-]+\.(jpg|jpeg|png)' /etc 2>/dev/null | sort -u)
+I|dies: orphaned wallpaper reference in /etc|builder/ci-assert.sh|[ -z "$wp_missing" ] || fail "slimming orphaned a wallpaper reference in /etc:$wp_missing"
+I|raw_failed = systemctl's failed units; read by the known-noise filter :316-326 and ci-assert.sh:329|builder/ci-assert.sh|raw_failed="$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}')"
+S|none: a log line listing the raw failed units, reviewed|builder/ci-assert.sh|echo "  raw failed units: $(echo "$raw_failed" | tr '\n' ' ')"
+G|the known container/hardware noise units are skipped; any other failed unit fails at ci-assert.sh:329|builder/ci-assert.sh|case "$u" in
+G|the known container/hardware noise units are skipped; any other failed unit fails at ci-assert.sh:329|builder/ci-assert.sh|apparmor.service|systemd-remount-fs.service|systemd-modules-load.service|    systemd-firstboot.service|fake-hwclock.service|e2scrub_reap.service|    rpi-eeprom-update.service|raspi-firmware.service|raspi-config.service|    rpi-resize*.service|rpi-set-swap*.service|rpi-setup-loop*.service|    systemd-zram-setup@*.service|dev-zram*.swap|*var-swap*.service|    *wait-online*|systemd-networkd*.service|ModemManager.service|userconfig.service)
+I|skips a known noise unit (continue), no variant value; any other failed unit fails at ci-assert.sh:329|builder/ci-assert.sh|continue ;;
+I|real_failed = the failed units beyond the noise list, trimmed; read by ci-assert.sh:329|builder/ci-assert.sh|real_failed="$(echo "$real_failed" | xargs || true)"
+I|checks no failed unit beyond the noise list; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|[ -z "$real_failed" ] || fail "failed units (beyond container/hardware noise): $real_failed"
+S|read back by builder/gate-a2.sh:139-145 (PASS in RESULT = the gate passes)|builder/ci-assert.sh|echo "PASS"; echo "PASS" > "$RESULT"
 X|dies: SEALED/VARIANT :? usage|builder/gate-a2.sh|SEALED="${1:?sealed image}"; VARIANT="${2:?variant}"
+S|none: path only (WORK and the logs-<variant> dir), reviewed|builder/gate-a2.sh|mkdir -p "$WORK" "$OUT/logs-$VARIANT"
+S|none: value use (require_free budget from the sealed size), reviewed; dies early if the disk is short|builder/gate-a2.sh|require_free "$(dirname "$COPY")" $(( $(stat -c%s "$SEALED") + 2 * 1024*1024*1024 ))
+S|none: path only (the throwaway copy), reviewed|builder/gate-a2.sh|cp --reflink=auto "$SEALED" "$COPY"
+S|none: path only (the EXIT trap removes the throwaway copy), reviewed|builder/gate-a2.sh|trap 'set +e; cleanup_image; rm -f "$COPY"' EXIT
+S|none: path only (grows the throwaway copy by 2G), reviewed|builder/gate-a2.sh|truncate -s +2G "$COPY"
+S|test tests/platform.sh: platform_load ROOT_PART per platform (pi 2, pc 1); the throwaway copy only|builder/gate-a2.sh|attach_loop "$COPY"; parted -s "$COPY" resizepart "$ROOT_PART" 100%; detach_image
+S|test tests/platform.sh: platform_load ROOT_PART per platform (pi 2, pc 1); the throwaway copy only|builder/gate-a2.sh|attach_loop "$COPY"; fsck_checked "${LOOPDEV}p${ROOT_PART}"; resize2fs "${LOOPDEV}p${ROOT_PART}"; detach_image
+S|read back by .github/workflows/build-images.yml:187-188 (logs-<variant> artifact); path only, reviewed|builder/gate-a2.sh|cp -a "$ROOT/var/log/lhpc-firstboot.log" "$OUT/logs-$VARIANT/firstboot-$mode.log" 2>/dev/null || true
+S|read back by .github/workflows/build-images.yml:187-188 (logs-<variant> artifact); path only, reviewed|builder/gate-a2.sh|cp -a "$ROOT/var/log/lhpc-ci-assert.log" "$OUT/logs-$VARIANT/assert-$mode.log" 2>/dev/null || true
 X|test tests/platform.sh: platform_load values per PLATFORM env and argument|builder/lib.sh|local p="${1:-${PLATFORM:-pi}}"
 G|test tests/platform.sh: platform_load values per platform, unknown dies|builder/lib.sh|case "$p" in
 G|test tests/platform.sh: platform_load pi values (want_pi)|builder/lib.sh|pi) ARCH=arm64 UNAME_M=aarch64 ROOT_PART=2 BOOT_PART=1 BOOT_DIR=/boot/firmware BOOT_FILE=cmdline.txt CAP=2147483648 PTABLE=mbr ;;
@@ -86,20 +257,96 @@ X|dies: BASE_STREAM :?|builder/lib.sh|: "${BASE_STREAM:?}"
 G|dies: base sha256 not 64 chars|builder/lib.sh|[ "${#BASE_SHA256}" -eq 64 ] || die "base sha256 looks like a placeholder: $BASE_SHA256"
 G|test tests/platform.sh: base_fetch pc, true sha512 verified, raw written|builder/lib.sh|pc)
 X|dies: BASE_URL :?|builder/lib.sh|: "${BASE_URL:?}"
-G|test tests/platform.sh: gpt_fix sgdisk -e on pc, nothing on pi|builder/lib.sh|[ "$PTABLE" = gpt ] || return 0
 X|test tests/seal-asserts.sh: wait_online_ok pi/pc + seal.sh dispatch per PLATFORM|builder/lib.sh|local d="$u.d/lhpc-any.conf" l p="${2:-${PLATFORM:-pi}}"
 G|test tests/seal-asserts.sh: wait_online_ok pi masked, pc unmasked + drop-in|builder/lib.sh|case "$p" in
 G|test tests/seal-asserts.sh: wait_online_ok pi without the link dies|builder/lib.sh|pi) [ "$l" = /dev/null ] || die "seal failed: systemd-networkd-wait-online.service is not masked" ;;
 G|test tests/seal-asserts.sh: wait_online_ok pc masked dies|builder/lib.sh|pc) [ "$l" != /dev/null ] || die "seal failed: systemd-networkd-wait-online.service is masked on pc"
 G|test tests/platform.sh: image_env_write pc adds BOOT_DIR + PLATFORM, pi does not|builder/lib.sh|if [ "${PLATFORM:-pi}" = pc ]; then
-G|test tests/platform.sh: pc_binaries_held pc dies on source/missing, pi not checked|builder/lib.sh|[ "${PLATFORM:-pi}" = pc ] || return 0
 G|dies: host arch != UNAME_M|builder/lib.sh|[ "$a" = "$UNAME_M" ] || die "host arch is $a, expected $UNAME_M (native $ARCH runner required)"
 G|dies: guest dpkg arch != ARCH|builder/lib.sh|[ "$arch" = "$ARCH" ] || die "guest dpkg arch is '$arch', expected $ARCH"
+I|the sources rule: a KEY=value loader binds the file's keys as themselves (D names)|builder/lib.sh|printf -v "$key" '%s' "$val"
+I|the sources rule: a KEY=value loader binds the file's keys as themselves (D names)|builder/lib.sh|export "${key?}"
+I|test tests/platform.sh: image_env_write == golden (pi-defaults, pi-set); the heredoc writes the keys by name|builder/lib.sh|cat > "$f" <<EOF␤VARIANT=$VARIANT␤BOOTSTRAP_GUI=${BOOTSTRAP_GUI:-}␤WIFI_MODE=${WIFI_MODE:-ap}␤EXPOSE_SCOPE=${EXPOSE_SCOPE:-none}␤PROXY_MODE=${PROXY_MODE:-none}␤SSH_ENABLE=${SSH_ENABLE:-off}␤OPERATOR_USER=$OPERATOR_USER␤OPERATOR_PASSWORD=$OPERATOR_PASSWORD␤LHPC_RESOLVED_SHA=$LHPC_SHA␤EXPECTED_LHPC_SHA=${EXPECTED_LHPC_SHA:-}␤WORKFLOW_RUN_ID=${WORKFLOW_RUN_ID:-}␤IMAGE_BUILD_COMMIT=${IMAGE_BUILD_COMMIT:-}␤BASE_URL=$BASE_URL␤BASE_SHA256=$BASE_SHA256␤CONSOLE_PORT=${CONSOLE_PORT:-8443}␤EOF
+I|none: a message naming the key, no decision|builder/lib.sh|*) die "unknown PLATFORM '$p' (expected pi or pc)" ;;
+I|test tests/platform.sh: base_fetch, a 64-hex BASE_SHA512 dies by its length|builder/lib.sh|[[ "${BASE_SHA512:-}" =~ ^[0-9a-f]{128}$ ]] || die "BASE_SHA512 is not 128 hex digits: '${BASE_SHA512:-}'"
+I|none: a message naming the key, no decision|builder/lib.sh|*) die "unknown PLATFORM '${PLATFORM:-}'" ;;
+I|none: a message naming the key, no decision|builder/lib.sh|*) die "unknown PLATFORM '$p'" ;;
+I|test tests/platform.sh: image_env_write pc = golden + BOOT_DIR + PLATFORM=pc|builder/lib.sh|printf 'BOOT_DIR=%s\nPLATFORM=pc\n' "$BOOT_DIR" >> "$f"
+S|none: a UTC timestamp for log lines (log/warn/die), no variant value, reviewed|builder/lib.sh|_ts() { date -u +'%Y-%m-%dT%H:%M:%SZ'; }
+S|none: a ::group:: marker on stderr for the CI log, no variant value, reviewed|builder/lib.sh|group_begin() { printf '::group::%s\n' "$*" >&2 2>/dev/null || true; log "$*"; }
+I|fsck_checked: rc = e2fsck -pf's exit on the platform root partition; read by the case :23-26 (0-2 ok, else -y, else dies)|builder/lib.sh|e2fsck -pf "$dev" || rc=$?
+G|dies: e2fsck could not correct the partition (exit > 2 after -y)|builder/lib.sh|case "$rc" in
+I|fsck_checked returns 0 on e2fsck exit 0-2 (clean or corrected), no variant value|builder/lib.sh|0|1|2) return 0 ;;
+I|fsck_checked: rc = e2fsck -y's exit after -pf failed; read by :26 (0-2 ok, else dies)|builder/lib.sh|*) rc=0; e2fsck -y "$dev" || rc=$?
+I|fsck_checked returns 0 on e2fsck -y exit 0-2, else dies; no variant value|builder/lib.sh|case "$rc" in 0|1|2) return 0 ;; *) die "e2fsck could not correct $dev (exit $rc)" ;; esac ;;
+X|none: value use (free bytes at a path), reviewed; read by require_free :40-42 (dies when short)|builder/lib.sh|free_bytes() { df -PB1 "${1:-.}" | awk 'NR==2{print $4}'; }
+S|none: a disk report log line, reviewed|builder/lib.sh|log "disk @ ${where}: $(df -h "$where" | awk 'NR==2{print $4" free / "$2" total ("$5" used)"}')"
+I|have = free bytes at the target; read by G lib.sh:42 (dies when short)|builder/lib.sh|have="$(free_bytes "$where")"
+G|none: a disk budget log line, reviewed|builder/lib.sh|log "disk-budget @ ${where}: need $(numfmt --to=iec "$need" 2>/dev/null || echo "$need"), have $(numfmt --to=iec "$have" 2>/dev/null || echo "$have")"
+G|dies: insufficient disk for the step (require_free)|builder/lib.sh|[ "$have" -ge "$need" ] || die "insufficient disk on ${where}: need ${need}, have ${have}"
+G|dies: env file not found (load_env)|builder/lib.sh|[ -f "$file" ] || die "env file not found: $file"
+I|load_env reads the env file line by line; the sources rule binds its keys (D names); tests static.sh, provision-gates.sh, stackweb.sh load real env files|builder/lib.sh|while IFS= read -r line || [ -n "$line" ]; do
+I|load_env: strips a CR from the line, no variant value|builder/lib.sh|line="${line%$'\r'}"
+I|load_env: skips blank and comment lines, no variant value|builder/lib.sh|case "$line" in ''|'#'*) continue ;; esac
+G|dies: malformed env line (load_env)|builder/lib.sh|case "$line" in *'='*) : ;; *) die "malformed env line in $file: $line" ;; esac
+I|load_env: key and val of a KEY=value line; the sources rule binds the key as itself (D names)|builder/lib.sh|key="${line%%=*}"; val="${line#*=}"
+G|dies: env key not a shell name (load_env :56-58)|builder/lib.sh|case "$key" in
+G|dies: env key not a shell name (load_env :56-58)|builder/lib.sh|[A-Z_][A-Z0-9_]*) : ;;
+I|load_env: strips an inline comment from val, no variant value|builder/lib.sh|case "$val" in *" #"*) val="${val%% #*}" ;; esac   # strip inline comment (space + #)
+I|load_env: right-trims val, no variant value|builder/lib.sh|val="${val%"${val##*[![:space:]]}"}"               # rtrim
+I|cleanup_image: rc = the exit status the EXIT trap saw, returned unchanged at :77|builder/lib.sh|local rc=$?
+I|cleanup_image: set +e so every cleanup step runs, no variant value|builder/lib.sh|set +e
+G|none: cleanup_image unmounts the boot mount if mounted, best effort, no variant value, reviewed|builder/lib.sh|[ -n "$MNT_BOOT" ] && mountpoint -q "$MNT_BOOT" && umount -R "$MNT_BOOT" 2>/dev/null
+S|none: cleanup_image unmounts the root mount if mounted, best effort, reviewed|builder/lib.sh|[ -n "$MNT_ROOT" ] && mountpoint -q "$MNT_ROOT" && umount -R "$MNT_ROOT" 2>/dev/null
+G|none: cleanup_image detaches the loop device if attached, best effort, reviewed|builder/lib.sh|[ -n "$LOOPDEV" ] && losetup "$LOOPDEV" >/dev/null 2>&1 && losetup -d "$LOOPDEV" 2>/dev/null
+I|cleanup_image returns the trap's rc unchanged, no variant value|builder/lib.sh|return $rc
+I|LOOPDEV = the loop device of the image (dies if losetup fails); test tests/detach.sh attaches and detaches it|builder/lib.sh|LOOPDEV="$(losetup --find --show --partscan "$img")" || die "losetup failed for $img"
+S|none: waits for udev partition nodes, reviewed|builder/lib.sh|udevadm settle 2>/dev/null || sleep 1
+I|dies: the platform root partition node did not appear (attach_loop); test tests/platform.sh: platform_load ROOT_PART per platform|builder/lib.sh|[ -b "${LOOPDEV}p${ROOT_PART}" ] || die "partition ${LOOPDEV}p${ROOT_PART} did not appear"
+S|test tests/platform.sh: platform_load ROOT_PART per platform (pi 2, pc 1); mount dies on failure|builder/lib.sh|mount "${LOOPDEV}p${ROOT_PART}" "$root" || die "mount p${ROOT_PART} failed"
+S|none: path only (MNT_BOOT = root + BOOT_DIR from platform_load), reviewed|builder/lib.sh|mkdir -p "$MNT_BOOT"
+G|test tests/platform.sh: platform_load BOOT_PART + BOOT_DIR per platform; mount dies on failure|builder/lib.sh|mount "${LOOPDEV}p${BOOT_PART}" "$MNT_BOOT" || die "mount p${BOOT_PART} (boot) failed"
+G|test tests/detach.sh: strict detach, injected failures stop before sfdisk/truncate|builder/lib.sh|if [ -n "$MNT_BOOT" ] && mountpoint -q "$MNT_BOOT"; then
+G|test tests/detach.sh: strict detach, injected failures stop before sfdisk/truncate|builder/lib.sh|umount -R "$MNT_BOOT" || die "detach: umount failed for boot mount $MNT_BOOT"
+G|dies: detach, the boot mount still a mountpoint after umount|builder/lib.sh|[ -n "$MNT_BOOT" ] && mountpoint -q "$MNT_BOOT" && die "detach: $MNT_BOOT still a mountpoint after umount"
+G|test tests/detach.sh: strict detach, injected failures stop before sfdisk/truncate|builder/lib.sh|if [ -n "$LOOPDEV" ]; then
+G|test tests/detach.sh: strict detach, injected failures stop before sfdisk/truncate|builder/lib.sh|losetup -d "$LOOPDEV" || die "detach: losetup -d failed for $LOOPDEV"
+S|test tests/detach.sh: a briefly-lingering device is waited out, not fatal (10 s loop)|builder/lib.sh|for _ in $(seq 1 50); do
+I|detach_image leaves the wait loop once the loop device is gone; test tests/detach.sh: lingering device waited out|builder/lib.sh|losetup "$LOOPDEV" >/dev/null 2>&1 || break
+G|dies: detach, the loop device still attached 10 s after losetup -d|builder/lib.sh|losetup "$LOOPDEV" >/dev/null 2>&1       && die "detach: $LOOPDEV still attached 10s after losetup -d"
+I|base_fetch pi: BASE_URL + BASE_SHA256 from resolve-base.sh for BASE_STREAM; :175 verifies the sha256, X BASE_STREAM :? dies|builder/lib.sh|read -r BASE_URL BASE_SHA256 < <("${BASH_SOURCE[0]%/*}/resolve-base.sh" "$BASE_STREAM")
+S|none: value use (downloads the pi base from BASE_URL), reviewed; :175 dies unless the sha256 matches|builder/lib.sh|curl -fL --retry 3 --retry-delay 5 -o "$dl" "$BASE_URL"
+G|dies: base sha256 verification failed|builder/lib.sh|echo "$BASE_SHA256  $dl" | sha256sum -c - || die "base sha256 verification failed"
+S|none: path only (the verified pi base unpacked to the image), reviewed|builder/lib.sh|xz -dc "$dl" > "$img" ;;
+S|none: value use (downloads the pi base from BASE_URL), reviewed; :175 dies unless the sha256 matches|builder/lib.sh|curl -fL --retry 3 --retry-delay 5 -o "$dl" "$BASE_URL"
+G|test tests/platform.sh: base_fetch pc, the pinned sha512 decides|builder/lib.sh|echo "$BASE_SHA512  $dl" | sha512sum -c - || die "base sha512 verification failed"
+I|test tests/platform.sh: base_fetch pc, BASE_SHA256 = the verified download|builder/lib.sh|BASE_SHA256="$(sha256sum "$dl" | cut -d' ' -f1)"
+S|test tests/platform.sh: base_fetch pc, true sha512 verified, raw written|builder/lib.sh|qemu-img convert -O raw "$dl" "$img" ;;
+S|none: path only (the download removed), reviewed|builder/lib.sh|rm -f "$dl"
+I|test tests/platform.sh: gpt_fix sgdisk -e on pc, nothing on pi|builder/lib.sh|[ "$PTABLE" = gpt ] || return 0
+G|test tests/platform.sh: gpt_fix sgdisk -e on pc, nothing on pi|builder/lib.sh|sgdisk -e "$1" >/dev/null || die "sgdisk -e failed on $1"
+I|root_locked: f = root's /etc/shadow field; read by :205 and the case :210-212; test tests/seal-asserts.sh: root_locked|builder/lib.sh|f="$(awk -F: '$1=="root"{print $2}' "$sh")"
+G|test tests/seal-asserts.sh: root_locked, root has no password login on every variant|builder/lib.sh|if [ -z "$f" ]; then
+S|test tests/seal-asserts.sh: root_locked locks an empty field to ! (dies if the write fails)|builder/lib.sh|awk -F: -v OFS=: '$1=="root" && $2==""{$2="!"} {print}' "$sh" > "$sh.lhpc-new"       && cat "$sh.lhpc-new" > "$sh" && rm -f "$sh.lhpc-new" || die "seal failed: could not lock root in /etc/shadow"
+I|root_locked: f = root's /etc/shadow field; read by :205 and the case :210-212; test tests/seal-asserts.sh: root_locked|builder/lib.sh|f="$(awk -F: '$1=="root"{print $2}' "$sh")"
+G|test tests/seal-asserts.sh: root_locked, field must start with ! or * (else dies)|builder/lib.sh|case "$f" in
+G|test tests/seal-asserts.sh: root_locked, field must start with ! or * (else dies)|builder/lib.sh|'!'*|'*'*) log "assert OK: root has no password login (shadow field starts with ${f:0:1})" ;;
+G|test tests/seal-asserts.sh: cloud_init_off (pc), dies on instance state|builder/lib.sh|[ ! -e "$d" ] && [ ! -L "$d" ] || die "seal failed: cloud-init state present at ${d#"$1"}"
+S|test tests/seal-asserts.sh: root_by_uuid (pc), every linux line's root= by UUID or PARTUUID (dies else)|builder/lib.sh|awk '$1=="linux"{n++; r=0; for(i=2;i<=NF;i++) if($i ~ /^root=/){r++; if($i !~ /^root=(UUID|PARTUUID)=./) bad++}␤       if(!r) bad++} END{exit !(n>0 && !bad)}' "$1/boot/grub/grub.cfg"     || die "seal failed: every linux line of /boot/grub/grub.cfg must name root=UUID= or root=PARTUUID="
+S|test tests/seal-asserts.sh: root_by_uuid (pc), the fstab / line by UUID or PARTUUID (dies else)|builder/lib.sh|awk '$1 !~ /^#/ && $2=="/"{n++; if($1 !~ /^(UUID|PARTUUID)=./) bad++} END{exit !(n>0 && !bad)}' "$1/etc/fstab"     || die "seal failed: the / line of /etc/fstab must name UUID= or PARTUUID="
+G|test tests/seal-asserts.sh: net_default_on (pc), netplan default present|builder/lib.sh|[ -f "$f" ] || die "seal failed: /etc/netplan/90-lhpc-default.yaml missing"
+G|test tests/seal-asserts.sh: net_default_on (pc), mode 0600|builder/lib.sh|[ "$(stat -c %a "$f")" = 600 ] || die "seal failed: /etc/netplan/90-lhpc-default.yaml must be mode 0600"
+G|test tests/seal-asserts.sh: net_default_on (pc), dhcp4: true|builder/lib.sh|grep -q 'dhcp4: true' "$f" || die "seal failed: /etc/netplan/90-lhpc-default.yaml names no 'dhcp4: true'"
+I|wait_online_ok: l = the wait-online unit's link target; read by the case :254-257; test tests/seal-asserts.sh: wait_online_ok|builder/lib.sh|l="$(readlink "$u" 2>/dev/null || true)"
+G|test tests/seal-asserts.sh: wait_online_ok, pc drop-in byte for byte (dies if it differs)|builder/lib.sh|cmp -s "$3" "$d" || die "seal failed: ${d#"$1"} differs from builder/pc/wait-online-any.conf" ;;
+I|test tests/platform.sh: pc_binaries_held pc dies on source/missing, pi not checked|builder/lib.sh|[ "${PLATFORM:-pi}" = pc ] || return 0
+I|pc_binaries_held: line = the component report row of a pc binary; read by :301-302; test tests/platform.sh: pc_binaries_held|builder/lib.sh|line="$({ awk -v id="$id" '$1 == id' "$log" || true; } | head -1)"
+G|test tests/platform.sh: pc_binaries_held pc dies on missing|builder/lib.sh|[ -n "$line" ] || die "pc: $id is missing from $log"
+G|test tests/platform.sh: pc_binaries_held pc dies on source build (built_from + pin fields)|builder/lib.sh|[[ "$line " =~ \ built_from=[0-9a-f]{12}\  && "$line " =~ \ pin=[^\ ]+\  ]]       || die "pc: $id is not installed from a prebuilt binary: $line"
+I|assert_guest_arch: arch = the guest's dpkg architecture; read by G lib.sh:318 (dies unless ARCH)|builder/lib.sh|arch="$(chroot "$root" dpkg --print-architecture 2>/dev/null || true)"
 G|test tests/provision-gates.sh: is_headless per variant (lite, desktop, pc-headless)|builder/provision.sh|is_headless() { [ -z "${BOOTSTRAP_GUI:-}" ]; }
-G|test tests/provision-gates.sh: dryrun_gate rc=0 passes per variant|builder/provision.sh|[ "$rc" -eq 0 ] && return 0
 G|test tests/provision-gates.sh: dryrun_gate headless dies on any nonzero|builder/provision.sh|if is_headless; then
 G|test tests/provision-gates.sh: dryrun_gate desktop tolerates only rc 6|builder/provision.sh|elif [ "$rc" -eq 6 ]; then
-G|test tests/provision-gates.sh: gui_leak_gate dies on headless only|builder/provision.sh|is_headless || return 0
 X|dies: VARIANT/OPERATOR_USER/OPERATOR_PASSWORD/LHPC_RESOLVED_SHA :?|builder/provision.sh|: "${VARIANT:?}"; : "${OPERATOR_USER:?}"; : "${OPERATOR_PASSWORD:?}"; : "${LHPC_RESOLVED_SHA:?}"
 X|none: value use, reviewed|builder/provision.sh|BOOTSTRAP_GUI="${BOOTSTRAP_GUI:-}"
 G|none: value use, reviewed|builder/provision.sh|if id pi >/dev/null 2>&1 && [ "$OPERATOR_USER" != pi ]; then
@@ -107,7 +354,6 @@ G|none: value use, reviewed|builder/provision.sh|loginctl terminate-user pi 2>/d
 G|none: value use, reviewed|builder/provision.sh|pkill -KILL -u pi 2>/dev/null || true
 G|none: value use, reviewed|builder/provision.sh|userdel -rf pi 2>/dev/null || say "userdel pi returned nonzero (continuing)"
 G|OPEN: pc without the flag dies in ci-assert P1; lite/desktop wrong flag not caught|builder/provision.sh|[ "$VARIANT" = "lite" ] || NETFLAG="--no-network-controls"
-G|test tests/provision-gates.sh: dryrun_gate per variant, call site after the dry-run|builder/provision.sh|bash "$BOOT" --dry-run $NETFLAG > /var/log/bootstrap-dryrun.log 2>&1 || dry_rc=$?
 G|none: value use, reviewed|builder/provision.sh|[ "$dry_rc" -eq 0 ] || cat /var/log/bootstrap-dryrun.log
 S|test tests/static.sh: BOOTSTRAP_GUI per variant env (lite, desktop, pc-headless)|builder/provision.sh|bash "$BOOT" --spi-mode soft-cs --operator-user "$OPERATOR_USER" --no-swapfile $BOOTSTRAP_GUI $NETFLAG
 G|OPEN: desktop skip dies in ci-assert CA check, pc in P2; lite entering not caught|builder/provision.sh|if [ "$VARIANT" = "desktop" ]; then
@@ -117,59 +363,6 @@ S|none: value use, reviewed|builder/provision.sh|sed -i "s#^wallpaper=.*#wallpap
 G|dies: wallpaper line not applied|builder/provision.sh|grep -q "^wallpaper=$WALL\$" "$WP" || die "wallpaper line not applied to $WP"
 G|dies: self-hosted README missing|builder/provision.sh|[ -f "$README" ] || die "self-hosted README not found at $README — refusing to ship a launcher that opens nothing"
 G|dies: lhpc-slim nonzero after mutating|builder/provision.sh|/usr/local/sbin/lhpc-slim "$VARIANT" || die "image slimming failed after it began mutating — see /var/log/lhpc-slim.log"
-L|per-variant loop|builder/prune-releases.py|REQUIRED = ("loraham-lhpc-lite.img.xz", "loraham-lhpc-desktop.img.xz", "loraham-lhpc-lite.img.xz.sha256", "loraham-lhpc-desktop.img.xz.sha256", "provenance-lite.json", "provenance-desktop.json", "components-lite.txt", "components-desktop.txt", "packages-lite.txt", "packages-desktop.txt", "SHA256SUMS", "signature.txt")
-G|dies: base dpkg arch != ARCH|builder/resolve-base.sh|[ "$guest_arch" = "$ARCH" ] || die "base dpkg arch='$guest_arch', expected $ARCH"
-G|test tests/seal-asserts.sh: seal.sh (d4) dispatch per PLATFORM (pi, unset, pc)|builder/seal.sh|if [ "${PLATFORM:-pi}" = pc ]; then
-X|test tests/seal-asserts.sh: seal.sh (d4) dispatch, wait_online_ok:pi or :pc|builder/seal.sh|wait_online_ok "$ROOT" "${PLATFORM:-pi}" "$_here/pc/wait-online-any.conf"
-S|none: value use, reviewed|builder/shrink.sh|command -v zerofree >/dev/null 2>&1 && zerofree "$P" || warn "zerofree unavailable — skipping"
-S|test tests/gpt-shrink.sh: shrink.sh on the pc disk, p1 geometry + sgdisk -v|builder/shrink.sh|p_start="$(partx -g -o START -s -n "$ROOT_PART" "$IMG" | tr -d ' ')"
-X|test tests/gpt-shrink.sh: p1 ends 33 sectors before the disk end|builder/shrink.sh|new_end_sector=$(( p_start + new_size_sectors - 1 ))
-S|none: value use, reviewed|builder/shrink.sh|command -v zerofree >/dev/null 2>&1 && zerofree "${LOOPDEV}p${ROOT_PART}" || warn "zerofree unavailable — skipping"
-G|dies: root fs type not ext4 after shrink|builder/shrink.sh|[ "$blkid_type" = "ext4" ] || die "p${ROOT_PART} fs type is '$blkid_type', expected ext4 after shrink"
-G|dies: boot fs type not vfat|builder/shrink.sh|case "$boot_type" in vfat|msdos) : ;; *) die "p${BOOT_PART} fs type is '$boot_type', expected vfat" ;; esac
-G|test tests/gpt-shrink.sh: pc backup GPT tail, sgdisk -v no problems|builder/shrink.sh|gpt_tail=0; [ "$PTABLE" = gpt ] && gpt_tail=33
-X|test tests/gpt-shrink.sh: p1 ends 33 sectors before the disk end|builder/shrink.sh|final_sectors=$(( new_end_sector + 1 + gpt_tail ))
-L|per-variant loop|builder/signature.py|for v in ("lite", "desktop"):
-G|none: value use, reviewed|builder/signature.py|if not os.path.exists(os.path.join(d, f"loraham-lhpc-{v}.img.xz")):
-G|dies: image present without provenance json exits FATAL|builder/signature.py|if not os.path.exists(p):
-G|dies: missing provenance field exits FATAL|builder/signature.py|missing = [f for f in REQUIRED if not j.get(f)]
-G|dies: missing provenance field exits FATAL|builder/signature.py|if missing:
-L|dies: VARIANT :? usage|builder/slim.sh|VARIANT="${1:?usage: slim.sh <lite|desktop>}"
-G|OPEN: non-desktop no-op gate; no test runs slim.sh|builder/slim.sh|if [ "$VARIANT" != "desktop" ]; then
-G|none: value use, reviewed|builder/slim.sh|case "$variant" in ''|'#'*) continue ;; esac
-G|OPEN: list-entry variant filter; no test runs slim.sh|builder/slim.sh|[ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continue
-X|test tests/parser.sh: boot dir from image.env (config read from BOOT_DIR)|overlay/usr/local/sbin/lhpc-firstboot|BOOTCFG="${BOOT_DIR:-/boot/firmware}/lhpc-config.txt"
-G|test tests/resume.sh: AP handback only for WIFI_MODE=ap, not in CI|overlay/usr/local/sbin/lhpc-firstboot|if [ "${WIFI_MODE:-}" = "ap" ] && [ "$CI" != "1" ]; then
-S|test tests/resume.sh: unredacted config is redacted on recovery|overlay/usr/local/sbin/lhpc-firstboot|sed -i -E 's/^(\s*(PASSWORD|AP_PSK)\s*=).*/\1REDACTED/' "$BOOTCFG" 2>/dev/null || true
-S|dies: credential left after redaction fails firstboot|overlay/usr/local/sbin/lhpc-firstboot|grep -E '^\s*(PASSWORD|AP_PSK)\s*=' "$BOOTCFG" 2>/dev/null | grep -qv '=REDACTED$' &&       fail "boot config still holds a credential after redaction"
-X|dies: VARIANT/OPERATOR_USER :?|overlay/usr/local/sbin/lhpc-firstboot|: "${VARIANT:?}"; : "${OPERATOR_USER:?}"
-X|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|EXPOSE="$(ov EXPOSE_SCOPE "${EXPOSE_SCOPE:-none}")"
-G|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|d="$(dirname "$f")"; [ -d "$d" ] || mkdir -p "$d"
-G|OPEN: desktop skip dies in ci-assert, pc entering in P3; lite entering not caught|overlay/usr/local/sbin/lhpc-firstboot|[ "$VARIANT" = "desktop" ] || return 0
-G|OPEN: hostkeys SSH_ENABLE gate; no test (ci-assert checks only final sshd state)|overlay/usr/local/sbin/lhpc-firstboot|[ "${SSH_ENABLE:-off}" = "on" ] && return 0
-G|test tests/platform.sh: step_regdomain pc best-effort, pi demands raspi-config|overlay/usr/local/sbin/lhpc-firstboot|if [ "${PLATFORM:-pi}" = pc ]; then
-G|OPEN: pc wrong dies in ci-assert P4; desktop/lite --ip not asserted (resume stub)|overlay/usr/local/sbin/lhpc-firstboot|[ "$VARIANT" = "lite" ] && args+=(--ip "$AP_ADDR")
-G|dies: webserver init failure fails firstboot|overlay/usr/local/sbin/lhpc-firstboot|lhpc webserver init --confirm-recreate "${args[@]}" || fail "webserver init failed"
-G|OPEN: step_expose lite+ap gate run by no test; pc held only by ci-assert P5|overlay/usr/local/sbin/lhpc-firstboot|if [ "$VARIANT" != "lite" ] || [ "$EXPOSE" != "ap" ]; then
-G|test tests/stackweb.sh: configured page proxied per variant PROXY_MODE|overlay/usr/local/sbin/lhpc-firstboot|case "$PROXY_MODE" in
-G|test tests/stackweb.sh: lite (ap) proxies --mode lan no-auth|overlay/usr/local/sbin/lhpc-firstboot|ap)
-G|test tests/stackweb.sh: desktop, pc-headless (local) proxy --mode local|overlay/usr/local/sbin/lhpc-firstboot|local)
-G|OPEN: firewall --ap args by WIFI_MODE run by no test|overlay/usr/local/sbin/lhpc-firstboot|[ "${WIFI_MODE:-}" = "ap" ] && ap_args=(--ap on --ap-interface wlan0 --ap-cidr "$AP_CIDR")
-G|dies: firewall configure failure fails firstboot|overlay/usr/local/sbin/lhpc-firstboot|lhpc firewall --mode secure-default "${ap_args[@]}" --ssh-ports 22 --allow-endpoints ""     || fail "firewall configure failed"
-G|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|case "${PROXY_MODE:-none}" in
-G|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|ap)    say "firewall applied (secure-default; SSH global; stack UIs via proxy on the AP only)" ;;
-G|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|local) say "firewall applied (secure-default; SSH global; stack UIs via loopback proxies only)" ;;
-G|OPEN: desktop skip dies in ci-assert CA check; no test; others cosmetic no-op|overlay/usr/local/sbin/lhpc-firstboot|[ "$VARIANT" = "desktop" ] || return 0
-G|OPEN: step_sshd SSH_ENABLE gate; no test (ci-assert checks only final sshd state)|overlay/usr/local/sbin/lhpc-firstboot|if [ "${SSH_ENABLE:-off}" = "on" ]; then run_step sshd step_sshd; fi
-G|OPEN: lite skip dies in ci-assert cold AP, pc entering in P1; desktop entering silent|overlay/usr/local/sbin/lhpc-firstboot|if [ "$VARIANT" = "lite" ]; then
-G|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|say "step browser_ca"; step_browser_ca || say "browser CA trust not established (cosmetic; console still works)"
-G|OPEN: recovery SSH_ENABLE gate; no test runs lhpc-recovery|overlay/usr/local/sbin/lhpc-recovery|if [ "${SSH_ENABLE:-off}" != "on" ]; then
-G|test tests/recovery-ap.sh: WIFI_MODE gate (off exits, ap adds the profile)|overlay/usr/local/sbin/lhpc-recovery-ap|if [ "${WIFI_MODE:-}" != "ap" ]; then
-I|none: the installed lhpc path as a computed command word, no variant decision|builder/ci-assert.sh|as_op "$LHPC" status > /tmp/st.txt 2>&1 || true
-I|none: the installed lhpc path as a computed command word, no variant decision|builder/ci-assert.sh|out="$(as_op "$LHPC" stack start daemon --yes 2>&1 || true)"
-I|none: the installed lhpc path as a computed command word, no variant decision|builder/ci-assert.sh|as_op "$LHPC" status 2>&1 | grep -E '\[[a-z0-9_-]+\] .*\((running|degraded)\)' && fail "a stack is running"
-I|the sources rule: a KEY=value loader binds the file's keys as themselves (D names)|builder/lib.sh|printf -v "$key" '%s' "$val"
-I|the sources rule: a KEY=value loader binds the file's keys as themselves (D names)|builder/lib.sh|export "${key?}"
 I|none: the operator's PATH line written into .bashrc, no variant decision|builder/provision.sh|{ printf '%s\n' '# lhpc: ~/.local/bin for non-interactive ssh (ssh box lhpc status); must stay above the return below'                   'case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) [ -d "$HOME/.local/bin" ] && PATH="$HOME/.local/bin:$PATH" ;; esac'                   ''
 I|none: the installed lhpc path as a computed command word, no variant decision|builder/provision.sh|as_op "$LHPC_BIN" auto-install --yes || die "auto-install failed (mandatory stack failed/blocked)"
 I|none: the installed lhpc path as a computed command word, no variant decision|builder/provision.sh|as_op "$LHPC_BIN" auto-install --status > /var/log/auto-install-status.log 2>&1 || true
@@ -179,23 +372,345 @@ I|none: the installed lhpc path as a computed command word, no variant decision|
 I|none: the installed lhpc path as a computed command word, no variant decision|builder/provision.sh|as_op env VARIANT="$VARIANT" EXPECTED_LHPC_SHA="${EXPECTED_LHPC_SHA:-}"   COMPOSITION_REPORT="$COMP_JSON"   "$LHPC_PY" /usr/local/sbin/lhpc-check-composition || comp_rc=$?
 I|none: the installed lhpc path as a computed command word, no variant decision|builder/provision.sh|LHPC_VER="$(as_op "$LHPC_BIN" --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo unknown)"
 I|the sources rule: a KEY=value loader binds the file's keys as themselves (D names)|builder/provision.sh|case "$key" in [A-Z_][A-Z0-9_]*) printf -v "$key" '%s' "$val"; export "${key?}" ;; esac
+S|none: a UTC timestamp for provision log lines (say/die), no variant value, reviewed|builder/provision.sh|ts() { date -u +'%Y-%m-%dT%H:%M:%SZ'; }
+I|test tests/provision-gates.sh: dryrun_gate rc=0 passes per variant|builder/provision.sh|[ "$rc" -eq 0 ] && return 0
+I|test tests/provision-gates.sh: gui_leak_gate dies on headless only|builder/provision.sh|is_headless || return 0
+I|leaked = the installed GUI packages of a headless variant; read by G provision.sh:41; test tests/provision-gates.sh: gui_leak_gate dies on headless only|builder/provision.sh|leaked="$(dpkg -l | awk '$1=="ii"{print $2}' | grep -E '^(libgtk-3-0|libgtk-4-1|libwayland-client0|libwayland-server0|x11-common|xserver-xorg-core|libqt5gui5|libqt6gui6|python3-tk|lightdm)(:|$)' | tr '\n' ' ' || true)"
+G|test tests/provision-gates.sh: gui_leak_gate dies on headless only (lite gui DIED, pc-headless gui DIED, desktop gui PASS)|builder/provision.sh|[ -z "$leaked" ] || die "GUI packages present on headless $VARIANT: $leaked — GUI leaked into the closure"
+I|a DNS wait loop (break on the first resolve), no variant value; provision.sh:60 dies if DNS never comes|builder/provision.sh|for _ in $(seq 1 30); do getent hosts deb.debian.org >/dev/null 2>&1 && break; sleep 2; done
+I|a user-bus wait loop (break when the socket appears), no variant value; provision.sh:174 dies if it never appears|builder/provision.sh|for _ in $(seq 1 30); do [ -S "$XRD/bus" ] && break; sleep 1; done
+S|none: value use (as_op runs a command as OPERATOR_USER with its user bus), reviewed; OPERATOR_USER :? dies if unset|builder/provision.sh|runuser -u "$OPERATOR_USER" -- env -u INVOCATION_ID     HOME="/home/$OPERATOR_USER" USER="$OPERATOR_USER" LOGNAME="$OPERATOR_USER"     XDG_RUNTIME_DIR="$XRD" DBUS_SESSION_BUS_ADDRESS="unix:path=$XRD/bus"     PATH="/home/$OPERATOR_USER/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"     "$@"
+I|test tests/provision-gates.sh: dryrun_gate per variant, call site after the dry-run|builder/provision.sh|bash "$BOOT" --dry-run $NETFLAG > /var/log/bootstrap-dryrun.log 2>&1 || dry_rc=$?
+G|dies: composition check nonzero fails provisioning (lhpc-check-composition rows per variant)|builder/provision.sh|[ "$comp_rc" -eq 0 ] || die "composition check failed (rc $comp_rc)"
+S|effect of G provision.sh:321 (desktop): ini_set's parent dir; desktop-only, ci-assert.sh:85 (P3) catches desktop files on pc|builder/provision.sh|mkdir -p "$(dirname "$f")"
+G|effect of G provision.sh:321 (desktop): ini_set creates the ini file with its section; same holder as that G row|builder/provision.sh|[ -f "$f" ] || printf '[%s]\n' "$sec" > "$f"
+G|effect of G provision.sh:321 (desktop): ini_set adds a missing section; same holder as that G row|builder/provision.sh|grep -q "^\[$sec\]" "$f" || printf '\n[%s]\n' "$sec" >> "$f"
+I|ka = the ini key with / escaped for a sed address (mimetype keys); used only by ini_set's sed lines :315-316|builder/provision.sh|local ka="${k//\//\\/}"
+G|effect of G provision.sh:321 (desktop): ini_set probes the key within its section; same holder as that G row|builder/provision.sh|if sed -n "/^\[$sec\]/,/^\[/{/^$ka=/p}" "$f" | grep -q .; then
+S|effect of G provision.sh:321 (desktop): ini_set replaces the key in its section; same holder as that G row|builder/provision.sh|sed -i "/^\[$sec\]/,/^\[/{s|^$k=.*|$k=$v|}" "$f"
+S|effect of G provision.sh:321 (desktop): ini_set appends the key to its section; same holder as that G row|builder/provision.sh|sed -i "/^\[$sec\]/a $k=$v" "$f"
+S|read back by builder/ci-assert.sh:73 (P2 pc: python3-markdown libnss3-tools not installed); effect of G provision.sh:321 (desktop)|builder/provision.sh|apt-get install -y --no-install-recommends python3-markdown libnss3-tools     || die "desktop packages (python3-markdown libnss3-tools) failed to install"
+I|update-desktop-database after the desktop apt install (failure ignored); effect of G provision.sh:321 (desktop), no variant value|builder/provision.sh|command -v update-desktop-database >/dev/null 2>&1 &&     update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+S|effect of G provision.sh:321 (desktop): the operator's Desktop dir; OPEN on that G row (lite entering not caught)|builder/provision.sh|DESK="/home/$OPERATOR_USER/Desktop"; mkdir -p "$DESK"
+S|effect of G provision.sh:321 (desktop): the WebGUI launcher; OPEN on that G row (lite entering not caught)|builder/provision.sh|cat > "$DESK/lhpc-webgui.desktop" <<EOF␤[Desktop Entry]␤Type=Application␤Name=LHPC WebGUI␤Comment=LoRaHAM Pi Control web console␤Exec=xdg-open https://127.0.0.1:${CONSOLE_PORT:-8443}␤Icon=network-server␤Terminal=false␤Categories=Network;␤EOF
+S|effect of G provision.sh:321 (desktop): the README launcher; OPEN on that G row (lite entering not caught)|builder/provision.sh|cat > "$DESK/lhpc-readme.desktop" <<EOF␤[Desktop Entry]␤Type=Application␤Name=README␤Comment=LoRaHAM Pi Control README␤Exec=mdview $README␤Icon=text-x-generic␤Terminal=false␤Categories=Documentation;␤EOF
+S|effect of G provision.sh:321 (desktop): launcher modes; OPEN on that G row (lite entering not caught)|builder/provision.sh|chmod 0755 "$DESK"/lhpc-webgui.desktop "$DESK"/lhpc-readme.desktop
+S|effect of G provision.sh:321 (desktop): ownership of the files this block made; OPEN on that G row|builder/provision.sh|chown -R "$OPERATOR_USER:$OPERATOR_USER" "$DESK" "/home/$OPERATOR_USER/.config/libfm"
+S|effect of G provision.sh:321 (desktop): ownership of the files this block made; OPEN on that G row|builder/provision.sh|chown "$OPERATOR_USER:$OPERATOR_USER" "/home/$OPERATOR_USER/.config"                                         "/home/$OPERATOR_USER/.config/mimeapps.list"
+L|per-variant loop|builder/prune-releases.py|REQUIRED = ("loraham-lhpc-lite.img.xz", "loraham-lhpc-desktop.img.xz", "loraham-lhpc-lite.img.xz.sha256", "loraham-lhpc-desktop.img.xz.sha256", "provenance-lite.json", "provenance-desktop.json", "components-lite.txt", "components-desktop.txt", "packages-lite.txt", "packages-desktop.txt", "SHA256SUMS", "signature.txt")
+G|dies: base dpkg arch != ARCH|builder/resolve-base.sh|[ "$guest_arch" = "$ARCH" ] || die "base dpkg arch='$guest_arch', expected $ARCH"
+I|dies: the platform's boot file missing from the base (BOOT_DIR + BOOT_FILE from platform_load)|builder/resolve-base.sh|[ -f "$root$BOOT_DIR/$BOOT_FILE" ] || die "expected boot layout missing: $BOOT_DIR/$BOOT_FILE"
+G|test tests/seal-asserts.sh: seal.sh (d4) dispatch per PLATFORM (pi, unset, pc)|builder/seal.sh|if [ "${PLATFORM:-pi}" = pc ]; then
+X|test tests/seal-asserts.sh: seal.sh (d4) dispatch, wait_online_ok:pi or :pc|builder/seal.sh|wait_online_ok "$ROOT" "${PLATFORM:-pi}" "$_here/pc/wait-online-any.conf"
+S|none: value use, reviewed|builder/shrink.sh|command -v zerofree >/dev/null 2>&1 && zerofree "${LOOPDEV}p${ROOT_PART}" || warn "zerofree unavailable — skipping"
+G|dies: root fs type not ext4 after shrink|builder/shrink.sh|[ "$blkid_type" = "ext4" ] || die "p${ROOT_PART} fs type is '$blkid_type', expected ext4 after shrink"
+G|dies: boot fs type not vfat|builder/shrink.sh|case "$boot_type" in vfat|msdos) : ;; *) die "p${BOOT_PART} fs type is '$boot_type', expected vfat" ;; esac
+G|test tests/gpt-shrink.sh: pc backup GPT tail, sgdisk -v no problems|builder/shrink.sh|gpt_tail=0; [ "$PTABLE" = gpt ] && gpt_tail=33
+G|none: value use, reviewed|builder/shrink.sh|command -v zerofree >/dev/null 2>&1 && zerofree "$P" || warn "zerofree unavailable — skipping"
+S|test tests/gpt-shrink.sh: shrink.sh on the pc disk, p1 geometry + sgdisk -v (P = the platform root partition)|builder/shrink.sh|resize2fs -M "$P"
+I|blk_count of the platform root fs (dumpe2fs); G shrink.sh:31 dies if empty; test tests/gpt-shrink.sh: p1 geometry|builder/shrink.sh|blk_count="$(dumpe2fs -h "$P" 2>/dev/null | awk -F: '/Block count/{gsub(/ /,"",$2);print $2}')"
+I|blk_size of the platform root fs (dumpe2fs); G shrink.sh:31 dies if empty; test tests/gpt-shrink.sh: p1 geometry|builder/shrink.sh|blk_size="$(dumpe2fs -h "$P" 2>/dev/null | awk -F: '/Block size/{gsub(/ /,"",$2);print $2}')"
+G|dies: could not read fs geometry|builder/shrink.sh|[ -n "$blk_count" ] && [ -n "$blk_size" ] || die "could not read fs geometry"
+I|fs_bytes = minimised fs size, sizes the new partition; test tests/gpt-shrink.sh: p1 geometry + sgdisk -v|builder/shrink.sh|fs_bytes=$(( blk_count * blk_size ))
+I|test tests/gpt-shrink.sh: shrink.sh on the pc disk, p1 geometry + sgdisk -v|builder/shrink.sh|p_start="$(partx -g -o START -s -n "$ROOT_PART" "$IMG" | tr -d ' ')"
+I|new_bytes = fs size + margin; test tests/gpt-shrink.sh: p1 geometry + sgdisk -v|builder/shrink.sh|new_bytes=$(( fs_bytes + MARGIN_MB*1024*1024 ))
+I|new_bytes aligned to 4 MiB; test tests/gpt-shrink.sh: p1 geometry + sgdisk -v|builder/shrink.sh|new_bytes=$(( (new_bytes + align - 1) / align * align ))
+I|new_size_sectors of the root partition; test tests/gpt-shrink.sh: p1 geometry + sgdisk -v|builder/shrink.sh|new_size_sectors=$(( new_bytes / sec ))
+I|test tests/gpt-shrink.sh: p1 ends 33 sectors before the disk end|builder/shrink.sh|new_end_sector=$(( p_start + new_size_sectors - 1 ))
+S|test tests/gpt-shrink.sh: shrink.sh on the pc disk, p1 geometry + sgdisk -v (sfdisk sets p<ROOT_PART>)|builder/shrink.sh|printf '%s,%s\n' "$p_start" "$new_size_sectors" | sfdisk --no-reread -f -N "$ROOT_PART" "$IMG"
+S|test tests/gpt-shrink.sh: shrink.sh on the pc disk, p1 geometry + sgdisk -v|builder/shrink.sh|resize2fs "${LOOPDEV}p${ROOT_PART}"
+I|f_blocks free blocks of the shipped root fs; G shrink.sh:70 dies if empty, :73 dies under 48 MiB free|builder/shrink.sh|f_blocks="$(dumpe2fs -h "${LOOPDEV}p${ROOT_PART}" 2>/dev/null | awk -F: '/Free blocks/{gsub(/ /,"",$2);print $2}')"
+I|f_bsize of the shipped root fs; G shrink.sh:70 dies if empty|builder/shrink.sh|f_bsize="$(dumpe2fs -h "${LOOPDEV}p${ROOT_PART}" 2>/dev/null | awk -F: '/Block size/{gsub(/ /,"",$2);print $2}')"
+G|dies: could not read post-grow fs geometry|builder/shrink.sh|[ -n "$f_blocks" ] && [ -n "$f_bsize" ] || die "could not read post-grow fs geometry"
+I|free_mb of the shipped root fs; read by G shrink.sh:73 (dies under 48 MiB)|builder/shrink.sh|free_mb=$(( f_blocks * f_bsize / 1024 / 1024 ))
+G|dies: shipped root fs under 48 MiB free|builder/shrink.sh|[ "$free_mb" -ge 48 ]   || die "only ${free_mb} MiB free in the shipped filesystem — recovery (host keys + AP profile) runs before expansion and needs real headroom"
+I|blkid_type of the platform root partition; read by G shrink.sh:77 (dies unless ext4)|builder/shrink.sh|blkid_type="$(blkid -o value -s TYPE "${LOOPDEV}p${ROOT_PART}" || true)"
+I|boot_type of the platform boot partition; read by G shrink.sh:79 (dies unless vfat/msdos)|builder/shrink.sh|boot_type="$(blkid -o value -s TYPE "${LOOPDEV}p${BOOT_PART}" || true)"
+I|test tests/gpt-shrink.sh: p1 ends 33 sectors before the disk end|builder/shrink.sh|final_sectors=$(( new_end_sector + 1 + gpt_tail ))
+X|test tests/gpt-shrink.sh: p1 ends 33 sectors before the disk end (image truncated to final_sectors)|builder/shrink.sh|truncate -s $(( final_sectors * sec )) "$IMG"
+L|per-variant loop|builder/signature.py|for v in ("lite", "desktop"):
+G|none: value use, reviewed|builder/signature.py|if not os.path.exists(os.path.join(d, f"loraham-lhpc-{v}.img.xz")):
+G|dies: image present without provenance json exits FATAL|builder/signature.py|if not os.path.exists(p):
+G|dies: missing provenance field exits FATAL|builder/signature.py|if missing:
+I|parts = one provenance signature part per present variant; read by :40 (dies if none) and :42|builder/signature.py|parts = []
+I|skips a variant with no image in this release (independent publish), no decision on its value|builder/signature.py|continue  # this variant is not in this release
+I|p = the variant's provenance json path; G signature.py exists check dies if missing|builder/signature.py|p = os.path.join(d, f"provenance-{v}.json")
+I|j = the variant's provenance json; invalid JSON exits FATAL (sys.exit str)|builder/signature.py|j = json.load(open(p))
+I|dies: missing provenance field exits FATAL|builder/signature.py|missing = [f for f in REQUIRED if not j.get(f)]
+I|parts.append: the variant's provenance fields into the signature string, no decision|builder/signature.py|parts.append( f"{v}:base={j['base_sha256']}:lhpc={j['lhpc_commit']}" f":pkgs={j['package_manifest_sha256']}:comp={j['component_report_sha256']}" f":build={j['image_build_commit']}" )
+G|dies: no image + provenance pair to sign (sys.exit str)|builder/signature.py|if not parts:
+I|sig = the sorted parts joined; hashed at :43|builder/signature.py|sig = ";".join(sorted(parts))
+S|read back by .github/workflows/build-images.yml:270 (rel/signature.txt) and :369 (refresh compares SIG)|builder/signature.py|print(hashlib.sha256(sig.encode()).hexdigest()[:16])
+L|dies: VARIANT :? usage|builder/slim.sh|VARIANT="${1:?usage: slim.sh <lite|desktop>}"
+G|OPEN: non-desktop no-op gate; no test runs slim.sh|builder/slim.sh|if [ "$VARIANT" != "desktop" ]; then
+S|none: a UTC timestamp for slim log lines, no variant value, reviewed|builder/slim.sh|ts()   { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
+G|none: a human size for the report, numfmt or bytes, value use, reviewed|builder/slim.sh|human() { numfmt --to=iec "$1" 2>/dev/null || printf '%s B' "$1"; }
+S|none: a log line to stdout + the slim log, reviewed; the log is read by build.sh:361-372 + the release (slim-report-desktop.txt)|builder/slim.sh|say()  { printf '[%s] slim: %s\n' "$(ts)" "$*" | tee -a "$LOG"; }
+S|none: a report row to stdout + the slim log, reviewed; read by the release (slim-report-desktop.txt)|builder/slim.sh|row()  { printf '%-46s %-9s %s\n' "$1" "$2" "$3" | tee -a "$LOG"; }
+I|WARNINGS counts warnings for the summary line :269, no variant value|builder/slim.sh|WARNINGS=$((WARNINGS + 1))
+S|read back by builder/build.sh:372 (slim WARNING lines become ::warning:: annotations)|builder/slim.sh|printf '[%s] slim WARNING: %s\n' "$(ts)" "$*" | tee -a "$LOG"
+S|none: the FATAL log line before exit 1 (build dies), reviewed|builder/slim.sh|printf '[%s] slim FATAL: %s\n' "$(ts)" "$*" | tee -a "$LOG"
+I|credit adds freed bytes to TOTAL_FREED for the summary :269, no variant value|builder/slim.sh|credit() { TOTAL_FREED=$((TOTAL_FREED + ${1:-0})); }
+S|none: value use (sums file sizes for the report), reviewed|builder/slim.sh|bytes_of() { find "$@" -type f -printf '%s\n' 2>/dev/null | awk '{t+=$1} END{printf "%d", t+0}'; }
+I|bytes_of_pkgs: k = a package's Installed-Size; summed for the report, no decision|builder/slim.sh|k="$(dpkg-query -W -f='${Installed-Size}' "$p" 2>/dev/null || echo 0)"
+I|bytes_of_pkgs: t = the running sum for the report, no decision|builder/slim.sh|t=$((t + ${k:-0}))
+S|none: value use (the package bytes for the report), reviewed|builder/slim.sh|printf '%d' $((t * 1024))
+I|slim's normal end (exit 0) after the desktop body; provision.sh dies on nonzero only|builder/slim.sh|exit 0
+I|no slim list: slim ends with nothing to do (exit 0); the list is installed by build.sh:161 on desktop; desktop w/o it dies at publish (slim report)|builder/slim.sh|[ -r "$LIST" ] || { say "no slim list at $LIST — nothing to do"; exit 0; }
+S|none: the slim report header to stdout + the slim log, reviewed|builder/slim.sh|printf '%-46s %-9s %s\n' "entry" "status" "detail" | tee -a "$LOG"
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): reads the slim list line by line (variant action targets)|builder/slim.sh|while read -r variant action targets; do
+I|none: value use, reviewed|builder/slim.sh|case "$variant" in ''|'#'*) continue ;; esac
+I|OPEN: list-entry variant filter; no test runs slim.sh|builder/slim.sh|[ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continue
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): an unknown action is skipped with a warning; warnings reach build.sh:372 annotations|builder/slim.sh|[ "$action" = "purge" ] || { warn "unknown action '$action' in $LIST — ignored"; continue; }
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): group = the package group of a list line, comment stripped and trimmed|builder/slim.sh|group="${targets%%#*}"; group="$(printf '%s' "$group" | xargs)"
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): skips a list line with no packages|builder/slim.sh|[ -n "$group" ] || continue
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): st = a package's dpkg status; read by G slim.sh:100|builder/slim.sh|st="$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null || true)"
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): collects packages not installed; the group is then skipped as STALE with a warning (nothing purged)|builder/slim.sh|[ "$st" = "installed" ] || missing="$missing $p"
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): a stale group is skipped with a warning (nothing purged)|builder/slim.sh|if [ -n "$missing" ]; then
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): skips a stale group (nothing purged)|builder/slim.sh|continue
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): sim_out, sim_rc = the purge simulation; read by :112 (skip on failure) and :118-119|builder/slim.sh|if sim_out="$(apt-get -s purge $group </dev/null 2>&1)"; then sim_rc=0; else sim_rc=$?; fi
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): a failed simulation skips the group with a warning (ships intact)|builder/slim.sh|if [ "$sim_rc" -ne 0 ]; then
+S|none: the failed simulation output into the slim log, reviewed|builder/slim.sh|printf '%s\n' "$sim_out" >> "$LOG"
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): skips a stale group (nothing purged)|builder/slim.sh|continue
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): sim = packages the simulation would remove; read by :122 (skip on collateral)|builder/slim.sh|sim="$(printf '%s\n' "$sim_out"  | awk '/^(Purg|Remv) /{print $2}' | sort -u | tr '\n' ' ')"
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): inst = packages the simulation would install; read by :127 (skip if any)|builder/slim.sh|inst="$(printf '%s\n' "$sim_out" | awk '/^Inst /{print $2}'        | sort -u | tr '\n' ' ')"
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): want = the group's packages sorted; read by :122|builder/slim.sh|want="$(printf '%s\n' $group | sort -u | tr '\n' ' ')"
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): a group with collateral removals is skipped with a warning (ships intact)|builder/slim.sh|if [ "$sim" != "$want" ]; then
+X|none: a report row (collateral SKIPPED), value use, reviewed|builder/slim.sh|row "purge $group" "SKIPPED" "collateral: ${sim:-<none>}"
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): skips a stale group (nothing purged)|builder/slim.sh|continue
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): a group whose purge would install packages is skipped with a warning (ships intact)|builder/slim.sh|if [ -n "$inst" ]; then
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): skips a stale group (nothing purged)|builder/slim.sh|continue
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): freed = the group's installed bytes, credited after a good purge|builder/slim.sh|freed="$(bytes_of_pkgs $group)"
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): a failed purge is fatal (exit 1, build dies) past the mutation boundary|builder/slim.sh|if DEBIAN_FRONTEND=noninteractive apt-get -y purge $group </dev/null >>"$LOG" 2>&1; then
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): prune_group takes label + anchors, the rest is the deleter command|builder/slim.sh|local label="$1" anchors="$2"; shift 2
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): collects missing keep-anchors; a group with any ships unpruned with a warning|builder/slim.sh|for a in $anchors; do [ -e "$a" ] || missing="$missing $a"; done
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): a stale group is skipped with a warning (nothing purged)|builder/slim.sh|if [ -n "$missing" ]; then
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): prune_group returns after a stale group (nothing deleted)|builder/slim.sh|return 0
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): freed = the deleter's freed bytes; a nonzero deleter is fatal (build dies)|builder/slim.sh|freed="$("$@")" || { row "$label" "FAILED" "deletion returned non-zero"
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): dies: pruning removed a keep-anchor (fatal, build dies)|builder/slim.sh|[ -e "$a" ] || fatal "$label: pruning removed a keep-anchor it promised to keep: $a"
+X|none: a report row (applied, freed), value use, reviewed|builder/slim.sh|row "$label" "applied" "$(human "${freed:-0}") freed (raw)"
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): victims = locale dirs outside de/en/locale.alias, the deleter's targets|builder/slim.sh|victims="$(find /usr/share/locale -mindepth 1 -maxdepth 1                     ! -name 'de*' ! -name 'en*' ! -name 'locale.alias' -print)"
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): the locale deleter returns 0 bytes when nothing is to delete|builder/slim.sh|[ -n "$victims" ] || { printf '0'; return 0; }
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): freed = the locale bytes; a failure returns 1 (prune_group fatal)|builder/slim.sh|freed="$(bytes_of $victims)" || return 1
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): deletes the locale victims, a failure returns 1 (prune_group fatal)|builder/slim.sh|rm -rf $victims || return 1
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): victims = chromium locale paks outside de/en, the deleter's targets|builder/slim.sh|victims="$(find /usr/lib/chromium/locales -mindepth 1 -maxdepth 1 -name '*.pak'                     ! -name 'de.pak' ! -name 'en-US.pak' -print)"
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): the locale deleter returns 0 bytes when nothing is to delete|builder/slim.sh|[ -n "$victims" ] || { printf '0'; return 0; }
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): freed = the locale bytes; a failure returns 1 (prune_group fatal)|builder/slim.sh|freed="$(bytes_of $victims)" || return 1
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): deletes the pak victims, a failure returns 1 (prune_group fatal)|builder/slim.sh|rm -f $victims || return 1
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): referenced = the wallpapers /etc points at; read by :230-238 and :255-256; ci-assert.sh:298 checks them on the image|builder/slim.sh|referenced="$(grep -rhsoE "$WP_DIR/[A-Za-z0-9_.-]+\.(jpg|jpeg|png)" /etc 2>/dev/null                   | sed "s|$WP_DIR/||" | sort -u)"
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): no referenced wallpaper: the group ships unpruned with a warning|builder/slim.sh|if [ -z "$referenced" ]; then
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): prune_group returns after a stale group (nothing deleted)|builder/slim.sh|return 0
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): collects referenced wallpapers outside WP_KEEP; any = the group ships unpruned|builder/slim.sh|case " $WP_KEEP " in *" $ref "*) ;; *) outside="$outside $ref" ;; esac
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): a referenced wallpaper outside WP_KEEP: the group ships unpruned with a warning|builder/slim.sh|if [ -n "$outside" ]; then
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): prune_group returns after a stale group (nothing deleted)|builder/slim.sh|return 0
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): wallpapers' locals, no value|builder/slim.sh|local victims freed keep_expr=()
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): keep_expr = find exclusions for the WP_KEEP names|builder/slim.sh|for ref in $WP_KEEP; do keep_expr+=( ! -name "$ref" ); done
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): victims = wallpapers outside the keep set, the deleter's targets|builder/slim.sh|victims="$(find "$WP_DIR" -mindepth 1 -maxdepth 1 -type f "${keep_expr[@]}" -print)"
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): no victims: nothing to delete|builder/slim.sh|if [ -z "$victims" ]; then
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): prune_group returns after a stale group (nothing deleted)|builder/slim.sh|return 0
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): freed = the wallpaper victims' bytes, credited after the checks|builder/slim.sh|freed="$(bytes_of $victims)"
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): dies: wallpaper deletion failed past the mutation boundary (fatal)|builder/slim.sh|rm -f $victims || fatal "wallpapers: deletion failed after it had begun — the image is in an indeterminate state"
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): dies: pruning removed a referenced wallpaper (fatal); ci-assert.sh:298 re-checks on the image|builder/slim.sh|[ -f "$WP_DIR/$ref" ] || fatal "wallpapers: pruning removed a referenced wallpaper: $ref"
+G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): WP_DIR absent: the wallpaper group ships unpruned with a warning|builder/slim.sh|if [ -d "$WP_DIR" ]; then
+I|slim's normal end (exit 0) after the desktop body; provision.sh dies on nonzero only|builder/slim.sh|exit 0
+X|test tests/parser.sh: boot dir from image.env (config read from BOOT_DIR)|overlay/usr/local/sbin/lhpc-firstboot|BOOTCFG="${BOOT_DIR:-/boot/firmware}/lhpc-config.txt"
+G|test tests/resume.sh: AP handback only for WIFI_MODE=ap, not in CI|overlay/usr/local/sbin/lhpc-firstboot|if [ "${WIFI_MODE:-}" = "ap" ] && [ "$CI" != "1" ]; then
+X|dies: VARIANT/OPERATOR_USER :?|overlay/usr/local/sbin/lhpc-firstboot|: "${VARIANT:?}"; : "${OPERATOR_USER:?}"
+G|test tests/platform.sh: step_regdomain pc best-effort, pi demands raspi-config|overlay/usr/local/sbin/lhpc-firstboot|if [ "${PLATFORM:-pi}" = pc ]; then
+G|dies: webserver init failure fails firstboot|overlay/usr/local/sbin/lhpc-firstboot|lhpc webserver init --confirm-recreate "${args[@]}" || fail "webserver init failed"
+G|OPEN: step_expose lite+ap gate run by no test; pc held only by ci-assert P5|overlay/usr/local/sbin/lhpc-firstboot|if [ "$VARIANT" != "lite" ] || [ "$EXPOSE" != "ap" ]; then
+G|test tests/stackweb.sh: configured page proxied per variant PROXY_MODE|overlay/usr/local/sbin/lhpc-firstboot|case "$PROXY_MODE" in
+G|test tests/stackweb.sh: lite (ap) proxies --mode lan no-auth|overlay/usr/local/sbin/lhpc-firstboot|ap)
+G|test tests/stackweb.sh: desktop, pc-headless (local) proxy --mode local|overlay/usr/local/sbin/lhpc-firstboot|local)
+G|dies: firewall configure failure fails firstboot|overlay/usr/local/sbin/lhpc-firstboot|lhpc firewall --mode secure-default "${ap_args[@]}" --ssh-ports 22 --allow-endpoints ""     || fail "firewall configure failed"
+G|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|case "${PROXY_MODE:-none}" in
+G|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|ap)    say "firewall applied (secure-default; SSH global; stack UIs via proxy on the AP only)" ;;
+G|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|local) say "firewall applied (secure-default; SSH global; stack UIs via loopback proxies only)" ;;
+G|OPEN: step_sshd SSH_ENABLE gate; no test (ci-assert checks only final sshd state)|overlay/usr/local/sbin/lhpc-firstboot|if [ "${SSH_ENABLE:-off}" = "on" ]; then run_step sshd step_sshd; fi
+G|OPEN: lite skip dies in ci-assert cold AP, pc entering in P1; desktop entering silent|overlay/usr/local/sbin/lhpc-firstboot|if [ "$VARIANT" = "lite" ]; then
+G|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|say "step browser_ca"; step_browser_ca || say "browser CA trust not established (cosmetic; console still works)"
 I|none: a hash of the overrides, no variant decision (value use, reviewed)|overlay/usr/local/sbin/lhpc-firstboot|cfg_hash="$(for k in $(printf '%s\n' "${!CFG[@]}" | sort); do printf '%s=%s\n' "$k" "${CFG[$k]}"; done               | sha256sum | cut -d' ' -f1)"
 I|the sources rule: every ov call passes a literal key, read as a D read of that key|overlay/usr/local/sbin/lhpc-firstboot|ov(){ local k="$1" d="$2"; [ -n "${CFG[$k]:-}" ] && printf '%s' "${CFG[$k]}" || printf '%s' "$d"; }
 I|none: the installed lhpc path as a computed command word, no variant decision|overlay/usr/local/sbin/lhpc-firstboot|lhpc(){ as_op "$LHPC_BIN" "$@"; }
 I|the sources rule: a KEY=value loader binds the file's keys as themselves (D names)|overlay/usr/local/sbin/lhpc-firstboot|case "$k" in [A-Z_][A-Z0-9_]*) printf -v "$k" '%s' "$v"; export "${k?}";; esac
-I|test tests/platform.sh: image_env_write == golden (pi-defaults, pi-set); the heredoc writes the keys by name|builder/lib.sh|cat > "$f" <<EOF␤VARIANT=$VARIANT␤BOOTSTRAP_GUI=${BOOTSTRAP_GUI:-}␤WIFI_MODE=${WIFI_MODE:-ap}␤EXPOSE_SCOPE=${EXPOSE_SCOPE:-none}␤PROXY_MODE=${PROXY_MODE:-none}␤SSH_ENABLE=${SSH_ENABLE:-off}␤OPERATOR_USER=$OPERATOR_USER␤OPERATOR_PASSWORD=$OPERATOR_PASSWORD␤LHPC_RESOLVED_SHA=$LHPC_SHA␤EXPECTED_LHPC_SHA=${EXPECTED_LHPC_SHA:-}␤WORKFLOW_RUN_ID=${WORKFLOW_RUN_ID:-}␤IMAGE_BUILD_COMMIT=${IMAGE_BUILD_COMMIT:-}␤BASE_URL=$BASE_URL␤BASE_SHA256=$BASE_SHA256␤CONSOLE_PORT=${CONSOLE_PORT:-8443}␤EOF
 I|dies: a bad EXPOSE_SCOPE value is rejected (cfg_reject); the config parser's arm for that key|overlay/usr/local/sbin/lhpc-firstboot|EXPOSE_SCOPE) case "$v" in ap|none) CFG["$k"]="$v";; *) cfg_reject "EXPOSE_SCOPE must be 'ap' or 'none'";; esac ;;
-I|none: a message naming the key, no decision|builder/ci-assert.sh|echo "$listeners" | grep -qE '(^0\.0\.0\.0:22$|^\*:22$|^\[::\]:22$)'     || fail "SSH_ENABLE=on but sshd is not listening on all interfaces (got: ${listeners:-none})"
-I|dies: sshd listen state disagreeing with SSH_ENABLE fails either side|builder/ci-assert.sh|[ -z "$listeners" ] || fail "SSH_ENABLE!=on, but port 22 listens: $listeners"
-I|none: a message naming the key, no decision|builder/ci-assert.sh|ok "sshd off (SSH_ENABLE!=on)"
-I|none: a message naming the key, no decision|builder/lib.sh|*) die "unknown PLATFORM '$p' (expected pi or pc)" ;;
-I|test tests/platform.sh: base_fetch, a 64-hex BASE_SHA512 dies by its length|builder/lib.sh|[[ "${BASE_SHA512:-}" =~ ^[0-9a-f]{128}$ ]] || die "BASE_SHA512 is not 128 hex digits: '${BASE_SHA512:-}'"
-I|none: a message naming the key, no decision|builder/lib.sh|*) die "unknown PLATFORM '${PLATFORM:-}'" ;;
-I|none: a message naming the key, no decision|builder/lib.sh|*) die "unknown PLATFORM '$p'" ;;
-I|test tests/platform.sh: image_env_write pc = golden + BOOT_DIR + PLATFORM=pc|builder/lib.sh|printf 'BOOT_DIR=%s\nPLATFORM=pc\n' "$BOOT_DIR" >> "$f"
 I|none: a message naming the key, no decision|overlay/usr/local/sbin/lhpc-firstboot|*) cfg_reject "unknown key '$k' (typo?) — supported: HOSTNAME PASSWORD AP_SSID AP_PSK WIFI_COUNTRY TIMEZONE KEYBOARD EXPOSE_SCOPE CALL" ;;
 I|none: a message naming the key, no decision|overlay/usr/local/sbin/lhpc-firstboot|say "pc: no Wi-Fi role (WIFI_MODE=off); regulatory domain $COUNTRY set best-effort, not persisted"
 I|test tests/stackweb.sh: configured page proxied per variant PROXY_MODE|overlay/usr/local/sbin/lhpc-firstboot|[ "${PROXY_MODE:-none}" != "none" ] || { say "PROXY_MODE=none; no stack proxies"; return 0; }
 I|none: a message naming the key, no decision|overlay/usr/local/sbin/lhpc-firstboot|*) fail "unknown PROXY_MODE '$PROXY_MODE' (expected ap|local|none)" ;;
-I|none: a message naming the key, no decision|overlay/usr/local/sbin/lhpc-recovery-ap|log "WIFI_MODE=${WIFI_MODE:-unset} — this box joins a network, no recovery AP"
+S|none: a UTC timestamp for firstboot log lines (say/fail), no variant value, reviewed|overlay/usr/local/sbin/lhpc-firstboot|ts(){ date -u +'%Y-%m-%dT%H:%M:%SZ'; }
+I|load_kv: an absent env file is skipped (return 0); the sources rule binds the file's keys (D names)|overlay/usr/local/sbin/lhpc-firstboot|local f="$1" line k v; [ -f "$f" ] || return 0
+I|load_kv reads the env file line by line; the sources rule binds its keys as themselves (D names)|overlay/usr/local/sbin/lhpc-firstboot|while IFS= read -r line || [ -n "$line" ]; do
+I|load_kv: strips a CR, skips blank and comment lines, no variant value|overlay/usr/local/sbin/lhpc-firstboot|line="${line%$'\r'}"; case "$line" in ''|'#'*) continue;; esac
+I|load_kv: skips a line with no =, no variant value|overlay/usr/local/sbin/lhpc-firstboot|case "$line" in *'='*) :;; *) continue;; esac
+I|load_kv: k and v of a KEY=value line; the sources rule binds k as itself (D names)|overlay/usr/local/sbin/lhpc-firstboot|k="${line%%=*}"; v="${line#*=}"
+I|load_kv: strips an inline comment from v, no variant value|overlay/usr/local/sbin/lhpc-firstboot|case "$v" in *" #"*) v="${v%% #*}" ;; esac   # strip inline comment (space + #)
+I|load_kv: right-trims v, no variant value|overlay/usr/local/sbin/lhpc-firstboot|v="${v%"${v##*[![:space:]]}"}"               # rtrim
+I|CFG = the allowlisted lhpc-config.txt overrides; read only through ov (the sources rule: literal keys, D reads)|overlay/usr/local/sbin/lhpc-firstboot|declare -A CFG=()
+S|none: the reject reason to lhpc-config-error.txt on the boot partition (BOOT_DIR), read by the user, reviewed|overlay/usr/local/sbin/lhpc-firstboot|printf 'loraham-images: lhpc-config.txt was rejected — %s\nFix it on the boot partition and reboot.\n' "$1"     > "${BOOT_DIR:-/boot/firmware}/lhpc-config-error.txt" 2>/dev/null || true
+I|parse_bootcfg: no lhpc-config.txt = no overrides (return 0); test tests/parser.sh: boot dir from image.env|overlay/usr/local/sbin/lhpc-firstboot|[ -f "$BOOTCFG" ] || return 0
+I|load_kv reads the env file line by line; the sources rule binds its keys as themselves (D names)|overlay/usr/local/sbin/lhpc-firstboot|while IFS= read -r line || [ -n "$line" ]; do
+I|parse_bootcfg: strips a CR and leading blanks, no variant value|overlay/usr/local/sbin/lhpc-firstboot|line="${line%$'\r'}"; line="${line#"${line%%[![:space:]]*}"}"
+I|parse_bootcfg: skips blank and comment lines, no variant value|overlay/usr/local/sbin/lhpc-firstboot|case "$line" in ''|'#'*) continue;; esac
+G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): malformed line|overlay/usr/local/sbin/lhpc-firstboot|case "$line" in *'='*) :;; *) cfg_reject "malformed line (expected KEY=VALUE): $line";; esac
+I|parse_bootcfg: k and v of a config line, k right-trimmed; k goes only through the allowlist case :70|overlay/usr/local/sbin/lhpc-firstboot|k="${line%%=*}"; v="${line#*=}"; k="${k%"${k##*[![:space:]]}"}"
+I|parse_bootcfg: strips an inline comment from v, no variant value|overlay/usr/local/sbin/lhpc-firstboot|case "$v" in *" #"*) v="${v%% #*}" ;; esac          # strip an inline comment (space + #)
+I|parse_bootcfg: right-trims v, no variant value|overlay/usr/local/sbin/lhpc-firstboot|v="${v%"${v##*[![:space:]]}"}"                        # rtrim
+G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): duplicate key|overlay/usr/local/sbin/lhpc-firstboot|case " $seen " in *" $k "*) cfg_reject "duplicate key: $k";; esac
+G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): non-printable value|overlay/usr/local/sbin/lhpc-firstboot|case "$v" in *[![:print:]]*) cfg_reject "non-printable value for $k";; esac
+G|the allowlist: each known key has its own check arm, an unknown key is rejected; dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed)|overlay/usr/local/sbin/lhpc-firstboot|case "$k" in
+I|WIFI_COUNTRY: two letters upper-cased into CFG, else dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed)|overlay/usr/local/sbin/lhpc-firstboot|WIFI_COUNTRY) case "$v" in [A-Za-z][A-Za-z]) CFG["$k"]="${v^^}";; *) cfg_reject "WIFI_COUNTRY must be two letters (e.g. DE, US, GB), got '$v'";; esac ;;
+G|AP_PSK arm of the allowlist; its checks :73-75 reject a bad value (dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed))|overlay/usr/local/sbin/lhpc-firstboot|AP_PSK)
+G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): AP_PSK=REDACTED placeholder|overlay/usr/local/sbin/lhpc-firstboot|[ "$v" = "REDACTED" ] && cfg_reject "AP_PSK=REDACTED is the placeholder left after first boot — restore the intended AP key. Replaying firstboot on a commissioned box is unsupported."
+G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): AP_PSK not printable ASCII|overlay/usr/local/sbin/lhpc-firstboot|if printf '%s' "$v" | LC_ALL=C grep -q '[^ -~]'; then cfg_reject "AP_PSK must be printable ASCII"; fi
+G|AP_PSK 8-63 chars into CFG, else dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed)|overlay/usr/local/sbin/lhpc-firstboot|{ [ "${#v}" -ge 8 ] && [ "${#v}" -le 63 ]; } && CFG["$k"]="$v" || cfg_reject "AP_PSK must be 8–63 ASCII characters" ;;
+G|AP_SSID arm of the allowlist; :77-78 reject a bad value (dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed))|overlay/usr/local/sbin/lhpc-firstboot|AP_SSID)
+I|b = the AP_SSID byte length; read by :78|overlay/usr/local/sbin/lhpc-firstboot|b="$(printf '%s' "$v" | wc -c)"
+G|AP_SSID 1-32 bytes into CFG, else dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed)|overlay/usr/local/sbin/lhpc-firstboot|{ [ "$b" -ge 1 ] && [ "$b" -le 32 ]; } && CFG["$k"]="$v" || cfg_reject "AP_SSID must be 1–32 bytes" ;;
+G|HOSTNAME arm of the allowlist; :80-81 reject a bad value (dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed))|overlay/usr/local/sbin/lhpc-firstboot|HOSTNAME)
+G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): HOSTNAME length|overlay/usr/local/sbin/lhpc-firstboot|{ [ "${#v}" -ge 1 ] && [ "${#v}" -le 63 ]; } || cfg_reject "HOSTNAME must be 1–63 characters"
+G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): HOSTNAME characters|overlay/usr/local/sbin/lhpc-firstboot|case "$v" in *[![:alnum:]-]*|-*|*-) cfg_reject "HOSTNAME may contain only letters, digits and hyphens (no leading/trailing hyphen)";; esac
+G|PASSWORD arm of the allowlist; :88-89 reject a bad value (dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed))|overlay/usr/local/sbin/lhpc-firstboot|PASSWORD)
+G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): PASSWORD=REDACTED placeholder|overlay/usr/local/sbin/lhpc-firstboot|[ "$v" = "REDACTED" ] && cfg_reject "PASSWORD=REDACTED is the placeholder left after first boot — restore the intended password. Replaying firstboot on a commissioned box is unsupported."
+G|PASSWORD 1-128 chars into CFG, else dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed)|overlay/usr/local/sbin/lhpc-firstboot|{ [ -n "$v" ] && [ "${#v}" -le 128 ]; } && CFG["$k"]="$v" || cfg_reject "PASSWORD must be 1–128 characters" ;;
+G|CALL arm of the allowlist; :94-96 accept empty or a bare callsign, else dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed)|overlay/usr/local/sbin/lhpc-firstboot|CALL)         case "$v" in
+G|CALL empty is stored as empty (no callsign), value use|overlay/usr/local/sbin/lhpc-firstboot|"") CFG["$k"]="$v" ;;
+G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): CALL with non-alphanumerics|overlay/usr/local/sbin/lhpc-firstboot|*[!A-Za-z0-9]*) cfg_reject "CALL must be your bare base callsign — letters and digits only, no SSID like '-10' and no '/P'; set per-stack variants after first boot with 'lhpc config <stack> <field> <value>'" ;;
+G|CALL 3-6 chars into CFG, else dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed)|overlay/usr/local/sbin/lhpc-firstboot|*) { [ "${#v}" -ge 3 ] && [ "${#v}" -le 6 ]; } && CFG["$k"]="$v" || cfg_reject "CALL must be 3-6 characters (your bare base callsign)" ;;
+G|TIMEZONE arm of the allowlist; :103-106 reject a bad zone (dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed))|overlay/usr/local/sbin/lhpc-firstboot|TIMEZONE)
+G|TIMEZONE shape check; a bad shape is rejected (dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed))|overlay/usr/local/sbin/lhpc-firstboot|case "$v" in
+G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): TIMEZONE shape|overlay/usr/local/sbin/lhpc-firstboot|*/../*|../*|*/..|/*|*[![:alnum:]/_+-]*) cfg_reject "TIMEZONE must be a zone name like Europe/Berlin, got '$v'" ;;
+I|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): TIMEZONE not a zone file in this image|overlay/usr/local/sbin/lhpc-firstboot|[ -f "/usr/share/zoneinfo/$v" ] || cfg_reject "TIMEZONE '$v' is not a known zone in this image (see /usr/share/zoneinfo)"
+G|KEYBOARD arm of the allowlist; :112-124 reject bad layouts (dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed))|overlay/usr/local/sbin/lhpc-firstboot|KEYBOARD)
+G|TIMEZONE shape check; a bad shape is rejected (dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed))|overlay/usr/local/sbin/lhpc-firstboot|case "$v" in
+G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): KEYBOARD characters|overlay/usr/local/sbin/lhpc-firstboot|''|*[![:alnum:]_,-]*) cfg_reject "KEYBOARD must be comma-separated xkb layout names like 'de,us', got '$v'" ;;
+G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): KEYBOARD empty layout entry|overlay/usr/local/sbin/lhpc-firstboot|*,,*|,*|*,) cfg_reject "KEYBOARD has an empty layout entry: '$v'" ;;
+I|b = the KEYBOARD layout count; read by :124|overlay/usr/local/sbin/lhpc-firstboot|b=$((b+1))
+I|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): KEYBOARD layout not an xkb symbols file|overlay/usr/local/sbin/lhpc-firstboot|[ -f "$XKB_SYMBOLS_DIR/$_l" ]             || cfg_reject "KEYBOARD layout '$_l' is not a known xkb layout in this image (see $XKB_SYMBOLS_DIR)"
+G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): KEYBOARD over 4 layouts|overlay/usr/local/sbin/lhpc-firstboot|[ "$b" -le 4 ] || cfg_reject "KEYBOARD accepts at most 4 layouts, got $b"
+S|complete_firstboot (WIFI_MODE=ap, not CI): fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies; test tests/resume.sh: AP handback only for WIFI_MODE=ap|overlay/usr/local/sbin/lhpc-firstboot|nmcli connection up lhpc-ap >/dev/null 2>&1 || fail "normal AP could not be restored"
+S|effect of G complete_firstboot WIFI_MODE=ap (not CI): recovery AP down; test tests/resume.sh: AP handback only for WIFI_MODE=ap|overlay/usr/local/sbin/lhpc-firstboot|nmcli connection down lhpc-recovery-ap >/dev/null 2>&1 || true
+S|effect of G complete_firstboot WIFI_MODE=ap (not CI): recovery AP deleted; test tests/resume.sh: AP handback only for WIFI_MODE=ap|overlay/usr/local/sbin/lhpc-firstboot|nmcli connection delete lhpc-recovery-ap >/dev/null 2>&1 || true
+G|test tests/resume.sh: unredacted config is redacted on recovery|overlay/usr/local/sbin/lhpc-firstboot|if [ -f "$BOOTCFG" ]; then
+G|test tests/resume.sh: unredacted config is redacted on recovery|overlay/usr/local/sbin/lhpc-firstboot|sed -i -E 's/^(\s*(PASSWORD|AP_PSK)\s*=).*/\1REDACTED/' "$BOOTCFG" 2>/dev/null || true
+G|dies: credential left after redaction fails firstboot|overlay/usr/local/sbin/lhpc-firstboot|grep -E '^\s*(PASSWORD|AP_PSK)\s*=' "$BOOTCFG" 2>/dev/null | grep -qv '=REDACTED$' &&       fail "boot config still holds a credential after redaction"
+S|none: sync, no value, reviewed|overlay/usr/local/sbin/lhpc-firstboot|sync
+G|none: a hash of the overrides, no variant decision (value use, reviewed)|overlay/usr/local/sbin/lhpc-firstboot|if [ "${#CFG[@]}" -gt 0 ]; then
+G|test tests/resume.sh: a changed lhpc-config.txt re-runs the steps|overlay/usr/local/sbin/lhpc-firstboot|if [ -f "$STATE/config.hash" ] && [ "$(cat "$STATE/config.hash")" != "$cfg_hash" ]; then
+S|test tests/resume.sh: device_pki.done survives a config change; other markers do not|overlay/usr/local/sbin/lhpc-firstboot|find "$STATE" -maxdepth 1 -name '*.done' ! -name 'device_pki.done' -delete
+S|test tests/resume.sh: a changed lhpc-config.txt re-runs the steps (the stored hash)|overlay/usr/local/sbin/lhpc-firstboot|printf '%s\n' "$cfg_hash" > "$STATE/config.hash"
+I|wait_user_bus: returns once the operator bus exists, no variant value|overlay/usr/local/sbin/lhpc-firstboot|local _; for _ in $(seq 1 30); do [ -S "$XRD/bus" ] && return 0; sleep 1; done
+S|none: value use (as_op runs a step as the operator with its user bus), reviewed|overlay/usr/local/sbin/lhpc-firstboot|as_op(){ runuser -u "$OP" -- env -u INVOCATION_ID     HOME="/home/$OP" USER="$OP" LOGNAME="$OP" XDG_RUNTIME_DIR="$XRD"     DBUS_SESSION_BUS_ADDRESS="unix:path=$XRD/bus"     PATH="/home/$OP/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" "$@"; }
+I|run_step: name = the step marker name, the rest is the step command|overlay/usr/local/sbin/lhpc-firstboot|local name="$1"; shift
+I|run_step: a done step is skipped; test tests/resume.sh: markers per step, cleared on a config change|overlay/usr/local/sbin/lhpc-firstboot|[ -f "$STATE/$name.done" ] && { say "step $name already done"; return 0; }
+S|run_step runs the step command; each step's own rows hold its effects|overlay/usr/local/sbin/lhpc-firstboot|"$@"
+S|run_step marks the step done; test tests/resume.sh: markers per step|overlay/usr/local/sbin/lhpc-firstboot|touch "$STATE/$name.done"
+I|SUFFIX = the last 4 hex chars of the Pi serial for hostname/SSID; read by :232 (fallback)|overlay/usr/local/sbin/lhpc-firstboot|SUFFIX="$(sed -n 's/^Serial\s*:\s*//p' /proc/cpuinfo 2>/dev/null | tail -c 5 | tr -d '\n' | tr 'A-F' 'a-f')"
+I|SUFFIX fallback: random hex when the serial is absent (pc), value use|overlay/usr/local/sbin/lhpc-firstboot|[ -n "$SUFFIX" ] || SUFFIX="$(head -c2 /dev/urandom 2>/dev/null | od -An -tx1 | tr -d ' \n' || echo 0000)"
+I|HOSTNAME_FINAL = the HOSTNAME override or base-suffix; used by step_hostname :329-334|overlay/usr/local/sbin/lhpc-firstboot|HOSTNAME_FINAL="$(ov HOSTNAME "${HOSTNAME_BASE:-lhpc}-$SUFFIX")"
+I|OS_PW = the PASSWORD override or the image's; used by step_account|overlay/usr/local/sbin/lhpc-firstboot|OS_PW="$(ov PASSWORD "${OPERATOR_PASSWORD:-lhpc}")"
+I|AP_SSID_FINAL = the AP_SSID override or base-suffix; used by step_ap|overlay/usr/local/sbin/lhpc-firstboot|AP_SSID_FINAL="$(ov AP_SSID "${AP_SSID_BASE:-lhpc}-$SUFFIX")"
+I|AP_PSK_FINAL = the AP_PSK override or default; used by step_ap|overlay/usr/local/sbin/lhpc-firstboot|AP_PSK_FINAL="$(ov AP_PSK "${AP_PSK:-lorahampi}")"
+I|COUNTRY = the WIFI_COUNTRY override or default; used by step_regdomain (test tests/platform.sh: step_regdomain)|overlay/usr/local/sbin/lhpc-firstboot|COUNTRY="$(ov WIFI_COUNTRY "${WIFI_COUNTRY:-DE}")"
+I|TZ_FINAL = the TIMEZONE override or default; used by step_timezone :251-255|overlay/usr/local/sbin/lhpc-firstboot|TZ_FINAL="$(ov TIMEZONE "${TIMEZONE:-Europe/Berlin}")"
+I|KB_FINAL = the KEYBOARD override or default; used by step_keyboard, checked by ci-assert.sh:188-208|overlay/usr/local/sbin/lhpc-firstboot|KB_FINAL="$(ov KEYBOARD "${KEYBOARD:-gb}")"
+I|CALL_FINAL = the CALL override or empty; used by step_callsign, ci-assert.sh:178-179 checks unset on CI|overlay/usr/local/sbin/lhpc-firstboot|CALL_FINAL="$(ov CALL "")"
+I|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|EXPOSE="$(ov EXPOSE_SCOPE "${EXPOSE_SCOPE:-none}")"
+I|step_timezone: fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies (zone file missing)|overlay/usr/local/sbin/lhpc-firstboot|[ -f "/usr/share/zoneinfo/$TZ_FINAL" ] || fail "timezone '$TZ_FINAL' missing from /usr/share/zoneinfo"
+S|step_timezone: /etc/localtime to the zone; read back by :255 (fails if not applied)|overlay/usr/local/sbin/lhpc-firstboot|ln -sf "/usr/share/zoneinfo/$TZ_FINAL" /etc/localtime
+S|none: the zone name into /etc/timezone, value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|printf '%s\n' "$TZ_FINAL" > /etc/timezone
+G|step_timezone: fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies (localtime not applied)|overlay/usr/local/sbin/lhpc-firstboot|[ "$(readlink -f /etc/localtime)" = "$(readlink -f "/usr/share/zoneinfo/$TZ_FINAL")" ]     || fail "timezone not applied (/etc/localtime does not point at $TZ_FINAL)"
+I|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|d="$(dirname "$f")"; [ -d "$d" ] || mkdir -p "$d"
+G|set_env_kv: creates the env file if absent, no variant value|overlay/usr/local/sbin/lhpc-firstboot|[ -f "$f" ] || : > "$f"
+G|set_env_kv: replaces an existing key, else appends (:271-272)|overlay/usr/local/sbin/lhpc-firstboot|if grep -q "^$k=" "$f" 2>/dev/null; then
+S|set_env_kv: replaces the key's line in the env file; callers' own rows hold the key|overlay/usr/local/sbin/lhpc-firstboot|sed -i "s|^$k=.*|$k=$v|" "$f"
+G|set_env_kv: adds a final newline before an append, no variant value|overlay/usr/local/sbin/lhpc-firstboot|[ -s "$f" ] && [ "$(tail -c1 "$f" | od -An -tx1 | tr -d ' ')" != "0a" ] && printf '\n' >> "$f"
+S|set_env_kv: appends the key line to the env file; callers' own rows hold the key|overlay/usr/local/sbin/lhpc-firstboot|printf '%s=%s\n' "$k" "$v" >> "$f"
+G|step_keyboard: a multi-layout KEYBOARD gets the alt_shift toggle; checked by builder/ci-assert.sh:194-198|overlay/usr/local/sbin/lhpc-firstboot|case "$layout" in *,*) opts="grp:alt_shift_toggle" ;; esac
+I|tmp = a temp file for the new /etc/default/keyboard, moved at :296|overlay/usr/local/sbin/lhpc-firstboot|tmp="$(mktemp)"
+S|step_keyboard: the keyboard file for KB_FINAL; read back by :299 and builder/ci-assert.sh:191|overlay/usr/local/sbin/lhpc-firstboot|cat > "$tmp" <<EOF␤# Managed by lhpc-firstboot (KEYBOARD in lhpc-config.txt). Consult the keyboard(5) manual page.␤XKBMODEL="pc105"␤XKBLAYOUT="$layout"␤XKBVARIANT=""␤XKBOPTIONS="$opts"␤␤BACKSPACE="guess"␤EOF
+S|step_keyboard: installs the keyboard file; read back by :299 and builder/ci-assert.sh:191|overlay/usr/local/sbin/lhpc-firstboot|mv "$tmp" /etc/default/keyboard
+S|step_keyboard: fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies (layout not applied)|overlay/usr/local/sbin/lhpc-firstboot|grep -q "^XKBLAYOUT=\"$layout\"\$" /etc/default/keyboard     || fail "keyboard layout not applied (/etc/default/keyboard does not carry '$layout')"
+I|OPEN: desktop skip dies in ci-assert, pc entering in P3; lite entering not caught|overlay/usr/local/sbin/lhpc-firstboot|[ "$VARIANT" = "desktop" ] || return 0
+S|effect of the desktop arm firstboot:312: the labwc config dir; checked by builder/ci-assert.sh:201-208 (desktop)|overlay/usr/local/sbin/lhpc-firstboot|install -d -o "$OP" -g "$OP" "/home/$OP/.config" "/home/$OP/.config/labwc"
+G|step_keyboard desktop: fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies (labwc layout not applied)|overlay/usr/local/sbin/lhpc-firstboot|grep -q "^XKB_DEFAULT_LAYOUT=$layout\$" "$f"       || fail "keyboard layout not applied to $f"
+S|effect of the desktop arm firstboot:312: labwc config ownership, value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|chown -R "$OP:$OP" "/home/$OP/.config/labwc"
+G|step_hostname: sets HOSTNAME_FINAL (hostnamectl or /etc/hostname), value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|hostnamectl set-hostname "$HOSTNAME_FINAL" 2>/dev/null || echo "$HOSTNAME_FINAL" > /etc/hostname
+S|step_hostname: the 127.0.1.1 hosts line for HOSTNAME_FINAL, value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|printf '127.0.1.1\t%s\n' "$HOSTNAME_FINAL" >> /etc/hosts
+S|step_account: sets the operator password OS_PW (PASSWORD override or the image's), value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|printf '%s:%s\n' "$OP" "$OS_PW" | chpasswd
+I|OPEN: hostkeys SSH_ENABLE gate; no test (ci-assert checks only final sshd state)|overlay/usr/local/sbin/lhpc-firstboot|[ "${SSH_ENABLE:-off}" = "on" ] && return 0
+S|effect of the SSH_ENABLE gate firstboot:350 (off): ssh.socket disabled; ci-assert.sh:149-151 checks port 22 is closed|overlay/usr/local/sbin/lhpc-firstboot|systemctl disable --now ssh.socket 2>/dev/null || true
+S|effect of the SSH_ENABLE gate firstboot:350 (off): ssh.service disabled; ci-assert.sh:149-151 checks port 22 is closed|overlay/usr/local/sbin/lhpc-firstboot|systemctl disable --now ssh.service 2>/dev/null || true
+S|step_regdomain CI: persists COUNTRY via raspi-config if present (failure ignored); Gate B on hardware|overlay/usr/local/sbin/lhpc-firstboot|{ command -v raspi-config >/dev/null 2>&1 && raspi-config nonint do_wifi_country "$COUNTRY" 2>/dev/null; } || true
+G|step_regdomain CI: iw reg set COUNTRY best-effort (failure ignored); Gate B on hardware|overlay/usr/local/sbin/lhpc-firstboot|iw reg set "$COUNTRY" 2>/dev/null || true
+G|step_regdomain CI: iw reg set COUNTRY best-effort (failure ignored); Gate B on hardware|overlay/usr/local/sbin/lhpc-firstboot|iw reg set "$COUNTRY" 2>/dev/null || true
+I|step_regdomain CI ends here (return 0); test tests/platform.sh: step_regdomain pc best-effort, pi demands raspi-config|overlay/usr/local/sbin/lhpc-firstboot|return 0
+I|test tests/platform.sh: step_regdomain the Pi path demands raspi-config; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies|overlay/usr/local/sbin/lhpc-firstboot|command -v raspi-config >/dev/null 2>&1 || fail "raspi-config unavailable to persist WIFI_COUNTRY=$COUNTRY"
+G|step_regdomain pi: persisting COUNTRY failed; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies|overlay/usr/local/sbin/lhpc-firstboot|raspi-config nonint do_wifi_country "$COUNTRY" || fail "could not persist WIFI_COUNTRY=$COUNTRY — check the country code"
+G|step_regdomain CI: iw reg set COUNTRY best-effort (failure ignored); Gate B on hardware|overlay/usr/local/sbin/lhpc-firstboot|iw reg set "$COUNTRY" 2>/dev/null || true
+I|got = the runtime regulatory domain; read by :378|overlay/usr/local/sbin/lhpc-firstboot|local got; got="$(iw reg get 2>/dev/null | awk '/^country/{print $2}' | tr -d ':' | head -1)"
+G|step_regdomain pi: runtime domain differs from COUNTRY; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies|overlay/usr/local/sbin/lhpc-firstboot|[ "$got" = "$COUNTRY" ] || fail "regulatory domain is '${got:-unset}' at runtime, expected '$COUNTRY'"
+S|effect of G complete_firstboot WIFI_MODE=ap (not CI): recovery AP down; test tests/resume.sh: AP handback only for WIFI_MODE=ap|overlay/usr/local/sbin/lhpc-firstboot|nmcli connection down lhpc-recovery-ap >/dev/null 2>&1 || true
+S|effect of G complete_firstboot WIFI_MODE=ap (not CI): recovery AP deleted; test tests/resume.sh: AP handback only for WIFI_MODE=ap|overlay/usr/local/sbin/lhpc-firstboot|nmcli connection delete lhpc-recovery-ap >/dev/null 2>&1 || true
+S|step_ap (lite arm firstboot:626): old lhpc-ap profile deleted before the add|overlay/usr/local/sbin/lhpc-firstboot|nmcli connection delete lhpc-ap >/dev/null 2>&1 || true
+S|read back by builder/ci-assert.sh:256 (lhpc-ap autoconnect yes on cold boot, lite)|overlay/usr/local/sbin/lhpc-firstboot|nmcli connection add type wifi ifname wlan0 con-name lhpc-ap autoconnect yes ssid "$AP_SSID_FINAL" >/dev/null
+S|read back by builder/ci-assert.sh:258 (10.42.0.1 owned on cold boot, lite)|overlay/usr/local/sbin/lhpc-firstboot|nmcli connection modify lhpc-ap     802-11-wireless.mode ap 802-11-wireless.band bg     ipv4.method shared ipv4.addresses "$AP_ADDR/$AP_PREFIX"     wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$AP_PSK_FINAL"     connection.autoconnect yes >/dev/null
+I|step_ap: a wlan0 wait loop (break when present), no variant value; :400 fails if it never appears|overlay/usr/local/sbin/lhpc-firstboot|for _ in $(seq 1 30); do [ -d /sys/class/net/wlan0 ] && break; sleep 2; done
+S|step_ap: AP did not come up; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies|overlay/usr/local/sbin/lhpc-firstboot|nmcli connection up lhpc-ap || fail "AP failed to come up"
+I|step_confirm_ap: returns once AP_ADDR is on an interface; :406 fails else|overlay/usr/local/sbin/lhpc-firstboot|for _ in $(seq 1 20); do ip -4 addr show | grep -q "inet $AP_ADDR/" && return 0; sleep 1; done
+S|step_sshd (SSH_ENABLE on): drops a stale AP-only bind; ci-assert.sh:145-148 checks sshd on all interfaces|overlay/usr/local/sbin/lhpc-firstboot|rm -f /etc/ssh/sshd_config.d/10-lhpc-ap.conf                 # drop any stale AP-only bind
+S|step_sshd (SSH_ENABLE on): drops a stale AP-only unit drop-in; ci-assert.sh:145-148 checks the listener|overlay/usr/local/sbin/lhpc-firstboot|rm -f /etc/systemd/system/ssh.service.d/10-lhpc-ap.conf 2>/dev/null || true
+S|none: daemon-reload after the drop-in change, reviewed|overlay/usr/local/sbin/lhpc-firstboot|systemctl daemon-reload 2>/dev/null || true
+S|none: the sshd privilege-separation dir, path only, reviewed|overlay/usr/local/sbin/lhpc-firstboot|install -d -m0755 /run/sshd                                  # privilege-separation dir
+S|step_sshd: sshd config invalid; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies|overlay/usr/local/sbin/lhpc-firstboot|sshd -t || fail "sshd config invalid"
+S|step_sshd: sshd not enabled; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies|overlay/usr/local/sbin/lhpc-firstboot|systemctl enable --now ssh.socket 2>/dev/null || systemctl enable --now ssh.service     || fail "sshd failed to start"
+I|step_device_pki: args = the cert names (localhost, HOSTNAME_FINAL.local, 127.0.0.1), :432 adds the lite AP ip|overlay/usr/local/sbin/lhpc-firstboot|local args=(--dns localhost --dns "$HOSTNAME_FINAL.local" --ip 127.0.0.1)
+I|OPEN: pc wrong dies in ci-assert P4; desktop/lite --ip not asserted (resume stub)|overlay/usr/local/sbin/lhpc-firstboot|[ "$VARIANT" = "lite" ] && args+=(--ip "$AP_ADDR")
+S|step_expose (not lite+ap): loopback-only console not restored; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies|overlay/usr/local/sbin/lhpc-firstboot|lhpc webserver disable-remote >/dev/null 2>&1 || fail "could not restore loopback-only console"
+I|step_regdomain CI ends here (return 0); test tests/platform.sh: step_regdomain pc best-effort, pi demands raspi-config|overlay/usr/local/sbin/lhpc-firstboot|return 0
+S|step_expose (lite + EXPOSE=ap): the AP CIDR console expose failed; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies|overlay/usr/local/sbin/lhpc-firstboot|lhpc webserver expose --cidr "$AP_CIDR" --access-mode no-auth       --confirm-phrase enable-remote-danger || fail "webserver expose failed"
+S|step_stackweb ap: proxy --mode lan failed; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies; test tests/stackweb.sh: lite (ap) proxies --mode lan no-auth|overlay/usr/local/sbin/lhpc-firstboot|lhpc webserver proxy "$s" --mode lan --cidr "$AP_CIDR"             --access-mode no-auth --confirm-phrase enable-remote-danger           || fail "webserver proxy $s failed"
+S|step_stackweb local: proxy --mode local failed; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies; test tests/stackweb.sh: desktop, pc-headless (local) proxy --mode local|overlay/usr/local/sbin/lhpc-firstboot|lhpc webserver proxy "$s" --mode local || fail "webserver proxy $s failed"
+I|step_firewall: ap_args default --ap off; :496 switches for WIFI_MODE=ap|overlay/usr/local/sbin/lhpc-firstboot|local ap_args=(--ap off)
+I|OPEN: firewall --ap args by WIFI_MODE run by no test|overlay/usr/local/sbin/lhpc-firstboot|[ "${WIFI_MODE:-}" = "ap" ] && ap_args=(--ap on --ap-interface wlan0 --ap-cidr "$AP_CIDR")
+S|step_firewall: firewall --script failed; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies|overlay/usr/local/sbin/lhpc-firstboot|lhpc firewall --script > "$script" || { rm -f "$script"; fail "firewall --script failed"; }
+I|OPEN: desktop skip dies in ci-assert, pc entering in P3; lite entering not caught|overlay/usr/local/sbin/lhpc-firstboot|[ "$VARIANT" = "desktop" ] || return 0
+I|step_browser_ca: certutil absent skips (return 1, cosmetic, firstboot:641); ci-assert.sh:215 checks the CA on desktop|overlay/usr/local/sbin/lhpc-firstboot|command -v certutil >/dev/null 2>&1 || { say "browser CA trust SKIPPED: certutil absent (libnss3-tools)"; return 1; }
+I|step_browser_ca: CA missing skips (return 1, cosmetic); ci-assert.sh:215 checks the CA on desktop|overlay/usr/local/sbin/lhpc-firstboot|[ -s "$ca" ] || { say "browser CA trust SKIPPED: $ca missing"; return 1; }
+I|step_browser_ca: NSS db dir failure (return 1, cosmetic); ci-assert.sh:215 checks the CA on desktop|overlay/usr/local/sbin/lhpc-firstboot|as_op mkdir -p "$db" || return 1
+I|step_browser_ca: creates the NSS db only when absent; ci-assert.sh:215 checks the CA on desktop|overlay/usr/local/sbin/lhpc-firstboot|if [ ! -f "$db/cert9.db" ]; then
+I|step_browser_ca: db create failure (return 1, cosmetic); ci-assert.sh:215 checks the CA on desktop|overlay/usr/local/sbin/lhpc-firstboot|as_op certutil -d "sql:$db" -N --empty-password || { say "browser CA trust FAILED: cannot create $db"; return 1; }
+G|none: removes an old CA entry before the import (failure ignored), reviewed; ci-assert.sh:215 checks the CA on desktop|overlay/usr/local/sbin/lhpc-firstboot|as_op certutil -d "sql:$db" -D -n "$nick" >/dev/null 2>&1 || true
+I|step_browser_ca: import failure (return 1, cosmetic); ci-assert.sh:215 checks the CA on desktop|overlay/usr/local/sbin/lhpc-firstboot|as_op certutil -d "sql:$db" -A -t "C,," -n "$nick" -i "$ca"     || { say "browser CA trust FAILED: import of $ca"; return 1; }
+I|step_browser_ca: lookup failure (return 1, cosmetic); ci-assert.sh:215 checks the CA on desktop|overlay/usr/local/sbin/lhpc-firstboot|as_op certutil -d "sql:$db" -L -n "$nick" >/dev/null 2>&1     || { say "browser CA trust FAILED: '$nick' absent from $db after import"; return 1; }
+I|step_console: leaves the start retry loop on success, no variant value; :553 apply fails else|overlay/usr/local/sbin/lhpc-firstboot|lhpc webserver start-service && break
+G|none: user-service status into the log after a failed apply, reviewed|overlay/usr/local/sbin/lhpc-firstboot|as_op systemctl --user status lhpc-nginx.service lhpc-web.service --no-pager 2>&1 | tail -40 || true
+G|none: nginx journal into the log after a failed apply, reviewed|overlay/usr/local/sbin/lhpc-firstboot|as_op journalctl --user -u lhpc-nginx.service --no-pager 2>&1 | tail -40 || true
+I|none: logs whether nginx is present after a failed apply, no variant value|overlay/usr/local/sbin/lhpc-firstboot|command -v nginx >/dev/null 2>&1 && say "nginx binary present: $(command -v nginx)" || say "nginx binary MISSING"
+I|step_healthz: returns once /healthz answers; ci-assert.sh:123 checks it again|overlay/usr/local/sbin/lhpc-firstboot|curl -fsSk --max-time 5 "$url" | grep -q '"status"' && { say "healthz OK"; return 0; }
+G|step_callsign: unset/N0CALL clears, else sets CALL_FINAL; ci-assert.sh:178-179 checks unset on CI|overlay/usr/local/sbin/lhpc-firstboot|if [ -z "$CALL_FINAL" ] || [ "$CALL_FINAL" = "N0CALL" ]; then
+S|step_callsign: clearing the callsign failed; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies|overlay/usr/local/sbin/lhpc-firstboot|lhpc config operator --callsign "" >/dev/null 2>&1 || fail "could not clear the callsign"
+I|step_regdomain CI ends here (return 0); test tests/platform.sh: step_regdomain pc best-effort, pi demands raspi-config|overlay/usr/local/sbin/lhpc-firstboot|return 0
+G|step_callsign: setting CALL_FINAL failed; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:145 dies|overlay/usr/local/sbin/lhpc-firstboot|lhpc config operator --callsign "$CALL_FINAL" || fail "callsign set failed"
+G|OPEN: recovery SSH_ENABLE gate; no test runs lhpc-recovery|overlay/usr/local/sbin/lhpc-recovery|if [ "${SSH_ENABLE:-off}" != "on" ]; then
 I|none: a message naming the key, no decision|overlay/usr/local/sbin/lhpc-recovery|log "SSH_ENABLE!=on — SSH stays off for this image"
+I|SSH_ENABLE gate: SSH stays off, the script ends (exit 0); OPEN on that G row (no test runs lhpc-recovery); ci-assert.sh:145-152 checks port 22 per SSH_ENABLE|overlay/usr/local/sbin/lhpc-recovery|exit 0
+S|effect of G lhpc-recovery:27 (SSH_ENABLE on): host keys; ci-assert.sh:145-148 checks sshd listens on all interfaces|overlay/usr/local/sbin/lhpc-recovery|ssh-keygen -A >/dev/null 2>&1 || log "WARNING: ssh-keygen -A failed (fs full?) — continuing"
+S|effect of G lhpc-recovery:27 (SSH_ENABLE on): the sshd run dir; ci-assert.sh:145-148 checks the listener|overlay/usr/local/sbin/lhpc-recovery|install -d -m0755 /run/sshd 2>/dev/null || true
+S|effect of G lhpc-recovery:27 (SSH_ENABLE on): enables sshd; ci-assert.sh:145-148 checks the listener|overlay/usr/local/sbin/lhpc-recovery|if systemctl enable ssh.socket >/dev/null 2>&1 || systemctl enable ssh.service >/dev/null 2>&1; then
+S|effect of G lhpc-recovery:27 (SSH_ENABLE on): starts sshd; ci-assert.sh:145-148 checks the listener|overlay/usr/local/sbin/lhpc-recovery|systemctl start --no-block ssh.socket >/dev/null 2>&1     || systemctl start --no-block ssh.service >/dev/null 2>&1 || true
+I|SSH_ENABLE gate: SSH stays off, the script ends (exit 0); OPEN on that G row (no test runs lhpc-recovery); ci-assert.sh:145-152 checks port 22 per SSH_ENABLE|overlay/usr/local/sbin/lhpc-recovery|exit 0
+G|test tests/recovery-ap.sh: WIFI_MODE gate (off exits, ap adds the profile)|overlay/usr/local/sbin/lhpc-recovery-ap|if [ "${WIFI_MODE:-}" != "ap" ]; then
+I|none: a message naming the key, no decision|overlay/usr/local/sbin/lhpc-recovery-ap|log "WIFI_MODE=${WIFI_MODE:-unset} — this box joins a network, no recovery AP"
+I|test tests/recovery-ap.sh: WIFI_MODE gate (off exits, ap adds the profile)|overlay/usr/local/sbin/lhpc-recovery-ap|exit 0
+I|a wlan0 wait loop (break when present), no variant value; :58 ends without an AP if it never appears|overlay/usr/local/sbin/lhpc-recovery-ap|while [ "$i" -lt 30 ]; do [ -d /sys/class/net/wlan0 ] && break; i=$((i+1)); sleep 2; done
+I|no wlan0: the recovery AP is skipped with a warning (exit 0); no variant value, reviewed|overlay/usr/local/sbin/lhpc-recovery-ap|[ -d /sys/class/net/wlan0 ] || { log "WARNING: no wlan0 — cannot form recovery AP"; exit 0; }
+S|none: value use (WIFI_COUNTRY to iw reg), failure only warns, reviewed|overlay/usr/local/sbin/lhpc-recovery-ap|iw reg set "$WIFI_COUNTRY" >/dev/null 2>&1 || log "WARNING: iw reg set $WIFI_COUNTRY failed"
+I|SUFFIX = the last 4 hex chars of the Pi serial for the recovery SSID; read by :65 (fallback 0000)|overlay/usr/local/sbin/lhpc-recovery-ap|SUFFIX="$(sed -n 's/^Serial\s*:\s*//p' /proc/cpuinfo 2>/dev/null | tail -c 5 | tr -d '\n' | tr 'A-F' 'a-f')"
+G|none: SSID suffix fallback 0000 when the serial is absent (pc), value use, reviewed|overlay/usr/local/sbin/lhpc-recovery-ap|[ -n "$SUFFIX" ] || SUFFIX=0000
+S|test tests/recovery-ap.sh: leftover recovery profile is recreated and activated|overlay/usr/local/sbin/lhpc-recovery-ap|nmcli connection delete "$CON" >/dev/null 2>&1 || true
+I|test tests/recovery-ap.sh: the profile is added (WIFI_MODE=ap); a failed add warns and ends (exit 0)|overlay/usr/local/sbin/lhpc-recovery-ap|nmcli connection add type wifi ifname wlan0 con-name "$CON" autoconnect yes ssid "$SSID"   >/dev/null 2>&1 || { log "WARNING: could not define recovery AP"; exit 0; }
+G|test tests/recovery-ap.sh: failed modify reports the partial was removed|overlay/usr/local/sbin/lhpc-recovery-ap|nmcli connection modify "$CON"   802-11-wireless.mode ap 802-11-wireless.band bg ipv4.method shared   ipv4.addresses "${AP_ADDR:-10.42.0.1}/${AP_PREFIX:-24}"   wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$PSK" >/dev/null 2>&1   || { nmcli connection delete "$CON" >/dev/null 2>&1 || true
+I|test tests/recovery-ap.sh: failed modify reports the partial was removed (exit 0 after the warning)|overlay/usr/local/sbin/lhpc-recovery-ap|log "WARNING: could not configure recovery AP — partial profile removed"; exit 0; }
+S|test tests/recovery-ap.sh: leftover recovery profile is recreated and activated (recovery AP up)|overlay/usr/local/sbin/lhpc-recovery-ap|if nmcli connection up "$CON" >/dev/null 2>&1; then
+I|test tests/recovery-ap.sh: WIFI_MODE gate (off exits, ap adds the profile)|overlay/usr/local/sbin/lhpc-recovery-ap|exit 0

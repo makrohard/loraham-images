@@ -104,6 +104,7 @@ python3 tests/variant-gates.py --self-test || exit 1
 
 echo "== ci-assert pc block: every absence check goes through path_state =="
 # A file test elsewhere in the block would read a path it cannot search as absent; path_state says unknown.
+# shellcheck disable=SC2016  # a sed address: ${PLATFORM:-pi} is the literal text of ci-assert.sh's block opening
 _pcb="$(sed -n '/^if \[ "${PLATFORM:-pi}" = pc \]; then$/,/^fi$/p' builder/ci-assert.sh)"
 _pcft="$(printf '%s\n' "$_pcb" | sed '/^  path_state(){/,/; }$/d' \
   | grep -nE '(\[\[?|(^|[;&|({ ]|then |do )test) +(! +)?-([abcdefghkprsuwxGLNOS]) |-(nt|ot|ef) ' || true)"

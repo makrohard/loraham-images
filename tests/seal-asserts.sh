@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # The seal's account, platform, network and secrets checks (builder/lib.sh root_locked, cloud_init_off,
-# root_by_uuid, net_default_on, wait_online_ok, strip_device_secrets) on fixture roots, plus which of them
-# seal.sh calls per PLATFORM. A check that passes the wrong state ships a root login, a stalled cloud-init
-# boot, a root= that breaks on another disk bus, a PC without network, a 2-minute boot wait or one device
-# secret on every card. The real functions are
+# root_by_uuid, net_default_on, wait_online_ok, strip_device_secrets, strip_console_boot_state) on fixture
+# roots, plus which of them seal.sh calls per PLATFORM. A check that passes the wrong state ships a root login,
+# a stalled cloud-init boot, a root= that breaks on another disk bus, a PC without network, a 2-minute boot
+# wait, one device secret or the console records of the build boot on every card. The real functions are
 # sourced from lib.sh in a child shell; the seal.sh dispatch block is extracted from seal.sh (not a copy).
 # shellcheck disable=SC2016  # the extracted block expands its own variables
 set -o errexit -o nounset -o pipefail
@@ -136,6 +136,50 @@ r="$(root sd-none)"; mkdir -p "$r/config"
 check "no config/secrets/" pass strip_device_secrets "$r"
 [ "$(grep -c '^strip_device_secrets "\$RUNTIME"$' builder/seal.sh)" = 1 ] && ok "seal.sh calls strip_device_secrets once" \
   || bad "seal.sh must call strip_device_secrets \"\$RUNTIME\" exactly once"
+
+echo "== strip_console_boot_state: the console's build-boot records gone, state/ at the baseline =="
+# con NAME: a fixture runtime as the build boot leaves it: the console's records, socket, locks and staged conf
+# beside what provisioning made (kept).
+con(){
+  local r s; r="$(root "$1")"; s="$r/state"
+  mkdir -p "$s/run/nginx" "$s/locks" "$s/jobs" "$s/binary" "$s/reticulum" "$s/source-registry" "$s/source-txn" \
+    "$s/stable-history-v2" "$r/config/nginx"
+  chmod 0755 "$s/run"
+  for f in maintenance selfupdate stackupdates webserver; do echo '{}' > "$s/$f.json"; done
+  python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$s/run/lhpc-web.sock"
+  : > "$s/locks/controller-runtime"; : > "$s/locks/selfupdate.lock"; : > "$s/locks/start-log-cap.lock"
+  : > "$s/locks/source.src-x.lock"; echo n > "$s/run/nginx/x"; echo a > "$s/auto-install.json"
+  echo j > "$s/jobs/a.job"; echo staged > "$r/config/nginx/lhpc.conf.staged"
+  echo u > "$r/config/nginx/_lhpc_updating.html"
+  echo "$r"
+}
+r="$(con cb-full)"
+check "build-boot console records" pass strip_console_boot_state "$r"
+left=""
+for p in state/maintenance.json state/selfupdate.json state/stackupdates.json state/webserver.json \
+  state/run/lhpc-web.sock state/locks/controller-runtime state/locks/selfupdate.lock state/locks/start-log-cap.lock \
+  config/nginx/lhpc.conf.staged; do [ ! -e "$r/$p" ] || left="$left $p"; done
+[ -z "$left" ] && ok "records, socket, console locks, staged conf gone" || bad "left:$left"
+kept="$(cat "$r/state/run/nginx/x" "$r/state/auto-install.json" "$r/state/jobs/a.job" \
+  "$r/config/nginx/_lhpc_updating.html" 2>&1 || true)"
+[ "$kept" = "$(printf 'n\na\nj\nu')" ] && [ -f "$r/state/locks/source.src-x.lock" ] \
+  && ok "provisioning state kept byte for byte" || bad "provisioning state changed: $kept"
+[ "$(stat -c %a "$r/state/run")" = 700 ] && ok "state/run 0700" || bad "state/run mode $(stat -c %a "$r/state/run")"
+# a deletion that silently does nothing (mocked only in the child shell) dies with the absent check's own text
+r="$(con cb-norm)"
+check "records not removed" "console build-boot state still present: state/maintenance.json" \
+  bash -c 'rm(){ :; }; . builder/lib.sh; strip_console_boot_state "$1"' _ "$r"
+r="$(con cb-extra)"; echo '{}' > "$r/state/newrecord.json"
+check "new state/ entry" "state/ entry outside the baseline: newrecord.json" strip_console_boot_state "$r"
+r="$(root cb-base)"; mkdir -p "$r/state/run" "$r/state/locks"; chmod 0700 "$r/state/run"
+for e in binary jobs reticulum source-registry source-txn stable-history-v2; do mkdir -p "$r/state/$e"; done
+echo a > "$r/state/auto-install.json"
+check "baseline-only state/" pass strip_console_boot_state "$r"
+r="$(root cb-none)"; mkdir -p "$r/config"
+check "no state/" pass strip_console_boot_state "$r"
+[ "$(grep -c '^strip_console_boot_state "\$RUNTIME"$' builder/seal.sh)" = 1 ] \
+  && ok "seal.sh calls strip_console_boot_state once" \
+  || bad "seal.sh must call strip_console_boot_state \"\$RUNTIME\" exactly once"
 
 echo "== seal.sh: which checks run per PLATFORM =="
 grep -qx 'root_locked "$ROOT"' builder/seal.sh && ok "seal.sh calls root_locked for every variant" || bad "seal.sh does not call root_locked"

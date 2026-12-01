@@ -226,6 +226,32 @@ strip_device_secrets() {
   log "assert OK: device secrets absent (config/secrets/ empty, no config/secrets.toml)"
 }
 
+# strip_console_boot_state RUNTIME (every platform): since LHPC 983d4c77 the console starts in the build boot and
+# leaves its own records there: update checks, maintenance tasks, webserver evidence, its socket and locks, and a
+# staged nginx conf that names the stripped certs. Each is per device and written again at first boot, so state/
+# ships at the v0.14.6 baseline with run/ 0700. The top level of state/ is checked against that set: a new
+# build-boot record fails the build instead of shipping. locks/ is checked by name only (its source and job lock
+# names follow the manifest). The absent check is its own, so a deletion that does nothing dies with its own text.
+strip_console_boot_state() {
+  local r="$1" p e
+  local strip="state/maintenance.json state/selfupdate.json state/stackupdates.json state/webserver.json
+    state/run/lhpc-web.sock state/locks/controller-runtime state/locks/selfupdate.lock
+    state/locks/start-log-cap.lock config/nginx/lhpc.conf.staged"
+  local base=" auto-install.json binary jobs locks reticulum run source-registry source-txn stable-history-v2 "
+  for p in $strip; do rm -f "$r/$p"; done
+  [ ! -d "$r/state/run" ] || chmod 0700 "$r/state/run"
+  for p in $strip; do
+    [ ! -e "$r/$p" ] || die "seal failed: console build-boot state still present: $p"
+  done
+  [ ! -d "$r/state/run" ] || [ "$(stat -c %a "$r/state/run")" = 700 ] || die "seal failed: state/run is not 0700"
+  if [ -d "$r/state" ]; then
+    while IFS= read -r e; do
+      case "$base" in *" $e "*) ;; *) die "seal failed: state/ entry outside the baseline: $e" ;; esac
+    done < <(ls -A "$r/state")
+  fi
+  log "assert OK: no console build-boot state (state/ at the baseline set, run/ 0700, no staged nginx conf)"
+}
+
 # cloud_init_off ROOT (pc): build.sh's stage writes /etc/cloud/cloud-init.disabled; no instance of the
 # build boot ships.
 cloud_init_off() {

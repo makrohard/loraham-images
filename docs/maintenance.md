@@ -29,7 +29,9 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   loopback only; on a desktop image also: the desktop composition (chromium, chromium-common, lightdm, labwc,
   wayvnc) and Chromium as the default browser (`x-www-browser`)
 - seal: no build-boot state ships: `/var/log/journal` empty (the persistent journal would keep the
-  build boot's), no `/var/lib/systemd/timers/stamp-*`, no `chrony.drift`, no `/etc/vnc/updateid`
+  build boot's), no `/var/lib/systemd/timers/stamp-*`, no `chrony.drift`, no `/etc/vnc/updateid`, no LHPC
+  console records (`state/` at its baseline: no maintenance/selfupdate/stackupdates/webserver.json, no web
+  socket, no console locks, `run/` 0700; no `config/nginx/lhpc.conf.staged`)
 - seal: root has no password login (an empty root field is locked to `!`, then the field must start
   with `!` or `*`); `systemd-networkd-wait-online` masked on the Pi variants, and on pc-headless kept with
   the `--any` drop-in equal to `builder/pc/wait-online-any.conf`; pc-headless also: cloud-init disabled

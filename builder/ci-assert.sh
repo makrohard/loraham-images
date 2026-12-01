@@ -183,6 +183,14 @@ if [ -z "$cs" ] || [ "$cs" = "N0CALL" ]; then ok "callsign unset/default (${cs:-
   || fail "device PKI (server cert/key) missing after firstboot"
 ok "fresh device PKI present"
 
+# fresh per-device web session key: the seal empties config/secrets/, so a key here was made by this
+# boot's console (48 random bytes, 0600, owned by the operator), never one shared by every card
+SESSION_KEY="$RUNTIME/config/secrets/web_session.key"
+[ -s "$SESSION_KEY" ] && [ "$(stat -c %s "$SESSION_KEY")" -ge 48 ] \
+  && [ "$(stat -c %a "$SESSION_KEY")" = 600 ] && [ "$(stat -c %U "$SESSION_KEY")" = "$OP" ] \
+  || fail "web session key missing after first boot (or not 0600 / >= 48 bytes / owned by $OP): $SESSION_KEY"
+ok "fresh web session key present"
+
 # keyboard: the configured layout actually reached /etc/default/keyboard. The base ships 'gb'
 # while the image's other defaults are German, so this catches both a step that silently did
 # nothing and a step that wrote something other than what was configured.

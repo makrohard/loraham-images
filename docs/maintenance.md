@@ -13,13 +13,14 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
 - **AP DHCP/NAT deps present** (`dnsmasq-base` + nftables/iptables) — else Lite hands out no address
 - seal: no private-key PEM block anywhere, and every key-named file (`*.key`, `id_*`, `.p12`, …) still
   carries the bytes its package shipped (dpkg's checksums); no pip cache; fio, rpcbind and saned not enabled, wayvnc
-  on loopback; Debian's `nftables.service` not enabled; LHPC PKI/host-keys/machine-id gone; account hash ==
+  on loopback; Debian's `nftables.service` not enabled; LHPC PKI/device secrets (`config/secrets/` contents,
+  `secrets.toml`)/host-keys/machine-id gone; account hash ==
   documented onboarding password; `lhpc-growroot.service` armed + `growpart` present (both
   hard-asserted), firstboot `Requires=` it, and the base's systemd `rpi-resize.service` not armed
   beside it
 - Gate A2 (throwaway copy, `--private-network`): out-of-box journey — user units, `/healthz`, web
   GUI loads, recovery sshd on all interfaces wherever `SSH_ENABLE=on` (both variants today),
-  no stack web-UI page proxied (console listener only; pages are set per radio after Hardware setup), daemon start refused, fresh device PKI,
+  no stack web-UI page proxied (console listener only; pages are set per radio after Hardware setup), daemon start refused, fresh device PKI + web session key,
   swap fixture, firstboot idempotent — plus the **cold-reboot** gate + host-netns-unchanged; on a pc
   image also: the three NetworkManager profile directories (/etc/NetworkManager/system-connections,
   /usr/lib/NetworkManager/system-connections, /run/NetworkManager/system-connections) hold no entry

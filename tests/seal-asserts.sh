@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# The seal's account, platform and network checks (builder/lib.sh root_locked, cloud_init_off,
-# root_by_uuid, net_default_on, wait_online_ok) on fixture roots, plus which of them seal.sh calls per
-# PLATFORM. A check that passes the wrong state ships a root login, a stalled cloud-init boot, a root=
-# that breaks on another disk bus, a PC without network or a 2-minute boot wait. The real functions are
+# The seal's account, platform, network and secrets checks (builder/lib.sh root_locked, cloud_init_off,
+# root_by_uuid, net_default_on, wait_online_ok, strip_device_secrets) on fixture roots, plus which of them
+# seal.sh calls per PLATFORM. A check that passes the wrong state ships a root login, a stalled cloud-init
+# boot, a root= that breaks on another disk bus, a PC without network, a 2-minute boot wait or one device
+# secret on every card. The real functions are
 # sourced from lib.sh in a child shell; the seal.sh dispatch block is extracted from seal.sh (not a copy).
 # shellcheck disable=SC2016  # the extracted block expands its own variables
 set -o errexit -o nounset -o pipefail
@@ -107,6 +108,34 @@ check "pc unmasked + drop-in = the real source" pass wait_online_ok "$r" pc "$SR
 want="$(printf 'ExecStart=\nExecStart=%s --any' "$W")"
 [ "$(grep '^ExecStart' "$SRC")" = "$want" ] \
   && ok "source: ExecStart lines are exactly the reset, then --any" || bad "builder/pc/wait-online-any.conf ExecStart lines: $(grep -c '^ExecStart' "$SRC") lines, want the reset then --any"
+
+echo "== strip_device_secrets: config/secrets/ emptied (dir kept), secrets.toml gone =="
+# sec NAME: a fixture runtime with build-written secrets (a dotfile and a subdir too) beside local.toml.
+sec(){
+  local r; r="$(root "$1")"; mkdir -p "$r/config/secrets/r1"; chmod 0700 "$r/config/secrets"
+  echo k > "$r/config/secrets/web_session.key"; echo k > "$r/config/secrets/r1/id.key"
+  echo k > "$r/config/secrets/.hidden"; echo 's=1' > "$r/config/secrets.toml"; echo 'callsign="N0CALL"' > "$r/config/local.toml"
+  echo "$r"
+}
+r="$(sec sd-full)"
+check "build-written secrets" pass strip_device_secrets "$r"
+[ -d "$r/config/secrets" ] && [ "$(stat -c %a "$r/config/secrets")" = 700 ] && ok "config/secrets/ kept, mode kept" \
+  || bad "config/secrets/ removed or its mode changed"
+[ -z "$(ls -A "$r/config/secrets" 2>/dev/null)" ] && ok "config/secrets/ empty" || bad "left in config/secrets/: $(ls -A "$r/config/secrets")"
+[ ! -e "$r/config/secrets.toml" ] && ok "secrets.toml gone" || bad "secrets.toml kept"
+[ "$(cat "$r/config/local.toml")" = 'callsign="N0CALL"' ] && ok "local.toml unchanged" || bad "local.toml changed"
+# a deletion that silently does nothing (mocked only in the child shell) must die, each path on its own
+r="$(sec sd-nofind)"
+check "config/secrets/ not emptied" "still present: $r/config/secrets/" bash -c 'find(){ :; }; . builder/lib.sh; strip_device_secrets "$1"' _ "$r"
+r="$(sec sd-norm)"
+check "secrets.toml not removed" "still present: $r/config/secrets.toml" bash -c 'rm(){ :; }; . builder/lib.sh; strip_device_secrets "$1"' _ "$r"
+r="$(root sd-empty)"; mkdir -p "$r/config/secrets"
+check "empty config/secrets/" pass strip_device_secrets "$r"
+[ -d "$r/config/secrets" ] && ok "empty config/secrets/ kept" || bad "empty config/secrets/ removed"
+r="$(root sd-none)"; mkdir -p "$r/config"
+check "no config/secrets/" pass strip_device_secrets "$r"
+[ "$(grep -c '^strip_device_secrets "\$RUNTIME"$' builder/seal.sh)" = 1 ] && ok "seal.sh calls strip_device_secrets once" \
+  || bad "seal.sh must call strip_device_secrets \"\$RUNTIME\" exactly once"
 
 echo "== seal.sh: which checks run per PLATFORM =="
 grep -qx 'root_locked "$ROOT"' builder/seal.sh && ok "seal.sh calls root_locked for every variant" || bad "seal.sh does not call root_locked"

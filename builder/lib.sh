@@ -213,6 +213,19 @@ root_locked() {
   esac
 }
 
+# strip_device_secrets RUNTIME (every platform): every file under config/secrets/ and config/secrets.toml is
+# per device and created on demand (web console session key, MeshCom xr_pw, MeshCore identities, ...); one
+# written during the build would ship on every card. The directory stays as the installer made it (owner,
+# mode); the check uses ls, not find, so a deletion that silently does nothing cannot also blind it.
+strip_device_secrets() {
+  local d="$1/config/secrets" t="$1/config/secrets.toml"
+  rm -f "$t"
+  [ -d "$d" ] && find "$d" -mindepth 1 -delete
+  [ ! -e "$t" ] || die "seal failed: device secrets still present: $t"
+  [ ! -d "$d" ] || [ -z "$(ls -A "$d")" ] || die "seal failed: device secrets still present: $d/ not empty"
+  log "assert OK: device secrets absent (config/secrets/ empty, no config/secrets.toml)"
+}
+
 # cloud_init_off ROOT (pc): build.sh's stage writes /etc/cloud/cloud-init.disabled; no instance of the
 # build boot ships.
 cloud_init_off() {

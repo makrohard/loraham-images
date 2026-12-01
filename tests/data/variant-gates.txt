@@ -71,7 +71,7 @@ S|none: path only, reviewed; the MOTD text is read by a human, no reader in tree
 S|effect of G build.sh:140 (WIFI_POWERSAVE_DISABLE): the conf.d dir only; OPEN on that G row (no test runs the branch)|builder/build.sh|install -d -m0755 "$ROOT/etc/NetworkManager/conf.d"
 S|effect of G build.sh:140 (WIFI_POWERSAVE_DISABLE): the drop-in; OPEN on that G row (no test runs the branch)|builder/build.sh|cat > "$ROOT/etc/NetworkManager/conf.d/wifi-nopowersave.conf" <<'EOF'␤# loraham-images: keep the Zero 2 W Wi-Fi AP alive under sustained load.␤# Undo: remove this file and `systemctl restart NetworkManager`.␤[connection]␤wifi.powersave = 2␤EOF
 S|OPEN: holder not proven: disarm removes lhpc-slim on every variant (build.sh:240; seal.sh:290-297 asserts it gone), so P3 cannot see a pc entering|builder/build.sh|install -m0755 "$_here/slim.sh"            "$ROOT/usr/local/sbin/lhpc-slim"
-S|effect of G build.sh:159 (desktop): the list lhpc-slim reads; desktop w/o it dies at publish (slim report)|builder/build.sh|install -D -m0644 "$_here/slim-packages.list" "$ROOT/usr/local/share/lhpc-slim.list"
+S|effect of G build.sh:159 (desktop): the list lhpc-slim reads; own catch: install -D under errexit (build.sh:9) dies only when the source list is missing; no publish catch (slim.sh:77 exits 0 with a report)|builder/build.sh|install -D -m0644 "$_here/slim-packages.list" "$ROOT/usr/local/share/lhpc-slim.list"
 S|read back by .github/workflows/build-images.yml:187-188 (logs-<variant> artifact upload)|builder/build.sh|mkdir -p "$OUT/logs-$VARIANT"
 S|read back by .github/workflows/build-images.yml:187-188 (logs artifact); path only, reviewed|builder/build.sh|cp -a "$ROOT/var/log/lhpc-provision.log" "$OUT/logs-$VARIANT/" 2>/dev/null || true
 S|read back by .github/workflows/build-images.yml:201 (composition json uploaded per variant)|builder/build.sh|cp -a "$ROOT/var/log/lhpc-composition.json" "$OUT/logs-$VARIANT/" 2>/dev/null || true
@@ -88,7 +88,7 @@ G|OPEN: desktop skipping the slim-report check publishes silently; no test|build
 I|none: value use, reviewed|builder/build.sh|head_room=$(( CAP - sz ))
 S|none: value use (numbers appended to the slim report), reviewed; read by a human in slim-report-<variant>.txt|builder/build.sh|printf 'final %s: %s bytes — cap %s bytes, headroom %s bytes\n'            "$(basename "$FINAL")" "$sz" "$CAP" "$head_room"
 S|read back by .github/workflows/build-images.yml:236-238 (desktop slim report into the release)|builder/build.sh|} >> "$SLIM_REPORT"
-G|none: value use, reviewed|builder/build.sh|sed -n 's/^.*slim WARNING: //p' "$SLIM_REPORT" | while IFS= read -r _w; do
+G|none: prints slim's WARNING lines from $SLIM_REPORT as ::warning:: annotations, value use, reviewed|builder/build.sh|sed -n 's/^.*slim WARNING: //p' "$SLIM_REPORT" | while IFS= read -r _w; do
 G|none: a soft ::warning:: only (headroom < 250 MiB); the hard cap is size_gate build.sh:383, fail closed|builder/build.sh|if [ "$head_room" -lt $((250 * 1024 * 1024)) ]; then
 G|test tests/composition-policy.py: omission_allowance lite/desktop/pc-headless|builder/check-composition.py|if variant == "desktop":
 G|OPEN: main() desktop flag (GUI-built check) not run by any test|builder/check-composition.py|desktop = variant == "desktop"
@@ -155,7 +155,7 @@ G|none: value use, reviewed|builder/ci-assert.sh|if [ "$(dpkg-query -W -f='${db:
 I|none: the installed lhpc path as a computed command word, no variant decision|builder/ci-assert.sh|as_op "$LHPC" status > /tmp/st.txt 2>&1 || true
 I|none: the installed lhpc path as a computed command word, no variant decision|builder/ci-assert.sh|out="$(as_op "$LHPC" stack start daemon --yes 2>&1 || true)"
 I|none: the installed lhpc path as a computed command word, no variant decision|builder/ci-assert.sh|as_op "$LHPC" status 2>&1 | grep -E '\[[a-z0-9_-]+\] .*\((running|degraded)\)' && fail "a stack is running"
-I|none: a message naming the key, no decision|builder/ci-assert.sh|echo "$listeners" | grep -qE '(^0\.0\.0\.0:22$|^\*:22$|^\[::\]:22$)'     || fail "SSH_ENABLE=on but sshd is not listening on all interfaces (got: ${listeners:-none})"
+I|an assertion: the or-branch fail writes FAIL to the gate result and gate-a2.sh:145 dies when sshd does not listen on all interfaces|builder/ci-assert.sh|echo "$listeners" | grep -qE '(^0\.0\.0\.0:22$|^\*:22$|^\[::\]:22$)'     || fail "SSH_ENABLE=on but sshd is not listening on all interfaces (got: ${listeners:-none})"
 I|dies: sshd listen state disagreeing with SSH_ENABLE fails either side|builder/ci-assert.sh|[ -z "$listeners" ] || fail "SSH_ENABLE!=on, but port 22 listens: $listeners"
 I|none: a message naming the key, no decision|builder/ci-assert.sh|ok "sshd off (SSH_ENABLE!=on)"
 S|none: value use (as_op runs a check as the operator with its user bus), reviewed|builder/ci-assert.sh|as_op(){ runuser -u "$OP" -- env -u INVOCATION_ID HOME="/home/$OP" USER="$OP" LOGNAME="$OP"    XDG_RUNTIME_DIR="$XRD" DBUS_SESSION_BUS_ADDRESS="unix:path=$XRD/bus"    PATH="/home/$OP/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" "$@"; }
@@ -273,7 +273,7 @@ I|OPEN: holder not proven: the catch-all die on an unknown PLATFORM: a decision,
 I|OPEN: holder not proven: the catch-all die on an unknown PLATFORM: a decision, not a message|builder/lib.sh|*) die "unknown PLATFORM '$p'" ;;
 I|test tests/platform.sh: image_env_write pc = golden + BOOT_DIR + PLATFORM=pc|builder/lib.sh|printf 'BOOT_DIR=%s\nPLATFORM=pc\n' "$BOOT_DIR" >> "$f"
 S|none: a UTC timestamp for log lines (log/warn/die), no variant value, reviewed|builder/lib.sh|_ts() { date -u +'%Y-%m-%dT%H:%M:%SZ'; }
-S|none: a ::group:: marker on stderr for the CI log, no variant value, reviewed|builder/lib.sh|group_begin() { printf '::group::%s\n' "$*" >&2 2>/dev/null || true; log "$*"; }
+S|none: a ::group:: marker on stderr for the CI log; shrink.sh:18 group_begin "shrink: minimise partition $ROOT_PART ..." puts a platform value in the title only, reviewed|builder/lib.sh|group_begin() { printf '::group::%s\n' "$*" >&2 2>/dev/null || true; log "$*"; }
 I|fsck_checked: rc = e2fsck -pf's exit on the platform root partition; read by the case :23-26 (0-2 ok, else -y, else dies)|builder/lib.sh|e2fsck -pf "$dev" || rc=$?
 G|dies: e2fsck could not correct the partition (exit > 2 after -y)|builder/lib.sh|case "$rc" in
 I|fsck_checked returns 0 on e2fsck exit 0-2 (clean or corrected), no variant value|builder/lib.sh|0|1|2) return 0 ;;
@@ -290,13 +290,13 @@ I|load_env: strips a CR from the line, no variant value|builder/lib.sh|line="${l
 I|load_env: skips blank and comment lines, no variant value|builder/lib.sh|case "$line" in ''|'#'*) continue ;; esac
 G|dies: malformed env line (load_env)|builder/lib.sh|case "$line" in *'='*) : ;; *) die "malformed env line in $file: $line" ;; esac
 I|load_env: key and val of a KEY=value line; the sources rule binds the key as itself (D names)|builder/lib.sh|key="${line%%=*}"; val="${line#*=}"
-G|dies: env key not a shell name (load_env :56-58)|builder/lib.sh|case "$key" in
-G|dies: env key not a shell name (load_env :56-58)|builder/lib.sh|[A-Z_][A-Z0-9_]*) : ;;
+G|dies: a key outside the glob dies at lib.sh:58; the glob [A-Z_][A-Z0-9_]* also accepts AB-C, which printf -v (lib.sh:62) refuses under errexit|builder/lib.sh|case "$key" in
+G|dies: a key outside the glob dies at lib.sh:58; the glob [A-Z_][A-Z0-9_]* also accepts AB-C, which printf -v (lib.sh:62) refuses under errexit|builder/lib.sh|[A-Z_][A-Z0-9_]*) : ;;
 I|load_env: strips an inline comment from val, no variant value|builder/lib.sh|case "$val" in *" #"*) val="${val%% #*}" ;; esac   # strip inline comment (space + #)
 I|load_env: right-trims val, no variant value|builder/lib.sh|val="${val%"${val##*[![:space:]]}"}"               # rtrim
 I|cleanup_image: rc = the exit status the EXIT trap saw, returned unchanged at :77|builder/lib.sh|local rc=$?
 I|cleanup_image: set +e so every cleanup step runs, no variant value|builder/lib.sh|set +e
-G|none: cleanup_image unmounts the boot mount if mounted, best effort, no variant value, reviewed|builder/lib.sh|[ -n "$MNT_BOOT" ] && mountpoint -q "$MNT_BOOT" && umount -R "$MNT_BOOT" 2>/dev/null
+G|none: cleanup_image unmounts the boot mount if mounted, best effort; MNT_BOOT="$root$BOOT_DIR" (lib.sh:95) carries the platform's BOOT_DIR as a path only, reviewed|builder/lib.sh|[ -n "$MNT_BOOT" ] && mountpoint -q "$MNT_BOOT" && umount -R "$MNT_BOOT" 2>/dev/null
 S|none: cleanup_image unmounts the root mount if mounted, best effort, reviewed|builder/lib.sh|[ -n "$MNT_ROOT" ] && mountpoint -q "$MNT_ROOT" && umount -R "$MNT_ROOT" 2>/dev/null
 G|none: cleanup_image detaches the loop device if attached, best effort, reviewed|builder/lib.sh|[ -n "$LOOPDEV" ] && losetup "$LOOPDEV" >/dev/null 2>&1 && losetup -d "$LOOPDEV" 2>/dev/null
 I|cleanup_image returns the trap's rc unchanged, no variant value|builder/lib.sh|return $rc
@@ -359,7 +359,7 @@ S|test tests/static.sh: BOOTSTRAP_GUI per variant env (lite, desktop, pc-headles
 G|OPEN: desktop skip dies in ci-assert CA check, pc in P2; lite entering not caught|builder/provision.sh|if [ "$VARIANT" = "desktop" ]; then
 G|none: value use, reviewed|builder/provision.sh|if [ ! -f "$WALL" ]; then
 G|none: value use, reviewed|builder/provision.sh|elif [ ! -f "$WP" ]; then
-S|none: value use, reviewed|builder/provision.sh|sed -i "s#^wallpaper=.*#wallpaper=$WALL#" "$WP"
+S|none: value use; the grep/die read-back at provision.sh:352 dies when the line is not applied, reviewed|builder/provision.sh|sed -i "s#^wallpaper=.*#wallpaper=$WALL#" "$WP"
 G|dies: wallpaper line not applied|builder/provision.sh|grep -q "^wallpaper=$WALL\$" "$WP" || die "wallpaper line not applied to $WP"
 G|dies: self-hosted README missing|builder/provision.sh|[ -f "$README" ] || die "self-hosted README not found at $README — refusing to ship a launcher that opens nothing"
 G|dies: lhpc-slim nonzero after mutating|builder/provision.sh|/usr/local/sbin/lhpc-slim "$VARIANT" || die "image slimming failed after it began mutating — see /var/log/lhpc-slim.log"
@@ -385,7 +385,7 @@ G|dies: composition check nonzero fails provisioning (lhpc-check-composition row
 S|OPEN: holder not proven: P3 (ci-assert.sh:85) does not list ini_set's dirs; the same desktop block's python3-markdown + libnss3-tools are refused by P2 (ci-assert.sh:71-81)|builder/provision.sh|mkdir -p "$(dirname "$f")"
 G|effect of G provision.sh:321 (desktop): ini_set creates the ini file with its section; same holder as that G row|builder/provision.sh|[ -f "$f" ] || printf '[%s]\n' "$sec" > "$f"
 G|effect of G provision.sh:321 (desktop): ini_set adds a missing section; same holder as that G row|builder/provision.sh|grep -q "^\[$sec\]" "$f" || printf '\n[%s]\n' "$sec" >> "$f"
-I|ka = the ini key with / escaped for a sed address (mimetype keys); used only by ini_set's sed lines :315-316|builder/provision.sh|local ka="${k//\//\\/}"
+I|ka = the ini key with / escaped for a sed address (mimetype keys); used only at provision.sh:315 (:316 uses $k)|builder/provision.sh|local ka="${k//\//\\/}"
 G|effect of G provision.sh:321 (desktop): ini_set probes the key within its section; same holder as that G row|builder/provision.sh|if sed -n "/^\[$sec\]/,/^\[/{/^$ka=/p}" "$f" | grep -q .; then
 S|effect of G provision.sh:321 (desktop): ini_set replaces the key in its section; same holder as that G row|builder/provision.sh|sed -i "/^\[$sec\]/,/^\[/{s|^$k=.*|$k=$v|}" "$f"
 S|effect of G provision.sh:321 (desktop): ini_set appends the key to its section; same holder as that G row|builder/provision.sh|sed -i "/^\[$sec\]/a $k=$v" "$f"
@@ -406,7 +406,7 @@ S|none: value use, reviewed|builder/shrink.sh|command -v zerofree >/dev/null 2>&
 G|dies: root fs type not ext4 after shrink|builder/shrink.sh|[ "$blkid_type" = "ext4" ] || die "p${ROOT_PART} fs type is '$blkid_type', expected ext4 after shrink"
 G|dies: boot fs type not vfat|builder/shrink.sh|case "$boot_type" in vfat|msdos) : ;; *) die "p${BOOT_PART} fs type is '$boot_type', expected vfat" ;; esac
 G|test tests/gpt-shrink.sh: pc backup GPT tail, sgdisk -v no problems|builder/shrink.sh|gpt_tail=0; [ "$PTABLE" = gpt ] && gpt_tail=33
-G|none: value use, reviewed|builder/shrink.sh|command -v zerofree >/dev/null 2>&1 && zerofree "$P" || warn "zerofree unavailable — skipping"
+G|none: zerofree on $P (shrink.sh:20, the root partition) or a warning, best effort, reviewed|builder/shrink.sh|command -v zerofree >/dev/null 2>&1 && zerofree "$P" || warn "zerofree unavailable — skipping"
 S|test tests/gpt-shrink.sh: shrink.sh on the pc disk, p1 geometry + sgdisk -v (P = the platform root partition)|builder/shrink.sh|resize2fs -M "$P"
 I|blk_count of the platform root fs (dumpe2fs); G shrink.sh:31 dies if empty; test tests/gpt-shrink.sh: p1 geometry|builder/shrink.sh|blk_count="$(dumpe2fs -h "$P" 2>/dev/null | awk -F: '/Block count/{gsub(/ /,"",$2);print $2}')"
 I|blk_size of the platform root fs (dumpe2fs); G shrink.sh:31 dies if empty; test tests/gpt-shrink.sh: p1 geometry|builder/shrink.sh|blk_size="$(dumpe2fs -h "$P" 2>/dev/null | awk -F: '/Block size/{gsub(/ /,"",$2);print $2}')"
@@ -493,7 +493,7 @@ I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): victims = 
 I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): the locale deleter returns 0 bytes when nothing is to delete|builder/slim.sh|[ -n "$victims" ] || { printf '0'; return 0; }
 I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): freed = the locale bytes; a failure returns 1 (prune_group fatal)|builder/slim.sh|freed="$(bytes_of $victims)" || return 1
 I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): deletes the locale victims, a failure returns 1 (prune_group fatal)|builder/slim.sh|rm -rf $victims || return 1
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): victims = chromium locale paks outside de/en, the deleter's targets|builder/slim.sh|victims="$(find /usr/lib/chromium/locales -mindepth 1 -maxdepth 1 -name '*.pak'                     ! -name 'de.pak' ! -name 'en-US.pak' -print)"
+I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): victims = chromium locale paks; keeps exactly de.pak + en-US.pak (slim.sh:206), the deleter's targets|builder/slim.sh|victims="$(find /usr/lib/chromium/locales -mindepth 1 -maxdepth 1 -name '*.pak'                     ! -name 'de.pak' ! -name 'en-US.pak' -print)"
 I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): the locale deleter returns 0 bytes when nothing is to delete|builder/slim.sh|[ -n "$victims" ] || { printf '0'; return 0; }
 I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): freed = the locale bytes; a failure returns 1 (prune_group fatal)|builder/slim.sh|freed="$(bytes_of $victims)" || return 1
 I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): deletes the pak victims, a failure returns 1 (prune_group fatal)|builder/slim.sh|rm -f $victims || return 1

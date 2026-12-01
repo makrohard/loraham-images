@@ -1619,6 +1619,11 @@ class Scan:
         p, ops, ws = c.pname, c.words[c.cw + 1:], self.words_of(c)
         callee = c.fwdprog[0] if c.fwdprog else p
         gated, mt = id(c) in self.gated, self.mentions(f, c)
+        # cell F8 (a redirect write: target or content) is a row on every path, so it is decided before any return
+        if [r for r in self.wfile(c) if gated or self.wtaint(f, r[2], c.func)] or \
+                [r for r in c.redirs if r[3] and self.wtaint(f, Word(r[3]["parts"], r[3]["line"]), c.func)] or \
+                [r for r in c.redirs if r[1] == "<<<" and self.wtaint(f, r[2], c.func)]:
+            add("S", c.line)
         texts = self.atexts(c)
         if any(v[2] in (":=", "=") for w in ws for v in vparts(w.parts)) or \
                 any(ARITH_SET.search(t) for t in texts) or p == "let":  # cell B*
@@ -1637,13 +1642,10 @@ class Scan:
             return None
         if c.cond and c.pipefrom and any(id(x) in self.sc for x in c.pipefrom):  # cell P.In St / G.PL
             return add("G", c.line)
-        wr = [r for r in self.wfile(c) if gated or self.wtaint(f, r[2], c.func)] or \
-            [r for r in c.redirs if r[3] and self.wtaint(f, Word(r[3]["parts"], r[3]["line"]), c.func)] or \
-            [r for r in c.redirs if r[1] == "<<<" and self.wtaint(f, r[2], c.func)]  # cell F8 (target or content)
         if any(not self.plain(v) for _, v in c.assigns):  # cell A'
             return stop("an assignment that is not a plain one in scope")
-        if not c.words:  # cell A (T by BIND), A.En, F8
-            return add("S", c.line) if wr or any(n in self.exported for n, _ in c.assigns) else None
+        if not c.words:  # cell A (T by BIND), A.En
+            return add("S", c.line) if any(n in self.exported for n, _ in c.assigns) else None
         if self.xok(f, c, self.gated) and (p == "exit" or self.defs_of(f, callee) & self.exitf):  # cell X-ok
             return stop("a success end in scope (exit 0, bare exit, non-literal exit, an exit-0 callable)")
         if p == "exit":  # cell X-fail (GH) / X'
@@ -1659,9 +1661,9 @@ class Scan:
             if any(id(x) in self.sc for x in c.pipefrom) or \
                     [r for r in c.redirs if r[1] in ("<<", "<<-", "<<<") and (mt or gated)]:  # cell P.In'
                 return stop("an in-scan function reading a tainted stdin")
-            # cell F3.O redirected / F8; cell F3.Fw: a "$@" forwarder hands the words to a program outside the scan,
+            # cell F3.O redirected; cell F3.Fw: a "$@" forwarder hands the words to a program outside the scan,
             # so its call is an S row when it mentions a tainted value or sits in a gated region
-            return add("S", c.line) if self.wout(c) or wr or (callee in self.fwd and (mt or gated)) else None
+            return add("S", c.line) if self.wout(c) or (callee in self.fwd and (mt or gated)) else None
         if p in ("[", "[[", "test"):  # cell N (test not a G row)
             return stop("a test with a tainted word that is not a G row") if mt else None
         if p in NOBIND:  # cell N
@@ -1670,12 +1672,12 @@ class Scan:
             if any((w.lit() or "").startswith("-") or (lead_assign(w) and not self.plain(split_assign(w)[1]))
                    or (not lead_assign(w) and w.lit() is None) for w in ops):
                 return stop("a declaration with an option or a value that is not plain in scope")
-            if p == "export" and (wr or any(self.wtaint(f, w, c.func) or
-                                            self.tname(f, split_assign(w)[0] if lead_assign(w) else w.lit())
-                                            for w in ops)):
+            if p == "export" and any(self.wtaint(f, w, c.func) or
+                                     self.tname(f, split_assign(w)[0] if lead_assign(w) else w.lit())
+                                     for w in ops):
                 return add("S", c.line)
             names = {split_assign(w)[0] if lead_assign(w) else w.lit() for w in ops}
-            return add("S", c.line) if wr or names & self.exported else None  # cell A.En: an exported name
+            return add("S", c.line) if names & self.exported else None  # cell A.En: an exported name
         if p in ("return", "break", "continue"):  # cell C
             return stop("return / break / continue in scope")
         if p in BUILTIN or p == "select":  # cell P' / B'

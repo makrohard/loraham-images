@@ -799,3 +799,33 @@
 &|builder/build.sh|+|fu9(){ exit 1; }
 &|builder/ci-assert.sh|+|fu9(){ exit 0; }
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then fu9; fi
+# --- F8: a redirect write is an S row on every path of the channel table (a no-row form: NOBIND, a failure exit,
+# a test that is not a G row); the twin lists it, the control without the redirect lists no S row
+1|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\n: > /x/o\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\n: > /x/o\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|: > /x/o
+0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\n:\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+1|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\ntrue > /x/o\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\ntrue > /x/o\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|true > /x/o
+0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\ntrue\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+1|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\nexit 1 > /x/o\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\nexit 1 > /x/o\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|exit 1 > /x/o
+0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\nexit 1\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+1|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\n[ -n x ] > /x/o\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\n[ -n x ] > /x/o\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|[ -n x ] > /x/o
+0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\n[ -n x ]\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then

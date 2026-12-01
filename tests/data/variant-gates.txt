@@ -238,7 +238,7 @@ I|checks no failed unit beyond the noise list; fail() writes FAIL to RESULT, rea
 S|read back by builder/gate-a2.sh:139-145 (PASS in RESULT = the gate passes)|builder/ci-assert.sh|echo "PASS"; echo "PASS" > "$RESULT"
 X|dies: SEALED/VARIANT :? usage|builder/gate-a2.sh|SEALED="${1:?sealed image}"; VARIANT="${2:?variant}"
 S|none: path only (WORK and the logs-<variant> dir), reviewed|builder/gate-a2.sh|mkdir -p "$WORK" "$OUT/logs-$VARIANT"
-S|none: value use (require_free budget from the sealed size), reviewed; dies early if the disk is short|builder/gate-a2.sh|require_free "$(dirname "$COPY")" $(( $(stat -c%s "$SEALED") + 2 * 1024*1024*1024 ))
+S|none: value use (require_free budget from the sealed size), reviewed; dies early if the disk is short|builder/gate-a2.sh|require_free "$(dirname "$COPY")" $(( sealed_bytes + 2 * 1024*1024*1024 ))
 S|none: path only (the throwaway copy), reviewed|builder/gate-a2.sh|cp --reflink=auto "$SEALED" "$COPY"
 S|none: path only (the EXIT trap removes the throwaway copy), reviewed|builder/gate-a2.sh|trap 'set +e; cleanup_image; rm -f "$COPY"' EXIT
 S|none: path only (grows the throwaway copy by 2G), reviewed|builder/gate-a2.sh|truncate -s +2G "$COPY"
@@ -503,7 +503,6 @@ I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): prune_grou
 G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): collects referenced wallpapers outside WP_KEEP; any = the group ships unpruned|builder/slim.sh|case " $WP_KEEP " in *" $ref "*) ;; *) outside="$outside $ref" ;; esac
 G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): a referenced wallpaper outside WP_KEEP: the group ships unpruned with a warning|builder/slim.sh|if [ -n "$outside" ]; then
 I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): prune_group returns after a stale group (nothing deleted)|builder/slim.sh|return 0
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): wallpapers' locals, no value|builder/slim.sh|local victims freed keep_expr=()
 I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): keep_expr = find exclusions for the WP_KEEP names|builder/slim.sh|for ref in $WP_KEEP; do keep_expr+=( ! -name "$ref" ); done
 I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): victims = wallpapers outside the keep set, the deleter's targets|builder/slim.sh|victims="$(find "$WP_DIR" -mindepth 1 -maxdepth 1 -type f "${keep_expr[@]}" -print)"
 G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): no victims: nothing to delete|builder/slim.sh|if [ -z "$victims" ]; then
@@ -546,7 +545,6 @@ I|load_kv: skips a line with no =, no variant value|overlay/usr/local/sbin/lhpc-
 I|load_kv: k and v of a KEY=value line; the sources rule binds k as itself (D names)|overlay/usr/local/sbin/lhpc-firstboot|k="${line%%=*}"; v="${line#*=}"
 I|load_kv: strips an inline comment from v, no variant value|overlay/usr/local/sbin/lhpc-firstboot|case "$v" in *" #"*) v="${v%% #*}" ;; esac   # strip inline comment (space + #)
 I|load_kv: right-trims v, no variant value|overlay/usr/local/sbin/lhpc-firstboot|v="${v%"${v##*[![:space:]]}"}"               # rtrim
-I|CFG = the allowlisted lhpc-config.txt overrides; read only through ov (the sources rule: literal keys, D reads)|overlay/usr/local/sbin/lhpc-firstboot|declare -A CFG=()
 S|none: the reject reason to lhpc-config-error.txt on the boot partition (BOOT_DIR), read by the user, reviewed|overlay/usr/local/sbin/lhpc-firstboot|printf 'loraham-images: lhpc-config.txt was rejected — %s\nFix it on the boot partition and reboot.\n' "$1"     > "${BOOT_DIR:-/boot/firmware}/lhpc-config-error.txt" 2>/dev/null || true
 I|parse_bootcfg: no lhpc-config.txt = no overrides (return 0); test tests/parser.sh: boot dir from image.env|overlay/usr/local/sbin/lhpc-firstboot|[ -f "$BOOTCFG" ] || return 0
 I|load_kv reads the env file line by line; the sources rule binds its keys as themselves (D names)|overlay/usr/local/sbin/lhpc-firstboot|while IFS= read -r line || [ -n "$line" ]; do

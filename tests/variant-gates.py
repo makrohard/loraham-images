@@ -29,7 +29,7 @@ variable, `${N:=..}`, an arithmetic assignment, a Python target, `as` name, matc
 is tainted, whether or not the statement is a row; an env prefix on an external program and an `env NAME=..` argument
 bind only the child's environment (a value given to it is an S row below). IN SCOPE the scan follows only: a plain
 assignment (literals, $name, ${name}, ${name op ..} for op :- - :+ + :? ?; `+=`; local/declare/typeset/readonly with no
-option word; of an exported name: an S row); `for NAME in`; a call of an in-scan function ($N tainted when a tainted
+option word but FORMS' (`declare -A NAME=()`); of an exported name: an S row); `for NAME in`; a call of an in-scan function ($N tainted when a tainted
 word is at N, "$@"/"$*" when any $N is) whose stdin is not tainted; a message to the terminal; `: true false test [ [[
 sleep kill trap`; a failure end (exit with a non-zero literal status, a function whose exits are all such): the run
 fails and its condition's row covers it; Python Assign/AnnAssign of Names from a Name, constant, f-string of Names or a
@@ -93,6 +93,12 @@ FAIL-CLOSED POSITIONS (a form outside these lists is a STOP: exit 2 `STOP file:l
       nice, and at the forwarded argument of a wrapper (a function running "$@" as a command, after its straight
       `shift N`; a shift in a branch or loop stops);
   (9) arithmetic bare names are reads; a bare name the scan ever assigns an identifier-like literal stops.
+FORMS (after the closure, in scope only): a statement in scope holds only the word parts, subscripts, `[[` operators,
+declaration options and arithmetic texts FORMS lists (the baseline above plus what today's tree uses in scope, each
+with its handling); any other is a STOP `<form> in a variant-dependent statement is not a form this scan follows`.
+Known limits: the scan reads names, not bash's own behaviour: no bash settings variables (POSIXLY_CORRECT,
+BASH_COMPAT, GLOBIGNORE), no text re-read as code inside a value, no arithmetic re-evaluating a name's value. No
+script uses one today; a script that needs one is a review question, not scan code.
   Fatal (exit 2, never an I row): a quote, heredoc or `$(` open at EOF, a Python or YAML file that does not parse, a
   quoted or folded `run:` scalar, PyYAML missing.
 
@@ -132,6 +138,18 @@ BRACE = re.compile(r"(#?)([A-Za-z_]\w*|\d+|[@*#?$!-])(\[(?:@|\*|\d+|[A-Za-z_]\w*
 ROPS = sorted((":-", "-", ":+", "+", ":=", "=", ":?", "?", "%%", "%", "##", "#", "//", "/", "^^", "^", ",,", ","),
               key=len, reverse=True)
 XOPS = {":-", "-", ":+", "+", ":=", "=", ":?", "?"}
+# FORMS: the forms a statement IN SCOPE may hold (formcheck; any other is a STOP), with the handling that follows each
+FORMS = {
+    # ${name op ..}: the whole word takes the name's taint and the names in `..` are read (wtaint, vparts);
+    # := = are the binding-expansion STOP (cell B*); census: ${#x} ${x#y} ${x//y/z} ${x:n}
+    "op": XOPS | {"", "#len", "#", "//", ":sub"},
+    "subscript": {"@"},  # census: ${a[@]} ${#a[@]}: the array's taint (vparts)
+    "decl": {"-A"},  # census: declare -A NAME=(): binds NAME (bind, decl)
+    "test": {"-eq", "-ne", "-lt", "-le", "-gt", "-ge"},  # `[[` two-letter operators; =~ binds BASH_REMATCH (bind)
+}
+# $(( )) (( )): integer literals, names, $name ${name} $N, + - * / % < > <= >= == != && || ! and parentheses
+ARITH_FORM = re.compile(r"(?:\s+|\d+|\$?(?:[A-Za-z_]\w*|\d)|\$\{(?:[A-Za-z_]\w*|\d)\}|<=|>=|==|!=|&&|\|\||[-+*/%<>!()])*")
+FORM_NAME = {"#len": "${#name}", ":sub": "${name:offset}"}
 KEYWORDS = {"if", "then", "elif", "else", "fi", "while", "until", "do", "done", "for", "case", "esac", "{", "}", "!",
             "function", "time"}
 MSG = {"say", "log", "echo", "warn", "die", "fail", "printf", "ok", "bad", "note", "info", "print", "cfg_reject"}
@@ -1516,6 +1534,8 @@ class Scan:
             out.add(ws[1])
         elif p == "select" and ws:  # loop var (select)
             out.add(ws[0])
+        elif p == "[[" and "=~" in ws:  # FORMS: [[ =~ ]] sets BASH_REMATCH
+            out.add("BASH_REMATCH")
         if c.var:  # loop var (for)
             out.add(c.var)
         out |= {v[1] for w in self.words_of(c) for v in vparts(w.parts) if v[2] in (":=", "=")}  # binding expansion
@@ -1669,7 +1689,7 @@ class Scan:
         if p in NOBIND:  # cell N
             return None
         if p in ("local", "declare", "typeset", "readonly", "export"):  # cell A (decl) / A' / P.En (export)
-            if any((w.lit() or "").startswith("-") or (lead_assign(w) and not self.plain(split_assign(w)[1]))
+            if any((w.lit() or "").startswith("-") and w.lit() not in FORMS["decl"] or (lead_assign(w) and not self.plain(split_assign(w)[1]))
                    or (not lead_assign(w) and w.lit() is None) for w in ops):
                 return stop("a declaration with an option or a value that is not plain in scope")
             if p == "export" and any(self.wtaint(f, w, c.func) or
@@ -1684,9 +1704,25 @@ class Scan:
             return stop(f"{p} in scope")
         return add("S", c.line)  # cell P (a program: a tainted word or env prefix (P.En), a tainted stdin, gated)
 
+    def formcheck(self, c):
+        """FORMS: the forms of a statement that FORMS does not hold (result() reports them for statements in scope)."""
+        out = []
+        for w in self.words_of(c):
+            for v in vparts(w.parts):
+                if v[2] not in FORMS["op"]:
+                    out.append(FORM_NAME.get(v[2], f"${{name{v[2]}..}}"))
+                if v[5] is not None and v[5] not in FORMS["subscript"]:
+                    out.append(f"subscript ${{name[{v[5]}]}}")
+        out += [f"arithmetic (( {t.strip()} ))" for t in self.atexts(c)
+                if not ARITH_FORM.fullmatch(t) and not ARITH_SET.search(t)]  # an assignment there: cell B*
+        if c.pname == "[[":
+            out += [f"[[ {x} ]]" for x in (w.lit() for w in c.words[c.cw + 1:])
+                    if x and re.fullmatch(r"-[a-z]{2}", x) and x not in FORMS["test"]]
+        return out
+
     def plain(self, v):
-        """Cell A: literals, $name ${name} ${name op ..} (op :- - :+ + :? ?) only."""
-        return all(p[0] in ("L", "S", "I") or (p[0] == "V" and (p[2] == "" or p[2] in XOPS - {":=", "="}) and not p[5])
+        """Cell A: literals, $name ${name} ${name op ..} (op :- - :+ + :? ?), an empty array () only."""
+        return all(p[0] in ("L", "S", "I") or p == ("ARR", []) or (p[0] == "V" and (p[2] == "" or p[2] in XOPS - {":=", "="}) and not p[5])
                    for p in flat(v.parts))
 
     # Python
@@ -2039,7 +2075,10 @@ class Scan:
         stops = []
         byrel = {f.rel: f for f in self.files}
         for f in self.files:
-            for line, form in f.stops:
+            forms = [(c.line, (f"{x} in a variant-dependent statement is not a form this scan follows: write it "
+                               "simpler (see FORMS in tests/variant-gates.py)"))
+                     for c in f.cmds if id(c) in self.sc for x in self.formcheck(c)]  # after the closure
+            for line, form in f.stops + forms:
                 if (f.rel, f.stmt(line)) in irows:
                     found.append((f.rel, line, "I"))
                 else:

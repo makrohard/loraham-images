@@ -30,7 +30,8 @@ group_begin "Gate A2: prepare throwaway copy + inject CI-only harness"
 # Peak disk lands HERE, not at the one require_free before decompression: --reflink=auto gets
 # no reflink on ext4, so this is a full second copy, and the throwaway is then grown by 2G.
 # Report the budget early instead of failing as a late ENOSPC mid-boot.
-require_free "$(dirname "$COPY")" $(( $(stat -c%s "$SEALED") + 2 * 1024*1024*1024 ))
+sealed_bytes=$(stat -c%s "$SEALED")
+require_free "$(dirname "$COPY")" $(( sealed_bytes + 2 * 1024*1024*1024 ))
 cp --reflink=auto "$SEALED" "$COPY"
 # Teardown on the way out uses lib.sh's best-effort cleanup_image (it must not mask the real
 # failure); phase boundaries use the STRICT detach_image. A local duplicate of cleanup_image

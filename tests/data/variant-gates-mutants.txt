@@ -163,10 +163,10 @@
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "${VARIANT:-pc␤  x}" = pc ] && :
 1|builder/lib.sh|+|[ "${VARIANT:-pc\nx}" = pc ] && :
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "${VARIANT:-pc␤  x}" = pc ] && :
-0|builder/lib.sh|+|[ $(( ${#VARIANT}\n  + 1 )) -gt 2 ] && :
-&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ $(( ${#VARIANT}␤  + 1 )) -gt 2 ] && :
-1|builder/lib.sh|+|[ $(( ${#VARIANT}\n+ 1 )) -gt 2 ] && :
-&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ $(( ${#VARIANT}␤  + 1 )) -gt 2 ] && :
+0|builder/lib.sh|+|[ $(( ${GROW_MB}\n  + 1 )) -gt 2 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ $(( ${GROW_MB}␤  + 1 )) -gt 2 ] && :
+1|builder/lib.sh|+|[ $(( ${GROW_MB}\n+ 1 )) -gt 2 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ $(( ${GROW_MB}␤  + 1 )) -gt 2 ] && :
 0|builder/lib.sh|+|[ "${#VARIANT:-a\n  b}" = 2 ] && :
 &|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|[ "${#VARIANT:-a␤  b}" = 2 ] && :
 2|builder/lib.sh|+|[ "${#VARIANT:-a\nb}" = 2 ] && :
@@ -212,7 +212,7 @@
 2|builder/lib.sh|+|y=${a[GROW_MB]}; [ "$y" = 1 ] && :
 0|builder/lib.sh|+|y=${a[GROW_MB]}; [ "$y" = 1 ] && :
 &|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|y=${a[GROW_MB]}; [ "$y" = 1 ] && :
-1|builder/lib.sh|+|[ -n "${a[GROW_MB]}" ] && :
+2|builder/lib.sh|+|[ -n "${a[GROW_MB]}" ] && :
 2|builder/lib.sh|+|x="${a[GROW_MB]}/y"; [ "$x" = 1 ] && :
 0|builder/lib.sh|+|x="${a[GROW_MB]}/y"; [ "$x" = 1 ] && :
 &|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|x="${a[GROW_MB]}/y"; [ "$x" = 1 ] && :
@@ -828,4 +828,66 @@
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
 &|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|[ -n x ] > /x/o
 0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\n[ -n x ]\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+# --- FORMS: a form FORMS lists is followed in scope (the pair: its row missing / listed); a form outside FORMS in
+# scope stops (the fixture lists its gate's G row, so only the stop turns it red); out of scope no stop (the gated
+# anchor's G row is listed, so a fixture the scan never reads fails)
+1|builder/lib.sh|+|[ "${#VARIANT}" -gt 3 ] && :
+0|builder/lib.sh|+|[ "${#VARIANT}" -gt 3 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "${#VARIANT}" -gt 3 ] && :
+1|builder/lib.sh|+|[ "${VARIANT#p}" = c ] && :
+0|builder/lib.sh|+|[ "${VARIANT#p}" = c ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "${VARIANT#p}" = c ] && :
+1|builder/lib.sh|+|[ "${VARIANT//i/}" = lte ] && :
+0|builder/lib.sh|+|[ "${VARIANT//i/}" = lte ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "${VARIANT//i/}" = lte ] && :
+1|builder/lib.sh|+|[ "${VARIANT:0:1}" = p ] && :
+0|builder/lib.sh|+|[ "${VARIANT:0:1}" = p ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "${VARIANT:0:1}" = p ] && :
+1|builder/lib.sh|+|vs=$VARIANT\n[ "${vs[@]}" = lite ] && :
+0|builder/lib.sh|+|vs=$VARIANT\n[ "${vs[@]}" = lite ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "${vs[@]}" = lite ] && :
+0|builder/lib.sh|+|[[ "${#VARIANT}" -gt 3 ]] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[[ "${#VARIANT}" -gt 3 ]] && :
+# an empty array () is a plain value; a non-empty one is not (cell A')
+0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\nea=()\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+2|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\nea=(x)\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+# binders: declare -A NAME=() binds NAME, [[ =~ ]] binds BASH_REMATCH; a downstream use of the name is a row
+1|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\ndeclare -A M=()\nfi\n[ "${#M[@]}" -gt 0 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\ndeclare -A M=()\nfi\n[ "${#M[@]}" -gt 0 ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "${#M[@]}" -gt 0 ] && :
+2|builder/lib.sh|+|[[ "$VARIANT" =~ ^(pc)$ ]] && :\ntrue\nm=${BASH_REMATCH[1]}\n[ "$m" = pc ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[[ "$VARIANT" =~ ^(pc)$ ]] && :
+0|builder/lib.sh|+|[[ "$VARIANT" =~ ^(pc)$ ]] && :\ntrue\nm=${BASH_REMATCH[1]}\n[ "$m" = pc ] && :
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[[ "$VARIANT" =~ ^(pc)$ ]] && :
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|m=${BASH_REMATCH[1]}
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$m" = pc ] && :
+# a word part, an arithmetic text, a subscript, a [[ operator outside FORMS; declaration options stay cell A
+# (baseline controls: they stop at the parent too)
+2|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\necho "${HOME%/}"\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+2|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\n: $(( $(nproc) + 1 ))\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+2|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\necho "${HOME[0]}"\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+2|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\n[[ /a -nt /b ]] && :\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+2|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then\ndeclare -A X=([a]="$(date)")\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+# the same forms out of scope: no stop
+0|builder/lib.sh|+|echo "${HOME%/}"\nif [ "$VARIANT" = 1 ]; then\n:\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+0|builder/lib.sh|+|: $(( $(nproc) + 1 ))\nif [ "$VARIANT" = 1 ]; then\n:\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+0|builder/lib.sh|+|echo "${HOME[0]}"\nif [ "$VARIANT" = 1 ]; then\n:\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+0|builder/lib.sh|+|[[ /a -nt /b ]] && :\nif [ "$VARIANT" = 1 ]; then\n:\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+0|builder/lib.sh|+|declare -a QQ=(x)\nif [ "$VARIANT" = 1 ]; then\n:\nfi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+0|builder/lib.sh|+|declare -A X=([a]="$(date)")\nif [ "$VARIANT" = 1 ]; then\n:\nfi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then

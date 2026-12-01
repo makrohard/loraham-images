@@ -178,7 +178,7 @@ r="$(con cb-nols)"; echo '{}' > "$r/state/newrecord.json"
 check "state/ listing fails" "cannot list state/" \
   bash -c 'ls(){ return 2; }; . builder/lib.sh; strip_console_boot_state "$1"' _ "$r"
 r="$(root cb-base)"; mkdir -p "$r/state/run" "$r/state/locks"; chmod 0700 "$r/state/run"
-for e in binary jobs reticulum source-registry source-txn stable-history-v2; do mkdir -p "$r/state/$e"; done
+for e in binary jobs reticulum sideband source-registry source-txn stable-history-v2; do mkdir -p "$r/state/$e"; done
 echo a > "$r/state/auto-install.json"
 check "baseline-only state/" pass strip_console_boot_state "$r"
 r="$(root cb-none)"; mkdir -p "$r/config"

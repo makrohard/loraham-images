@@ -151,6 +151,7 @@ con(){
   : > "$s/locks/source.src-x.lock"; echo n > "$s/run/nginx/x"; echo a > "$s/auto-install.json"
   echo j > "$s/jobs/a.job"; echo staged > "$r/config/nginx/lhpc.conf.staged"
   echo u > "$r/config/nginx/_lhpc_updating.html"
+  [ -S "$s/run/lhpc-web.sock" ] || { echo "FIXTURE BROKEN: no socket at $s/run/lhpc-web.sock" >&2; return 1; }
   echo "$r"
 }
 r="$(con cb-full)"
@@ -171,6 +172,11 @@ check "records not removed" "console build-boot state still present: state/maint
   bash -c 'rm(){ :; }; . builder/lib.sh; strip_console_boot_state "$1"' _ "$r"
 r="$(con cb-extra)"; echo '{}' > "$r/state/newrecord.json"
 check "new state/ entry" "state/ entry outside the baseline: newrecord.json" strip_console_boot_state "$r"
+r="$(con cb-glued)"; : > "$r/state/binary jobs"
+check "entry named like two baseline names" "state/ entry outside the baseline: binary jobs" strip_console_boot_state "$r"
+r="$(con cb-nols)"; echo '{}' > "$r/state/newrecord.json"
+check "state/ listing fails" "cannot list state/" \
+  bash -c 'ls(){ return 2; }; . builder/lib.sh; strip_console_boot_state "$1"' _ "$r"
 r="$(root cb-base)"; mkdir -p "$r/state/run" "$r/state/locks"; chmod 0700 "$r/state/run"
 for e in binary jobs reticulum source-registry source-txn stable-history-v2; do mkdir -p "$r/state/$e"; done
 echo a > "$r/state/auto-install.json"

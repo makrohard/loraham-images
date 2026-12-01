@@ -288,6 +288,10 @@ if [ "${VARIANT:-lite}" = "desktop" ]; then
       || fail "Desktop composition: $p is not installed, so a slimming purge that relies on it is unsafe"
   done
   ok "desktop composition intact (chromium, lightdm, labwc, wayvnc)"
+  # browser-choice registers x-www-browser too (priority 10 vs Chromium's 90): Chromium must stay the default
+  [ "$(update-alternatives --query x-www-browser 2>/dev/null | sed -n 's/^Value: //p')" = /usr/bin/chromium ] \
+    || fail "Desktop: the default browser (x-www-browser) is not Chromium"
+  ok "default browser is Chromium (x-www-browser)"
 
   # Deliberately NOT asserted here: that the Chromium and message-catalogue keep sets still exist.
   # A base that renames or drops de.pak makes slim.sh mark that group STALE and prune nothing, and

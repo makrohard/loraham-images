@@ -63,5 +63,19 @@ inst="$(line_of 'say "install.sh (documented path) as $OPERATOR_USER"')"; lg="$(
 [ "$(wc -w <<<"$lg")" = 1 ] && [ "$(wc -w <<<"$inst")" = 1 ] && [ "$lg" -gt "$inst" ] \
   && ok "gui_leak_gate once, after install.sh (lines $inst -> $lg)" || bad "gui_leak_gate call site: install.sh at '$inst', gate at '$lg'"
 
+echo "== desktop browser: the desktop block installs Chromium itself, fatal on failure, before slimming =="
+# The Raspberry Pi OS desktop base no longer ships a browser; the image's own install line is what keeps Chromium.
+# fixed-string match: these lines hold a trailing backslash and brackets
+line_fixed(){ grep -n -x -F -- "$1" builder/provision.sh | cut -d: -f1; }
+ap="$(line_fixed "  apt-get install -y --no-install-recommends chromium chromium-l10n rpi-chromium-mods upower notification-daemon \\")"
+desk="$(line_fixed 'if [ "$VARIANT" = "desktop" ]; then')"
+end="$(awk -v s="$desk" 'NR>s && /^fi$/{print NR; exit}' builder/provision.sh)"
+slim="$(grep -nF '/usr/local/sbin/lhpc-slim "$VARIANT" || die' builder/provision.sh | cut -d: -f1)"
+[ "$(wc -w <<<"$ap")" = 1 ] && [ "$(wc -w <<<"$desk")" = 1 ] && [ "$(wc -w <<<"$slim")" = 1 ] \
+  && [ "$ap" -gt "$desk" ] && [ "$ap" -lt "$end" ] && [ "$ap" -lt "$slim" ] \
+  && sed -n "$((ap + 1))p" builder/provision.sh | grep -q '^    || die "desktop browser' \
+  && ok "chromium chromium-l10n rpi-chromium-mods upower notification-daemon installed once in the desktop block, || die, before slimming (lines $desk < $ap < $end, slim $slim)" \
+  || bad "desktop browser install: line '$ap' (desktop block $desk-$end, slim at '$slim') or its || die is missing"
+
 [ "$fails" -eq 0 ] || { echo "provision-gates tests FAILED"; exit 1; }
 echo "provision-gates tests passed"

@@ -26,7 +26,8 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   /usr/lib/NetworkManager/system-connections, /run/NetworkManager/system-connections) hold no entry
   and can be inspected, no Wi-Fi panel polkit rule, no desktop-only packages or files (a path or
   package it cannot check fails too), no AP address in the console certificate, the console on
-  loopback only
+  loopback only; on a desktop image also: the desktop composition (chromium, chromium-common, lightdm, labwc,
+  wayvnc) and Chromium as the default browser (`x-www-browser`)
 - seal: no build-boot state ships: `/var/log/journal` empty (the persistent journal would keep the
   build boot's), no `/var/lib/systemd/timers/stamp-*`, no `chrony.drift`, no `/etc/vnc/updateid`
 - seal: root has no password login (an empty root field is locked to `!`, then the field must start

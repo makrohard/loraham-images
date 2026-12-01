@@ -324,6 +324,11 @@ if [ "$VARIANT" = "desktop" ]; then
   # Chromium CA-trust step. --no-install-recommends: the recommends are not wanted for either.
   apt-get install -y --no-install-recommends python3-markdown libnss3-tools \
     || die "desktop packages (python3-markdown libnss3-tools) failed to install"
+  # The Raspberry Pi OS desktop base no longer pre-installs a browser (browser-choice offers one at first use).
+  # The image keeps Chromium as before: the console, the first-boot CA import and mdview rely on it. upower and
+  # notification-daemon are chromium-common's Recommends that the base no longer brings.
+  apt-get install -y --no-install-recommends chromium chromium-l10n rpi-chromium-mods upower notification-daemon \
+    || die "desktop browser (chromium chromium-l10n rpi-chromium-mods upower notification-daemon) failed to install"
   command -v update-desktop-database >/dev/null 2>&1 && \
     update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 

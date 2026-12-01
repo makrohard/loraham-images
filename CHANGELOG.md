@@ -2,6 +2,10 @@
 
 Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](docs/maintenance.md).
 
+## v0.14.7
+
+- Rebuild on `loraham-pi-control` **v0.14.7** (`aff87f5`); see that repo's changelog.
+
 ## v0.14.6
 
 - Rebuild on `loraham-pi-control` **v0.14.6** (`0a2c8fc`); see that repo's changelog.

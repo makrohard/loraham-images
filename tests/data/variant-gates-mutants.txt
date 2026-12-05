@@ -322,9 +322,9 @@
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$K" = 1 ] && :
 0|builder/lib.sh|+|printf '%s' "$VARIANT" | grep -qx 1 && :
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|printf '%s' "$VARIANT" | grep -qx 1 && :
-2|builder/lib.sh|+|[ "$VARIANT" = 1 ]; r=$?
-0|builder/lib.sh|+|[ "$VARIANT" = 1 ]; r=$?
-&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ]; r=$?
+2|builder/lib.sh|+|[ "$VARIANT" = 1 ]; vg_r=$?
+0|builder/lib.sh|+|[ "$VARIANT" = 1 ]; vg_r=$?
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ]; vg_r=$?
 0|builder/lib.sh|+|say "$VARIANT"
 0|builder/lib.sh|+|say "$VARIANT" > f
 &|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|say "$VARIANT" > f
@@ -677,10 +677,10 @@
 &|builder/signature.py|+|if v == 1:\n    with open("x"):\n        pass
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
 &|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|with open("x"):
-2|builder/lib.sh|+|[ "$VARIANT" = 1 ]; r=$?
-0|builder/lib.sh|+|[ "$VARIANT" = 1 ]; r=$?
-&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ]; r=$?
-0|builder/lib.sh|+|[ "$OTHER_X" = 1 ]; r=$?
+2|builder/lib.sh|+|[ "$VARIANT" = 1 ]; vg_r=$?
+0|builder/lib.sh|+|[ "$VARIANT" = 1 ]; vg_r=$?
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ]; vg_r=$?
+0|builder/lib.sh|+|[ "$OTHER_X" = 1 ]; vg_r=$?
 2|builder/lib.sh|+|Z=$((GROW_MB+1))
 0|builder/lib.sh|+|Z=$((GROW_MB+1))
 &|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|Z=$((GROW_MB+1))
@@ -715,15 +715,15 @@
 0|builder/build.sh|+|xd1(){ exit 0; }\nyd1(){ if [ "$VARIANT" = 1 ]; then xd1; fi; }\nxd1\necho x > /etc/xd1
 &|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|xd1(){ exit 0; }
 &|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|yd1(){ if [ "$VARIANT" = 1 ]; then xd1; fi; }
-2|builder/build.sh|+|st1(){ [ "$VARIANT" = 1 ]; }\nst1\nr=$?
-0|builder/build.sh|+|st1(){ [ "$VARIANT" = 1 ]; }\nst1\nr=$?
+2|builder/build.sh|+|st1(){ [ "$VARIANT" = 1 ]; }\nst1\nvg_r=$?
+0|builder/build.sh|+|st1(){ [ "$VARIANT" = 1 ]; }\nst1\nvg_r=$?
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/build.sh|st1(){ [ "$VARIANT" = 1 ]; }
-&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|r=$?
-2|builder/build.sh|+|st2(){ [ "$VARIANT" = 1 ]; }\nsu2(){ st2; }\nsu2\nr=$?
-0|builder/build.sh|+|st2(){ [ "$VARIANT" = 1 ]; }\nsu2(){ st2; }\nsu2\nr=$?
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|vg_r=$?
+2|builder/build.sh|+|st2(){ [ "$VARIANT" = 1 ]; }\nsu2(){ st2; }\nsu2\nvg_r=$?
+0|builder/build.sh|+|st2(){ [ "$VARIANT" = 1 ]; }\nsu2(){ st2; }\nsu2\nvg_r=$?
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/build.sh|st2(){ [ "$VARIANT" = 1 ]; }
-&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|r=$?
-0|builder/build.sh|+|sn1(){ [ "$OTHER_X" = 1 ]; }\nsn1\nr=$?
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|vg_r=$?
+0|builder/build.sh|+|sn1(){ [ "$OTHER_X" = 1 ]; }\nsn1\nvg_r=$?
 0|builder/build.sh|+|qe3(){ [ "$VARIANT" = 1 ]; }\nqg3(){ qe3; }\nif qg3; then\n  echo y > /etc/qg3\nfi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/build.sh|qe3(){ [ "$VARIANT" = 1 ]; }
 &|tests/data/variant-gates.txt|+|S|self-test fixture|builder/build.sh|echo y > /etc/qg3

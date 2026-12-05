@@ -8,12 +8,13 @@
 # guard holds yet. A row is added, changed or removed only together with that review. Rows to review: python3 tests/variant-gates.py --print
 # Equal rows (same KIND, file and line) each name their own holder; one holder for all of them starts with `each: `
 # (reviewed as true for every one of them), else the check fails.
-L|OPEN: the dispatch options list (no loop) feeds the variant case build-images.yml:134-137; nothing checks it against the variants|.github/workflows/build-images.yml|options: [lite, desktop, both]
-G|OPEN: dispatch matrix choice; only marked/refresh publish dies on a missing variant|.github/workflows/build-images.yml|case "$v" in
-G|OPEN: dispatch matrix choice; only marked/refresh publish dies on a missing variant|.github/workflows/build-images.yml|lite)    echo 'matrix={"variant":["lite"]}' >> "$GITHUB_OUTPUT" ;;
-G|OPEN: dispatch matrix choice; only marked/refresh publish dies on a missing variant|.github/workflows/build-images.yml|desktop) echo 'matrix={"variant":["desktop"]}' >> "$GITHUB_OUTPUT" ;;
-L|per-variant loop|.github/workflows/build-images.yml|*)       echo 'matrix={"variant":["lite","desktop"]}' >> "$GITHUB_OUTPUT" ;;
-S|none: value use, reviewed|.github/workflows/build-images.yml|matrix: ${{ fromJSON(needs.precheck.outputs.matrix) }}
+L|OPEN: the dispatch options list (no loop) feeds builder/tag-matrix.sh via step m; nothing checks it against the variants|.github/workflows/build-images.yml|options: [lite, desktop, both]
+I|all = the one dispatched variant; test tests/tag-matrix.sh: a single-variant dispatch keeps its variant|builder/tag-matrix.sh|lite | desktop) all=("$1") ;;
+I|all = both variants for both/tag runs; test tests/tag-matrix.sh: no withhold line builds both|builder/tag-matrix.sh|*) all=(lite desktop) ;;
+I|withhold list read per variant; test tests/tag-matrix.sh: a withheld variant is left out; a name containing a variant is not that variant|builder/tag-matrix.sh|case " ${2:-} " in
+I|out = the variants not withheld; test tests/tag-matrix.sh: several names, unknown ones among them|builder/tag-matrix.sh|*) out+=("\"$v\"") ;;
+I|the matrix line from out; test tests/tag-matrix.sh: every case compares this exact output|builder/tag-matrix.sh|(IFS=,; echo "matrix={\"variant\":[${out[*]}]}")
+S|test tests/tag-matrix.sh: step m passes the tag's withhold: line|.github/workflows/build-images.yml|bash builder/tag-matrix.sh "$v" "$WITHHOLD" >> "$GITHUB_OUTPUT"
 G|dies: runner not aarch64 exits 1|.github/workflows/build-images.yml|run: test "$(uname -m)" = aarch64 || { echo "not aarch64 - refuse to emulate"; exit 1; }
 S|none: value use, reviewed|.github/workflows/build-images.yml|run: sudo -E env WORK="$PWD/work" OUT="$PWD/out" WORKFLOW_RUN_ID="$WORKFLOW_RUN_ID" IMAGE_BUILD_COMMIT="$IMAGE_BUILD_COMMIT" EXPECTED_LHPC_SHA="$EXPECTED_LHPC_SHA" bash builder/build.sh ${{ matrix.variant }}
 L|each: per-variant loop|.github/workflows/build-images.yml|for v in lite desktop; do

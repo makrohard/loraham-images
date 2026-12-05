@@ -97,6 +97,9 @@ bash tests/seal-asserts.sh || exit 1
 
 bash tests/platform.sh || exit 1
 
+echo "== tag matrix: an automated tag's withhold: line =="
+bash tests/tag-matrix.sh || exit 1
+
 bash tests/provision-gates.sh || exit 1
 
 python3 tests/variant-gates.py || exit 1

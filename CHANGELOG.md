@@ -2,6 +2,10 @@
 
 Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](docs/maintenance.md).
 
+## Unreleased
+
+- An automated release tag's `withhold:` line leaves the images the release bot's gate withheld out of the build.
+
 ## v0.14.8
 
 - Rebuild on `loraham-pi-control` **v0.14.8** (`3b1528d`); see that repo's changelog.

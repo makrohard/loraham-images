@@ -225,6 +225,10 @@ are installed explicitly root-owned, so they were never affected.
   **draft**, its assets read back and compared byte for byte, and only then published and marked
   latest. The annotation is uploaded as the `AUTO-RELEASE` asset: that marker, not the tag name,
   is what identifies a release as automated.
+- **`withhold:`** An automated tag may carry one `withhold: <variant> ...` line: the images the
+  release bot's per-image gate withheld. `precheck` reads it and leaves those variants out of the
+  build matrix (`builder/tag-matrix.sh`); a name this repository does not build is ignored. The
+  bot withholds only the PC image, which this repository does not build yet.
 - **Retention:** after a complete publish — automated or hand-made, since the rule is about a
   release's position in the series — `builder/prune-releases.py` keeps the three
   newest patches of the CURRENT minor line and deletes the rest of that line. Deletion stops at

@@ -1090,3 +1090,10 @@
 0|builder/build.sh|+|find . -exec rm {} + > /x/o
 0|builder/build.sh|+|xargs > /x/o
 0|builder/build.sh|+|xargs rm > /x/o
+# a copied holder: two equal rows with one holder fail unless it starts with `each: `
+1|builder/lib.sh|+|[[ "$VARIANT" =~ ^pc ]] && x=1\n[[ "$VARIANT" =~ ^pc ]] && x=1
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[[ "$VARIANT" =~ ^pc ]] && x=1
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[[ "$VARIANT" =~ ^pc ]] && x=1
+0|builder/lib.sh|+|[[ "$VARIANT" =~ ^pc ]] && x=1\n[[ "$VARIANT" =~ ^pc ]] && x=1
+&|tests/data/variant-gates.txt|+|G|each: self-test fixture|builder/lib.sh|[[ "$VARIANT" =~ ^pc ]] && x=1
+&|tests/data/variant-gates.txt|+|G|each: self-test fixture|builder/lib.sh|[[ "$VARIANT" =~ ^pc ]] && x=1

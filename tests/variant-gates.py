@@ -114,6 +114,7 @@ script uses one today; a script that needs one is a review question, not scan co
 
 tests/data/variant-gates.txt: one row per line `KIND|holder|file|text` (R4; the holder = the check or
 review that holds the branch). A new, changed or removed row turns this red until the list follows, after a review.
+Equal rows name their own holders, or one holder starting with `each: `; a copied holder turns this red too.
 --print writes `KIND|file:line|text` (P rows included); --self-test runs tests/data/variant-gates-mutants.txt.
 EXIT: 0 = the tree matches the list, 1 = it does not, 2 = a stop or a parse failure.
 """
@@ -2252,14 +2253,20 @@ def check(root, quiet=False):
         return 2
     tree = Counter((k, rel, t) for k, rel, _, t in rows if k != "P")
     listed = Counter((k, rel, t) for k, _, rel, t in data)
-    if tree == listed:
+    copied = sorted(r for r, n in Counter(data).items() if n > 1 and not r[1].startswith("each: "))
+    if tree == listed and not copied:
         say(f"  ok: {sum(tree.values())} rows, each reviewed")
         return 0
-    say("  FAIL: the tree's rows differ from the reviewed list (< tree only, > list only):")
-    for k, rel, t in sorted((tree - listed).elements()):
-        say(f"    < {k}|{rel}|{t}")
-    for k, rel, t in sorted((listed - tree).elements()):
-        say(f"    > {k}|{rel}|{t}")
+    if copied:
+        say("  FAIL: equal rows share one holder (give each its own, or start it with `each: ` if true for every one):")
+        for k, h, rel, t in copied:
+            say(f"    = {k}|{h}|{rel}|{t}")
+    if tree != listed:
+        say("  FAIL: the tree's rows differ from the reviewed list (< tree only, > list only):")
+        for k, rel, t in sorted((tree - listed).elements()):
+            say(f"    < {k}|{rel}|{t}")
+        for k, rel, t in sorted((listed - tree).elements()):
+            say(f"    > {k}|{rel}|{t}")
     return 1
 
 

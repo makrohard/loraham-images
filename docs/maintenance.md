@@ -55,7 +55,9 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   the scan, written to a file, a pipe or a child environment, or run only in a branch or after an
   early success exit that depends on one), being a reviewed row naming its holder, or `OPEN` for a
   known gap (`tests/variant-gates.py` against `tests/data/variant-gates.txt`; a statement the scan
-  does not follow there fails the scan unless its statement is a reviewed row)
+  does not follow there fails the scan unless its statement is a reviewed row; the script's own diagnostic log,
+  `exec > >(tee -a FILE) 2>&1`, is not followed (no line reads it back for a decision); any other `exec` that
+  redirects the script's output, and a line whose output is taken that runs files it does not name, stop the scan)
 - final compressed size ≤ the platform's cap (hard, fail-closed): 2 GiB (2147483648 bytes) on `pi`,
   1.9 GB (1900000000 bytes, GB = 10^9) on `pc`; a **soft warning** fires below 250 MiB of headroom
 

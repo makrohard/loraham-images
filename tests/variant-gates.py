@@ -43,8 +43,14 @@ pattern or guard, a With item, an except type; an expression statement's own cal
 excepted: an S row), a def or class whose head holds only Names and constants (no decorator), and a call of a
 function in the file (its body is in scope, a tainted argument taints its parameters). Output goes to the terminal only
 when the script's own output is not captured, piped or redirected by an in-tree line that runs it (by its path, its
-installed name, or as the script given to python3, python, bash or sh); such an interpreter line whose script is not a
-literal name, or that uses -c or -m, with its output captured, piped or redirected, is a STOP. A word holding a binding
+installed name, or as the script given to python3, python, bash or sh), names it as the literal last path part of any
+word or redirect word of a line whose output is taken (a forwarded word, stdin, a source operand, a pipeline stage
+before a taken last stage; a line's output is also taken by a redirect, pipe or capture on its enclosing compound), or
+names it in a literal string of a Python subprocess / os call; such an interpreter line whose script is not a literal
+name, or that uses -c or -m, with its output captured, piped or redirected, is a STOP. The script's own diagnostic
+log, `exec > >(tee -a FILE) 2>&1`, is not followed (no line reads it back for a decision); any other `exec` that
+redirects the script's output is a STOP, and so is a line whose output is taken that runs files it does not name
+(run-parts, find -exec / -execdir or xargs with the program `{}`). A word holding a binding
 expansion (`${N:=..}`, `${N=..}`, an arithmetic assignment, ++, --) is a STOP in any statement, and a success end is a
 STOP. A value that leaves to a program outside the scan (as a word or on stdin), a file, a child environment, or any
 call or effect outside the scan in a branch that depends on one, is an S row. Every other statement in scope is a STOP
@@ -525,7 +531,8 @@ def cmd_start(toks):
 # ---- parser: tokens -> a flat command list. kind cmd / for / case / pat / arith; ctrl = the enclosing
 # if/while/until/case heads + the left of `&&` / `||`; cond = the command is a head or such a left side;
 # pipefrom = the commands of the pipeline stage before (stdin), pipeout = stdout goes to the next stage; incap = inside
-# `$(..)`; sub = in a subshell; frames / loops / forheads = the enclosing frames, loops and `for` heads.
+# `$(..)`; sub = in a subshell; frames / loops / forheads = the enclosing frames, loops and `for` heads; encl = the
+# word-less cells that carry the redirects of an enclosing closed compound (`} > f`, `done > f`, `) > f`).
 class Cmd:
     def __init__(self, kind, line, func, ctrl, loop):
         self.kind, self.line, self.func, self.ctrl, self.loop = kind, line, func, ctrl, loop
@@ -533,13 +540,14 @@ class Cmd:
         self.cw, self.pname, self.var, self.step, self.fwdprog, self.atcmd, self.arith = 0, None, None, None, None, \
             False, []
         self.pipeout, self.pipefrom, self.incap, self.sub, self.forin = False, [], False, False, False
-        self.frames, self.loops, self.forheads = [], [], []
+        self.frames, self.loops, self.forheads, self.encl = [], [], [], []
 
 
 class Parser:
     def __init__(self, ctx, parent):
         self.ctx, self.out, self.stack, self.parent = ctx, [], [], parent  # frame: [kind, heads, phase, name]
         self.pipefrom, self.closed = [], []  # the stage feeding the next command; the last closed compound's commands
+        self.justclosed = False  # the token before closed a compound: a redirect now belongs to it
 
     def func(self):
         f = next((f[3] for f in reversed(self.stack) if f[0] == "func"), None)
@@ -561,6 +569,7 @@ class Parser:
             t = toks[i] if i < len(toks) else ("NL", 0)
             i += 1
             top = self.stack[-1] if self.stack else None
+            justclosed, self.justclosed = self.justclosed, False
             if t[0] == "W":
                 w, lit = t[1], t[1].lit()
                 if top and top[0] == "case" and top[2] == "pat":
@@ -589,6 +598,9 @@ class Parser:
             elif t[0] == "R":
                 if cur is None:
                     cur = self.new("cmd", t[2].line, andor)
+                    if justclosed:  # every closer (fi done } esac `)`) goes through pop()
+                        for x in self.closed:
+                            x.encl.append(cur)
                 cur.redirs.append(t)
             elif t[0] == "ARITH":
                 cur = self.new("arith", t[2], andor)
@@ -623,6 +635,7 @@ class Parser:
     def pop(self):
         fr = self.stack.pop()
         self.closed = [x for x in self.out if any(y is fr for y in x.frames)]
+        self.justclosed = True
 
     def subs(self, c):
         words = c.words + [a[1] for a in c.assigns] + [r[2] for r in c.redirs] + \
@@ -1385,9 +1398,29 @@ class Scan:
         return [r for r in c.redirs if ">" in r[1] and not (r[1].endswith(">&") and re.fullmatch(r"\d+|-", r[2].lit()
                                                                                                  or ""))]
 
-    def taken(self, c):
-        """Its stdout goes to a capture, a pipe or a redirect."""
-        return c.incap or c.pipeout or bool(self.wout(c))
+    def taken(self, c, f=None):
+        """Its stdout goes to a capture, a pipe or a redirect, its own or its enclosing compound's; with its file f
+        given, also a call of a function whose stdout is taken (capf)."""
+        return c.incap or c.pipeout or bool(self.wout(c)) or any(self.wout(e) for e in c.encl) or \
+            (f is not None and (f.rel, c.func) in self.capf)
+
+    @staticmethod
+    def teelog(c):
+        """A bare `exec > >(tee -a WORD)`, optionally `2>&1`: the script's own diagnostic log (taken by nothing)."""
+        r = c.redirs
+        if not r or r[0][1] != ">" or [(x[1], x[2].lit()) for x in r[1:]] not in ([], [(">&", "1")]):
+            return False  # the fd digit is not part of the op: `2>&1` is (">&", "1")
+        p = r[0][2].parts
+        return len(p) == 1 and p[0][0] == "C" and [t[0] for t in p[0][1]] == ["W"] * 3 and \
+            [t[1].lit() for t in p[0][1][:2]] == ["tee", "-a"]
+
+    @staticmethod
+    def brace_prog(c):
+        """find -exec / -execdir or xargs whose program word is `{}` (xargs is a prefix: its program is the command
+        word, resolve)."""
+        lits = [w.lit() for w in c.words[c.cw + 1:]]
+        return c.pname == "{}" or (c.pname == "find" and any(lits[k] in ("-exec", "-execdir") and lits[k + 1] == "{}"
+                                                             for k in range(len(lits) - 1)))
 
     @staticmethod
     def tail(w):
@@ -1475,15 +1508,35 @@ class Scan:
 
     def scopefree(self):
         """On every line, in scope or not: the scripts an in-tree line runs with its stdout taken (SCRIPT-TERM: by the
-        command word's literal last path part or an interpreter's literal script operand), the ambiguous interpreter
-        lines, O.inst, and `set -a`."""
+        command word's literal last path part, an interpreter's literal script operand, or the literal last path part
+        of any word or redirect word of a taken line; a Python subprocess / os call naming one), the ambiguous
+        interpreter lines, a bare `exec` redirecting stdout but the tee log, a taken line running files it does not
+        name, O.inst, and `set -a`."""
         scripts = {f.rel: re.sub(r"\.(sh|py)\Z", "", f.rel.rsplit("/", 1)[-1]) for f in self.files
                    if f.kind in ("sh", "py") and not f.rel.startswith(".github/")}
+        base = {rel: rel.rsplit("/", 1)[-1] for rel in scripts}
         self.captured = set()
         for f in self.files:
+            for tree, _ in f.py:  # a Python subprocess / os call naming a tree script in a literal string
+                for n in ast.walk(tree):
+                    fn = getattr(n, "func", None)
+                    if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id in PY_RUN and \
+                            PY_RUN[fn.value.id].match(fn.attr):
+                        names = {t.rsplit("/", 1)[-1] for a in n.args for x in [a] + list(getattr(a, "elts", []))
+                                 if isinstance(x, ast.Constant) and isinstance(x.value, str) for t in x.value.split()}
+                        self.captured |= {rel for rel, b in base.items() if b in names}
             for c in f.cmds:
+                if c.kind == "cmd" and not c.pname and [w.lit() for w in c.words] == ["exec"] and self.wout(c) and \
+                        not self.teelog(c):
+                    f.stop(c.line, "exec redirects the rest of the script's stdout: only `exec > >(tee -a FILE) 2>&1` "
+                                   "is followed")
                 if c.kind != "cmd" or not c.pname:
                     continue
+                if self.taken(c, f):  # named on a taken line; one running files it does not name stops
+                    names = {self.tail(w) for w in c.words + [r[2] for r in c.redirs]}
+                    self.captured |= {rel for rel, b in base.items() if b in names}
+                    if c.pname == "run-parts" or self.brace_prog(c):
+                        f.stop(c.line, "runs files it does not name")
                 ops = c.words[c.cw + 1:]
                 if c.pname == "set" and any(w.lit() in ("-a", "allexport") or re.fullmatch(r"-\w*a\w*", w.lit() or "")
                                             for w in ops):  # cell P' (set -a anywhere)

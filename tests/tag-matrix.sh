@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # builder/tag-matrix.sh: the variants a run builds, minus those a tag's `withhold:` line names,
 # and the workflow wiring that hands it that line.
-# shellcheck disable=SC2016  # the workflow's own text, matched literally
 set -o errexit -o nounset -o pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -21,8 +20,21 @@ check "a name containing a variant is not that variant" '"lite","desktop"' both 
 check "a single-variant dispatch keeps its variant" '"lite"' lite ""
 
 echo "== tag matrix: the workflow reads withhold: from the tag and passes it on =="
-wf=.github/workflows/build-images.yml
-grep -qF "sed -n 's/^withhold: *//p'" "$wf" && echo "  ok: precheck reads withhold:" || { echo "  FAIL: precheck does not read withhold:"; fails=1; }
-grep -qF 'bash builder/tag-matrix.sh "$v" "$WITHHOLD"' "$wf" && echo "  ok: step m passes it" || { echo "  FAIL: step m does not pass withhold"; fails=1; }
+# Each link of the chain, in the step that must hold it: precheck step `tag` reads the line and
+# writes it as its output; step `m` maps that output into its env and hands it to the script.
+python3 - .github/workflows/build-images.yml <<'PY' || fails=1
+import sys, yaml
+steps = {s.get("id"): s for s in yaml.safe_load(open(sys.argv[1]))["jobs"]["precheck"]["steps"]}
+tag, m = steps.get("tag", {}), steps.get("m", {})
+links = [
+    ("precheck reads withhold:", "sed -n 's/^withhold: *//p'" in tag.get("run", "")),
+    ("precheck outputs it", 'echo "withhold=$WITHHOLD" >> "$GITHUB_OUTPUT"' in tag.get("run", "")),
+    ("step m maps the output", (m.get("env") or {}).get("WITHHOLD") == "${{ steps.tag.outputs.withhold }}"),
+    ("step m passes it", 'bash builder/tag-matrix.sh "$v" "$WITHHOLD"' in m.get("run", "")),
+]
+for name, ok in links:
+    print(f"  {'ok' if ok else 'FAIL'}: {name}")
+sys.exit(0 if all(ok for _, ok in links) else 1)
+PY
 
 [ "$fails" = 0 ] || exit 1

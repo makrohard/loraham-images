@@ -25,9 +25,11 @@ with a statement in scope (or that calls one) of the same function (the state it
 is in the body of a function called from scope. A call runs the definitions of its name in the files joined to its file
 by source lines (either way); every definition of the name when they hold none or the name is exported (`export -f`).
 Every name a statement in scope binds or changes (an assignment of any form, read, mapfile, printf -v, getopts, a loop
-variable, `${N:=..}`, an arithmetic assignment, a Python target, `as` name, match capture or a receiver it appends to)
-is tainted, whether or not the statement is a row; an env prefix on an external program and an `env NAME=..` argument
-bind only the child's environment (a value given to it is an S row below). IN SCOPE the scan follows only: a plain
+variable, `${N:=..}`, an arithmetic assignment, a Python target, `as` name, match capture (`**rest` too), the `as`
+name of an except whose try body has a statement in scope, a parameter whose default is tainted, or a receiver it
+appends to) is tainted, whether or not the statement is a row; an env prefix on an external program and an
+`env NAME=..` argument bind only the child's environment (a value given to it is an S row below). IN SCOPE the scan
+follows only: a plain
 assignment (literals, $name, ${name}, ${name op ..} for op :- - :+ + :? ?; `+=`; local/declare/typeset/readonly with no
 option word but FORMS' (`declare -A NAME=()`); of an exported name: an S row); `for NAME in`; a call of an in-scan function ($N tainted when a tainted
 word is at N, "$@"/"$*" when any $N is) whose stdin is not tainted; a message to the terminal; `: true false test [ [[
@@ -35,8 +37,10 @@ sleep kill trap`; a failure end (exit with a non-zero literal status, a function
 fails and its condition's row covers it; Python Assign/AnnAssign of Names from a Name, constant, f-string of Names or a
 literal-key environ read, For over such, If/While/Assert/Match tests, `pass`/`...`/a docstring, print/logging to the
 terminal, sys.exit(<a str or non-zero int literal>) at module level outside a try body, a With with no `as`, a call
-outside the file in a compound head (an If/While/Assert test, a For iterable, a Match subject or guard, a With item, an
-except type: an S row), a def or class with no decorator and Names or constants as defaults and bases, and a call of a
+outside the file anywhere in a statement's head (every field but its statement lists: decorators, defaults,
+annotations, returns, bases, keywords, an If/While/Assert test, a For target or iterable, a Match subject, a case
+pattern or guard, a With item, an except type; an expression statement's own call and a literal-key environ read
+excepted: an S row), a def or class whose head holds only Names and constants (no decorator), and a call of a
 function in the file (its body is in scope, a tainted argument taints its parameters). Output goes to the terminal only
 when the script's own output is not captured, piped or redirected by an in-tree line that runs it (by its path, its
 installed name, or as the script given to python3, python, bash or sh); such an interpreter line whose script is not a
@@ -100,7 +104,7 @@ Known limits: the scan reads names, not bash's own behaviour: no bash settings v
 BASH_COMPAT, GLOBIGNORE), no text re-read as code inside a value, no arithmetic re-evaluating a name's value. No
 script uses one today; a script that needs one is a review question, not scan code.
   Fatal (exit 2, never an I row): a quote, heredoc or `$(` open at EOF, a Python or YAML file that does not parse, a
-  quoted or folded `run:` scalar, PyYAML missing.
+  quoted or folded `run:` scalar, PyYAML missing, a Python name CPython's symtable binds by a form no BIND clause names.
 
 tests/data/variant-gates.txt: one row per line `KIND|holder|file|text` (R4; the holder = the check or
 review that holds the branch). A new, changed or removed row turns this red until the list follows, after a review.
@@ -114,6 +118,7 @@ import io
 import pathlib
 import re
 import shutil
+import symtable
 import sys
 import tempfile
 import tokenize
@@ -167,6 +172,7 @@ TOOLS = {"awk", "gawk", "mawk", "sed", "grep", "egrep", "fgrep"}
 STOPPROG = {"perl", "node", "ruby", "dash", "busybox", "flock", "script", "ssh"}
 SHELLS = {"bash", "sh"}
 PYS = {"python3", "python"}
+PY_BODIES = ("body", "orelse", "finalbody", "handlers", "cases")  # a Python statement's statement lists (py_head)
 DOLLAR = re.compile(r"\$[A-Za-z_{(0-9@*#?$!-]")
 NL = "␤"  # R4: a newline inside a literal, in a row's text
 PROBE = re.compile(r"command -v|/sys/|/proc/|/dev/|\buname\b|dpkg --print-architecture|\bid -?[a-z]|cpuinfo")
@@ -1215,6 +1221,7 @@ class Scan:
                 raise Fatal(f"{f.rel}:{e.lineno}: Python does not parse: {e.msg}")
             f.stop(line, f"Python code does not parse: {e.msg}")
             return
+        self.py_bind_guard(f, text, f.py[-1][0], line)
         start = None  # R4: a Python statement = its logical line
         for t in tokenize.generate_tokens(io.StringIO(text).readline):
             if t.start[0] < t.end[0]:  # a token over lines = a string: its newlines are literal
@@ -1825,19 +1832,61 @@ class Scan:
 
     @staticmethod
     def py_head(st):
-        """A statement's own expressions (a compound statement's head, not its bodies)."""
-        if isinstance(st, (ast.If, ast.While)):
-            return [st.test]
-        if isinstance(st, (ast.For, ast.AsyncFor)):
-            return [st.target, st.iter]
-        if isinstance(st, (ast.With, ast.AsyncWith)):
-            return [e for i in st.items for e in (i.context_expr, i.optional_vars) if e is not None]
-        if isinstance(st, ast.Match):
-            return [st.subject] + [c.guard for c in st.cases if c.guard is not None]
-        if isinstance(st, (ast.Try, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) or \
-                type(st).__name__ == "TryStar":
-            return []
-        return [st]
+        """A statement's head (CLOSING RULE, generic over ast.stmt): every AST child of every field but its
+        statement lists PY_BODIES, plus each handler's type and each case's pattern and guard. The self-test fails
+        on a statement class with a statement list outside PY_BODIES (py_bodies_guard)."""
+        out = [x for name, v in ast.iter_fields(st) if name not in PY_BODIES
+               for x in (v if isinstance(v, list) else [v]) if isinstance(x, ast.AST)]
+        out += [h.type for h in getattr(st, "handlers", []) if h.type is not None]
+        return out + [x for c in getattr(st, "cases", []) for x in (c.pattern, c.guard) if x is not None]
+
+    @staticmethod
+    def py_params(a, tainted=None):
+        """A def's or lambda's parameters; with `tainted`, only those whose default is tainted."""
+        ps = [p for p in a.posonlyargs + a.args + a.kwonlyargs + [a.vararg, a.kwarg] if p]
+        if tainted is None:
+            return {p.arg for p in ps}
+        pos = a.posonlyargs + a.args
+        pairs = list(zip(pos[len(pos) - len(a.defaults):], a.defaults)) + list(zip(a.kwonlyargs, a.kw_defaults))
+        return {p.arg for p, d in pairs if d is not None and tainted(d)}
+
+    def py_bind_guard(self, f, text, tree, line):
+        """BIND CLOSING RULE guard, from CPython's own binder: every name symtable marks assigned, parameter or
+        imported in any scope of the code is named by a BIND clause (py_binds, parameters, except-as), classed no
+        value (def, class, import, type alias and type parameter names, `del` targets) or expression-local
+        (comprehension targets, lambda parameters: the statement holding them is the cell); compared per file by
+        name. Any other name is Fatal."""
+        named = set()
+        for n in ast.walk(tree):
+            if isinstance(n, ast.stmt):
+                named |= self.py_binds(n, set()) | self.py_except_names(n)
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                named |= self.py_params(n.args)
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) or \
+                    type(n).__name__ in ("TypeVar", "ParamSpec", "TypeVarTuple"):
+                named.add(n.name)
+            if type(n).__name__ == "TypeAlias":
+                named |= self.py_root(n.name)
+            if isinstance(n, (ast.Import, ast.ImportFrom)):
+                named |= {(a.asname or a.name).split(".")[0] for a in n.names}
+            if isinstance(n, ast.Delete):
+                named |= {x for t in n.targets for x in self.py_root(t)}
+            if isinstance(n, ast.comprehension):
+                named |= self.py_root(n.target)
+        bound, todo = set(), [symtable.symtable(text, f.rel, "exec")]
+        while todo:
+            t = todo.pop()
+            todo += t.get_children()
+            bound |= {s.get_name() for s in t.get_symbols() if not s.get_name().startswith(".") and
+                      (s.is_assigned() or s.is_parameter() or s.is_imported())}
+        if bound - named:
+            raise Fatal(f"{f.rel}:{line}: Python binds {', '.join(sorted(bound - named))} by a form no BIND clause "
+                        "names (py_bind_guard)")
+
+    @staticmethod
+    def py_except_names(st):
+        """The `as` names of a Try's handlers (bound when a statement of its try body is in scope)."""
+        return {h.name for h in getattr(st, "handlers", []) if h.name}
 
     @staticmethod
     def py_root(t):
@@ -1890,7 +1939,9 @@ class Scan:
                             gfn.add(n.func.id)  # (d)
                             d = defs[n.func.id]
                             if any(self.py_t(f, a) for a in n.args + [k.value for k in n.keywords]):
-                                f.local_d |= {a.arg for a in d.args.args + d.args.kwonlyargs + d.args.posonlyargs}
+                                f.local_d |= self.py_params(d.args)
+                if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):  # a tainted default taints its parameter
+                    f.local_d |= self.py_params(st.args, lambda d: self.py_t(f, d))
                 if isinstance(st, (ast.Break, ast.Continue)):
                     end = end or "loop"
                 elif isinstance(st, ast.Return):
@@ -1908,6 +1959,8 @@ class Scan:
                                       intry or (name == "body" and not hasattr(st, "test") and hasattr(st, "handlers")))
                     if e and not (e == "loop" and isinstance(st, (ast.For, ast.AsyncFor, ast.While))):
                         end = end or e
+            if any(id(s) in f.py_sc for s in getattr(st, "body", [])):  # except-as: a try body statement in scope
+                f.local_d |= self.py_except_names(st)
         return end
 
     @staticmethod
@@ -1953,23 +2006,20 @@ class Scan:
         def stop(form):
             f.stop(ln, f"Python {form} in scope")
         head = self.py_head(st)
+        top = st.value if isinstance(st, ast.Expr) else None  # the statement's own call: its cell below decides it
+        if any(isinstance(n, ast.Call) and n is not top and not (isinstance(n.func, ast.Name) and n.func.id in defs)
+               and not self.py_plain(n) for e in head for n in ast.walk(e)):
+            add("S", ln)  # cell P5 Fi: a call outside the file anywhere in the head (not an environ read) (G wins)
         if any(isinstance(n, ast.NamedExpr) for e in head for n in ast.walk(e)):  # cell P1' (NamedExpr)
             return stop("an assignment expression")
-        if isinstance(st, (ast.If, ast.While, ast.For, ast.AsyncFor, ast.Assert, ast.Match, ast.With, ast.AsyncWith,
-                           ast.Try)) or type(st).__name__ == "TryStar":  # cell P5 Fi in a compound head (G wins)
-            hx = head + [h.type for h in getattr(st, "handlers", []) if h.type is not None]
-            if any(isinstance(n, ast.Call) and not (isinstance(n.func, ast.Name) and n.func.id in defs)
-                   for e in hx for n in ast.walk(e)):
-                add("S", ln)  # a call outside the file in the head: an If / While / Assert test, a For iterable,
-                # a Match subject or guard, a With item, an except type
         if isinstance(st, ast.Pass) or (isinstance(st, ast.Expr) and isinstance(st.value, ast.Constant)) or \
                 isinstance(st, (ast.If, ast.While, ast.Assert, ast.Try)) or type(st).__name__ == "TryStar":
             return None  # cell P-NOBIND, P3 (the test's G row is added by py_rows)
         if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):  # cell P5 B: binds its name only
-            a = getattr(st, "args", None)  # (its body is (d)); a header that runs code at definition time stops
-            hdr = a.defaults + [d for d in a.kw_defaults if d] if a else st.bases + [k.value for k in st.keywords]
-            return None if not st.decorator_list and all(isinstance(e, (ast.Constant, ast.Name)) for e in hdr) \
-                else stop("a def or class with a decorator or a computed default or base")
+            # (its body is (d)); a head that runs code at definition time stops
+            plain = (ast.Constant, ast.Name, ast.expr_context, ast.arguments, ast.arg, ast.keyword)
+            return None if not st.decorator_list and all(isinstance(n, plain) for e in head for n in ast.walk(e)) \
+                else stop("a def or class with a decorator or a computed default, annotation, base or keyword")
         if isinstance(st, ast.Match):  # cell P3 (match captures)
             return stop("a match capture") if self.py_binds(st, mods) else None
         if isinstance(st, (ast.With, ast.AsyncWith)):  # cell P3' (`as`); its head's calls: P5 Fi above
@@ -2158,11 +2208,21 @@ def check(root, quiet=False):
     return 1
 
 
+def py_bodies_guard():
+    """py_head's CLOSING RULE guard: every statement list of every Python statement class (read from its ASDL
+    signature: stmt*, excepthandler*, match_case*) is in PY_BODIES; returns the ones that are not."""
+    return [f"{c.__name__}.{n}" for c in ast.stmt.__subclasses__()
+            for n in re.findall(r"(?:stmt|excepthandler|match_case)\* (\w+)", c.__doc__ or "") if n not in PY_BODIES]
+
+
 def self_test(root):
     """Each line `expect|file|op|text` of the mutant list on a fresh copy (op + appends a line, ~ replaces
     `old => new` once, - deletes a line; \\n = newline, except in a row of the list), with the `&|file|op|text` lines
-    after it applied to the same copy; expect 0 green, 1 a row differs, 2 a stop."""
+    after it applied to the same copy; expect 0 green, 1 a row differs, 2 a stop. First py_bodies_guard()."""
     bad, cases = 0, [None]
+    for x in py_bodies_guard():
+        bad += 1
+        print(f"  GUARD: the Python statement list {x} is not in PY_BODIES (py_head would read it as a head)")
     for ln in (root / MUTANTS).read_text().splitlines():
         if ln.startswith("&|"):
             if not cases[-1]:

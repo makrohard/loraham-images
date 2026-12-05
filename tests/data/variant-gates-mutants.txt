@@ -891,3 +891,57 @@
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
 0|builder/lib.sh|+|declare -A X=([a]="$(date)")\nif [ "$VARIANT" = 1 ]; then\n:\nfi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
+# --- K4 Python heads: every field but the statement lists (decorator, default, kw_default, annotation, returns,
+# base, keyword, except type, case guard); a call outside the file anywhere in a head in scope is an S row (an
+# expression statement's own call excepted); a tainted default taints its parameter; except-as binds
+2|builder/signature.py|+|v = os.environ.get("VARIANT")\n@print(v)\ndef qk4a():\n    pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")\n@print(v)\ndef qk4a():\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|def qk4a():
+2|builder/signature.py|+|v = os.environ.get("VARIANT")\ndef qk4b(a=print(v)):\n    pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")\ndef qk4b(a=print(v)):\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|def qk4b(a=print(v)):
+2|builder/signature.py|+|v = os.environ.get("VARIANT")\ndef qk4c(*, a=print(v)):\n    pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")\ndef qk4c(*, a=print(v)):\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|def qk4c(*, a=print(v)):
+2|builder/signature.py|+|v = os.environ.get("VARIANT")\ndef qk4d(a: print(v)):\n    pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")\ndef qk4d(a: print(v)):\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|def qk4d(a: print(v)):
+2|builder/signature.py|+|v = os.environ.get("VARIANT")\ndef qk4e() -> print(v):\n    pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")\ndef qk4e() -> print(v):\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|def qk4e() -> print(v):
+2|builder/signature.py|+|v = os.environ.get("VARIANT")\nclass Qk4f(print(v)):\n    pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")\nclass Qk4f(print(v)):\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|class Qk4f(print(v)):
+2|builder/signature.py|+|v = os.environ.get("VARIANT")\nclass Qk4g(metaclass=print(v)):\n    pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")\nclass Qk4g(metaclass=print(v)):\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|class Qk4g(metaclass=print(v)):
+1|builder/signature.py|+|v = os.environ.get("VARIANT")\ntry:\n    pass\nexcept print(v):\n    pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")\ntry:\n    pass\nexcept print(v):\n    pass
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|try:
+1|builder/signature.py|+|v = os.environ.get("VARIANT")\nmatch 0:\n    case 1 if print(v):\n        pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")\nmatch 0:\n    case 1 if print(v):\n        pass
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|match 0:
+1|builder/signature.py|+|v = os.environ.get("VARIANT")\ndef qk4h(a):\n    pass\nif v == "1":\n    qk4h(qk4i())
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == "1":
+0|builder/signature.py|+|v = os.environ.get("VARIANT")\ndef qk4h(a):\n    pass\nif v == "1":\n    qk4h(qk4i())
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == "1":
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|qk4h(qk4i())
+0|builder/signature.py|+|v = os.environ.get("VARIANT")\ndef qk4h(a):\n    pass\nif v == "1":\n    qk4h(1)
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == "1":
+1|builder/signature.py|+|qk4v = os.environ["VARIANT"]\ndef qk4j(a=qk4v):\n    if a == "1":\n        os.system("true")\nqk4j()
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if a == "1":
+0|builder/signature.py|+|qk4v = os.environ["VARIANT"]\ndef qk4j(a=qk4v):\n    if a == "1":\n        os.system("true")\nqk4j()
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if a == "1":
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|os.system("true")
+1|builder/signature.py|+|v = os.environ.get("VARIANT")\ntry:\n    int(v)\nexcept ValueError as qk4x:\n    if qk4x:\n        os.system("true")
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|int(v)
+0|builder/signature.py|+|v = os.environ.get("VARIANT")\ntry:\n    int(v)\nexcept ValueError as qk4x:\n    if qk4x:\n        os.system("true")
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|int(v)
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if qk4x:
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|os.system("true")
+2|builder/signature.py|+|v = os.environ.get("VARIANT")\nmatch v:\n    case {**qk4r}:\n        pass
+0|builder/signature.py|+|v = os.environ.get("VARIANT")\nmatch v:\n    case {**qk4r}:\n        pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|match v:
+# a literal-key environ read in a head is the source, not a call outside the file: no S row (os.getenv too)
+0|builder/signature.py|+|v = os.getenv("VARIANT", "lite")\nif v == "1":\n    pass
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == "1":

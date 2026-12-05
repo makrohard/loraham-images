@@ -128,6 +128,7 @@ I|rows.append: a report row for the composition json (logs artifact), no decisio
 I|bad.append: a problem, main returns 1 on any (provision.sh:292 dies) (artifact does not match its receipt)|builder/check-composition.py|bad.append(f"{stack.id}: installed artifact does not match its receipt: " f"{mismatched}")
 I|bad.append: a problem, main returns 1 on any (provision.sh:292 dies) (artifact carries a commit the manifest does not pin)|builder/check-composition.py|bad.append(f"{stack.id}: artifact carries {cid} {commit[:9]}, the manifest " f"pins {pins[cid][:9]}")
 S|none: each problem to stderr (the provision log), reviewed|builder/check-composition.py|print(f"[composition] {line}", file=sys.stderr)
+S|none: the summary line to stdout (the provision log), reviewed|builder/check-composition.py|print(f"[composition] {len(rows)} component(s) checked on {variant}, {len(bad)} problem(s)")
 I|report = the composition json (variant, rows, problems); written to REPORT, copied to the logs artifact by provision.sh:288-289|builder/check-composition.py|report = {"variant": variant, "expected_lhpc_commit": expected_lhpc, "components": rows, "problems": bad}
 S|read back by .github/workflows/build-images.yml:201 (composition json uploaded per variant); provision.sh:292 dies on rc 1|builder/check-composition.py|json.dump(report, fh, indent=2, sort_keys=True)
 I|main's verdict: 1 on any problem; read back by builder/provision.sh:292 (dies)|builder/check-composition.py|return 1 if bad else 0
@@ -432,6 +433,7 @@ L|per-variant loop|builder/signature.py|for v in ("lite", "desktop"):
 G|none: value use, reviewed|builder/signature.py|if not os.path.exists(os.path.join(d, f"loraham-lhpc-{v}.img.xz")):
 G|dies: image present without provenance json exits FATAL|builder/signature.py|if not os.path.exists(p):
 G|dies: missing provenance field exits FATAL|builder/signature.py|if missing:
+S|none: the FATAL message under G if missing (the build dies there), reviewed|builder/signature.py|sys.exit(f"FATAL: provenance-{v}.json missing required field(s): {', '.join(missing)}")
 I|parts = one provenance signature part per present variant; read by :40 (dies if none) and :42|builder/signature.py|parts = []
 I|skips a variant with no image in this release (independent publish), no decision on its value|builder/signature.py|continue  # this variant is not in this release
 I|p = the variant's provenance json path; G signature.py exists check dies if missing|builder/signature.py|p = os.path.join(d, f"provenance-{v}.json")

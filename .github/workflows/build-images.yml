@@ -92,7 +92,7 @@ jobs:
           case "${GITHUB_REF:-}" in refs/tags/*) TAG="${GITHUB_REF#refs/tags/}" ;; esac
           [ -n "$TAG" ] || TAG="${PUBLISH_TO_TAG:-}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          MARKED=false; EXPECTED=""
+          MARKED=false; EXPECTED=""; WITHHOLD=""
           if [ -n "$TAG" ]; then
             # The annotation is the release's own statement of what it is. Read it through the
             # API so this works on a tag push and on a dispatch that names an existing tag.
@@ -110,6 +110,8 @@ jobs:
                 # it. Refuse here — never fall through to the hand-made path, which would
                 # publish an image under a release identity nobody stated.
                 [ -n "$EXPECTED" ] || { echo "::error::$TAG is marked auto-release but carries no valid 'lhpc-commit: <40 hex>' line"; exit 1; }
+                # The images the release bot's image gate withheld: step `m` leaves them out.
+                WITHHOLD="$(printf '%s\n' "$MSG" | sed -n 's/^withhold: *//p' | head -1)"
                 ;;
             esac
             if [ -n "${EXPECTED_IN:-}" ]; then
@@ -118,8 +120,11 @@ jobs:
           fi
           echo "marked=$MARKED" >> "$GITHUB_OUTPUT"
           echo "expected_lhpc=$EXPECTED" >> "$GITHUB_OUTPUT"
-          echo "tag=$TAG marked=$MARKED expected_lhpc=${EXPECTED:-none}"
+          echo "withhold=$WITHHOLD" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG marked=$MARKED expected_lhpc=${EXPECTED:-none} withhold=${WITHHOLD:-none}"
       - id: m
+        env:
+          WITHHOLD: ${{ steps.tag.outputs.withhold }}
         run: |
           if [ "${{ github.event_name }}" = workflow_dispatch ] \
              && [ -z "${{ github.event.inputs.publish_to_tag }}" ] \
@@ -131,11 +136,7 @@ jobs:
             # either variant — see `publish-refresh`.
             v="both"
           fi
-          case "$v" in
-            lite)    echo 'matrix={"variant":["lite"]}' >> "$GITHUB_OUTPUT" ;;
-            desktop) echo 'matrix={"variant":["desktop"]}' >> "$GITHUB_OUTPUT" ;;
-            *)       echo 'matrix={"variant":["lite","desktop"]}' >> "$GITHUB_OUTPUT" ;;
-          esac
+          bash builder/tag-matrix.sh "$v" "$WITHHOLD" >> "$GITHUB_OUTPUT"
 
   build:
     needs: [lint, precheck]

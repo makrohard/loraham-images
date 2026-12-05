@@ -7,11 +7,9 @@
 # there (a test, the build dying, a per-variant loop), "none: ..., reviewed", or "OPEN: ..." = a known gap no test or
 # guard holds yet. A row is added, changed or removed only together with that review. Rows to review: python3 tests/variant-gates.py --print
 L|per-variant loop|.github/workflows/build-images.yml|options: [lite, desktop, both]
-G|OPEN: dispatch matrix choice; only marked/refresh publish dies on a missing variant|.github/workflows/build-images.yml|case "$v" in
-G|OPEN: dispatch matrix choice; only marked/refresh publish dies on a missing variant|.github/workflows/build-images.yml|lite)    echo 'matrix={"variant":["lite"]}' >> "$GITHUB_OUTPUT" ;;
-G|OPEN: dispatch matrix choice; only marked/refresh publish dies on a missing variant|.github/workflows/build-images.yml|desktop) echo 'matrix={"variant":["desktop"]}' >> "$GITHUB_OUTPUT" ;;
-L|per-variant loop|.github/workflows/build-images.yml|*)       echo 'matrix={"variant":["lite","desktop"]}' >> "$GITHUB_OUTPUT" ;;
-S|none: value use, reviewed|.github/workflows/build-images.yml|matrix: ${{ fromJSON(needs.precheck.outputs.matrix) }}
+G|test tests/tag-matrix.sh: a single-variant dispatch keeps its variant; only marked/refresh publish dies on a missing variant|builder/tag-matrix.sh|lite | desktop) all=("$1") ;;
+L|per-variant loop|builder/tag-matrix.sh|*) all=(lite desktop) ;;
+S|test tests/tag-matrix.sh: step m passes the tag's withhold: line|.github/workflows/build-images.yml|bash builder/tag-matrix.sh "$v" "$WITHHOLD" >> "$GITHUB_OUTPUT"
 G|dies: runner not aarch64 exits 1|.github/workflows/build-images.yml|run: test "$(uname -m)" = aarch64 || { echo "not aarch64 - refuse to emulate"; exit 1; }
 S|none: value use, reviewed|.github/workflows/build-images.yml|run: sudo -E env WORK="$PWD/work" OUT="$PWD/out" WORKFLOW_RUN_ID="$WORKFLOW_RUN_ID" IMAGE_BUILD_COMMIT="$IMAGE_BUILD_COMMIT" EXPECTED_LHPC_SHA="$EXPECTED_LHPC_SHA" bash builder/build.sh ${{ matrix.variant }}
 L|per-variant loop|.github/workflows/build-images.yml|for v in lite desktop; do

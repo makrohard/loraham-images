@@ -937,6 +937,11 @@
 0|builder/signature.py|+|qk4v = os.environ["VARIANT"]\ndef qk4j(a=qk4v):\n    if a == "1":\n        os.system("true")\nqk4j()
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if a == "1":
 &|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|os.system("true")
+1|builder/signature.py|+|qk9v = os.environ["VARIANT"]\ndef qk9j(*, a=qk9v):\n    if a == "1":\n        os.system("true")\nqk9j()
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if a == "1":
+0|builder/signature.py|+|qk9v = os.environ["VARIANT"]\ndef qk9j(*, a=qk9v):\n    if a == "1":\n        os.system("true")\nqk9j()
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if a == "1":
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|os.system("true")
 1|builder/signature.py|+|v = os.environ.get("VARIANT")\ntry:\n    int(v)\nexcept ValueError as qk4x:\n    if qk4x:\n        os.system("true")
 &|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|int(v)
 0|builder/signature.py|+|v = os.environ.get("VARIANT")\ntry:\n    int(v)\nexcept ValueError as qk4x:\n    if qk4x:\n        os.system("true")

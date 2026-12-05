@@ -1834,7 +1834,8 @@ class Scan:
     def py_head(st):
         """A statement's head (CLOSING RULE, generic over ast.stmt): every AST child of every field but its
         statement lists PY_BODIES, plus each handler's type and each case's pattern and guard. The self-test fails
-        on a statement class with a statement list outside PY_BODIES (py_bodies_guard)."""
+        on a statement class with a statement list outside PY_BODIES, or when the read misses a known list
+        (py_bodies_guard)."""
         out = [x for name, v in ast.iter_fields(st) if name not in PY_BODIES
                for x in (v if isinstance(v, list) else [v]) if isinstance(x, ast.AST)]
         out += [h.type for h in getattr(st, "handlers", []) if h.type is not None]
@@ -2210,9 +2211,14 @@ def check(root, quiet=False):
 
 def py_bodies_guard():
     """py_head's CLOSING RULE guard: every statement list of every Python statement class (read from its ASDL
-    signature: stmt*, excepthandler*, match_case*) is in PY_BODIES; returns the ones that are not."""
-    return [f"{c.__name__}.{n}" for c in ast.stmt.__subclasses__()
-            for n in re.findall(r"(?:stmt|excepthandler|match_case)\* (\w+)", c.__doc__ or "") if n not in PY_BODIES]
+    signature: stmt*, excepthandler*, match_case*) is in PY_BODIES, and the read found the known lists (If.body,
+    Try.handlers, Try.finalbody, Match.cases); returns a line for each that fails."""
+    found = {(c.__name__, n) for c in ast.stmt.__subclasses__()
+             for n in re.findall(r"(?:stmt|excepthandler|match_case)\* (\w+)", c.__doc__ or "")}
+    known = {("If", "body"), ("Try", "handlers"), ("Try", "finalbody"), ("Match", "cases")}
+    return ([f"the ASDL signatures did not give the statement list {c}.{n}" for c, n in sorted(known - found)]
+            + [f"the Python statement list {c}.{n} is not in PY_BODIES (py_head would read it as a head)"
+               for c, n in sorted(found) if n not in PY_BODIES])
 
 
 def self_test(root):
@@ -2222,7 +2228,7 @@ def self_test(root):
     bad, cases = 0, [None]
     for x in py_bodies_guard():
         bad += 1
-        print(f"  GUARD: the Python statement list {x} is not in PY_BODIES (py_head would read it as a head)")
+        print(f"  GUARD: {x}")
     for ln in (root / MUTANTS).read_text().splitlines():
         if ln.startswith("&|"):
             if not cases[-1]:

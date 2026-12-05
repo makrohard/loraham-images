@@ -957,8 +957,9 @@
 # --- the scripts a line runs: a tree script named as the literal last path part of any word or redirect word
 # of a line whose output is taken (its own redirect, pipe or capture, or its enclosing compound's), or in a literal
 # string of a Python subprocess / os call, is captured (its messages are S rows: the twin lists the 3 log lines of
-# lhpc-recovery); the same lines not taken: no row. `exec > >(tee -a FILE) 2>&1` is not followed; any other bare
-# exec redirecting stdout, and a taken line running files it does not name, stop
+# lhpc-recovery); the same lines not taken: no row. `exec > >(tee -a FILE)` (with or without `2>&1`) is not
+# followed; any other exec redirecting output to a file or a pipe, and a taken line running files it does not name,
+# stop
 # the interpreter's script operand (unchanged rule, control)
 1|builder/build.sh|+|bash "$_here/lhpc-recovery" > /x/o
 &|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
@@ -1069,7 +1070,7 @@
 0|builder/build.sh|+|exec > >(tee -a "$LOG") 2>&1\nbash "$_here/lhpc-recovery"
 &|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
-# any other bare exec redirecting stdout stops
+# any other exec redirecting output to a file or a pipe stops
 2|builder/build.sh|+|exec > /x/o
 0|builder/build.sh|+|exec > /x/o
 &|tests/data/variant-gates.txt|+|I|self-test fixture|builder/build.sh|exec > /x/o

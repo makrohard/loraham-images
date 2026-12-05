@@ -1510,8 +1510,8 @@ class Scan:
         """On every line, in scope or not: the scripts an in-tree line runs with its stdout taken (SCRIPT-TERM: by the
         command word's literal last path part, an interpreter's literal script operand, or the literal last path part
         of any word or redirect word of a taken line; a Python subprocess / os call naming one), the ambiguous
-        interpreter lines, a bare `exec` redirecting stdout but the tee log, a taken line running files it does not
-        name, O.inst, and `set -a`."""
+        interpreter lines, an `exec` redirecting output to a file or a pipe but the tee log, a taken line running
+        files it does not name, O.inst, and `set -a`."""
         scripts = {f.rel: re.sub(r"\.(sh|py)\Z", "", f.rel.rsplit("/", 1)[-1]) for f in self.files
                    if f.kind in ("sh", "py") and not f.rel.startswith(".github/")}
         base = {rel: rel.rsplit("/", 1)[-1] for rel in scripts}
@@ -1528,8 +1528,8 @@ class Scan:
             for c in f.cmds:
                 if c.kind == "cmd" and not c.pname and [w.lit() for w in c.words] == ["exec"] and self.wout(c) and \
                         not self.teelog(c):
-                    f.stop(c.line, "exec redirects the rest of the script's stdout: only `exec > >(tee -a FILE) 2>&1` "
-                                   "is followed")
+                    f.stop(c.line, "exec redirects output to a file or a pipe (only the tee log "
+                                   "`exec > >(tee -a FILE)`, with or without `2>&1`, is not followed)")
                 if c.kind != "cmd" or not c.pname:
                     continue
                 if self.taken(c, f):  # named on a taken line; one running files it does not name stops

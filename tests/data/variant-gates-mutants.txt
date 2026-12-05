@@ -793,8 +793,12 @@
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then cf8; fi
 # --- the resolver: an exported function (`export -f`) runs any definition of its name; a sourced file sees the
 # definitions of the file that sources it
-2|builder/lib.sh|+|fx9(){ exit 1; }\nexport -f fx9\nif [ "$VARIANT" = 1 ]; then fx9; fi
+2|builder/provision.sh|+|fx9(){ exit 1; }\nexport -f fx9\nif [ "$VARIANT" = 1 ]; then fx9; fi
 &|builder/ci-assert.sh|+|fx9(){ exit 0; }
+0|builder/provision.sh|+|fx9(){ exit 1; }\nexport -f fx9\nif [ "$VARIANT" = 1 ]; then fx9; fi
+&|builder/ci-assert.sh|+|fx9(){ exit 0; }
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/provision.sh|if [ "$VARIANT" = 1 ]; then fx9; fi
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/ci-assert.sh|fx9(){ exit 0; }
 0|builder/lib.sh|+|if [ "$VARIANT" = 1 ]; then fu9; fi
 &|builder/build.sh|+|fu9(){ exit 1; }
 &|builder/ci-assert.sh|+|fu9(){ exit 0; }

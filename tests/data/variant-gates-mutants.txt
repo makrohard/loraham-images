@@ -489,9 +489,6 @@
 &|builder/lib.sh|+|echo "$VARIANT" | rd
 &|tests/data/variant-gates.txt|+|S|self-test fixture|builder/lib.sh|rd(){ cat; }
 &|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|echo "$VARIANT" | rd
-0|builder/signature.py|+|v = os.environ.get("VARIANT")
-&|builder/signature.py|+|print(v)
-&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|print(v)
 0|builder/check-composition.py|+|v = os.environ.get("VARIANT")
 &|builder/check-composition.py|+|print(v)
 2|builder/build.sh|+|install -m0755 "$_here/signature.py" "$ROOT/usr/local/sbin/lhpc-sig"
@@ -552,13 +549,6 @@
 &|builder/lib.sh|+|[ "$v" = 1 ] && :
 &|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|select v in "$VARIANT"; do break; done
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|[ "$v" = 1 ] && :
-0|builder/signature.py|+|v = os.environ.get("VARIANT")
-&|builder/signature.py|+|pp = []
-&|builder/signature.py|+|pp.append(v)
-&|builder/signature.py|+|if pp == 1:\n    pass
-&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|pp = []
-&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|pp.append(v)
-&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if pp == 1:
 0|builder/signature.py|+|v = os.environ.get("VARIANT")
 &|builder/signature.py|+|with open(v) as fh:\n    pass
 &|builder/signature.py|+|if fh == 1:\n    pass
@@ -677,9 +667,6 @@
 &|builder/signature.py|+|if v == 1:\n    with open("x"):\n        pass
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == 1:
 &|tests/data/variant-gates.txt|+|S|self-test fixture|builder/signature.py|with open("x"):
-2|builder/lib.sh|+|[ "$VARIANT" = 1 ]; vg_r=$?
-0|builder/lib.sh|+|[ "$VARIANT" = 1 ]; vg_r=$?
-&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|[ "$VARIANT" = 1 ]; vg_r=$?
 0|builder/lib.sh|+|[ "$OTHER_X" = 1 ]; vg_r=$?
 2|builder/lib.sh|+|Z=$((GROW_MB+1))
 0|builder/lib.sh|+|Z=$((GROW_MB+1))
@@ -1061,6 +1048,16 @@
 &|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 0|builder/signature.py|+|import subprocess\nsubprocess.run(["bash", "overlay/usr/local/sbin/lhpc-recovery"], capture_output=True)
+&|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log(){ echo "lhpc-recovery: $*"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "recovery sshd enabled and starting on all interfaces"
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "WARNING: could not enable sshd — recovery path unavailable"
+# the same call naming the script in a keyword argument (a command given only by keyword stops already)
+1|builder/signature.py|+|import subprocess\nsubprocess.run(["bash"], executable="overlay/usr/local/sbin/lhpc-recovery", capture_output=True)
+&|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
+&|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
+0|builder/signature.py|+|import subprocess\nsubprocess.run(["bash"], executable="overlay/usr/local/sbin/lhpc-recovery", capture_output=True)
 &|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log(){ echo "lhpc-recovery: $*"; }

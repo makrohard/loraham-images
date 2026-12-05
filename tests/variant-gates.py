@@ -1522,7 +1522,8 @@ class Scan:
                     fn = getattr(n, "func", None)
                     if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id in PY_RUN and \
                             PY_RUN[fn.value.id].match(fn.attr):
-                        names = {t.rsplit("/", 1)[-1] for a in n.args for x in [a] + list(getattr(a, "elts", []))
+                        names = {t.rsplit("/", 1)[-1] for a in n.args + [k.value for k in n.keywords]
+                                 for x in [a] + list(getattr(a, "elts", []))
                                  if isinstance(x, ast.Constant) and isinstance(x.value, str) for t in x.value.split()}
                         self.captured |= {rel for rel, b in base.items() if b in names}
             for c in f.cmds:

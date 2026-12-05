@@ -321,7 +321,7 @@ I|base_fetch pi: BASE_URL + BASE_SHA256 from resolve-base.sh for BASE_STREAM; :1
 S|none: value use (downloads the pi base from BASE_URL), reviewed; :175 dies unless the sha256 matches|builder/lib.sh|curl -fL --retry 3 --retry-delay 5 -o "$dl" "$BASE_URL"
 G|dies: base sha256 verification failed|builder/lib.sh|echo "$BASE_SHA256  $dl" | sha256sum -c - || die "base sha256 verification failed"
 S|none: path only (the verified pi base unpacked to the image), reviewed|builder/lib.sh|xz -dc "$dl" > "$img" ;;
-S|none: value use (downloads the pi base from BASE_URL), reviewed; :175 dies unless the sha256 matches|builder/lib.sh|curl -fL --retry 3 --retry-delay 5 -o "$dl" "$BASE_URL"
+S|none: value use (downloads the pc base from BASE_URL), reviewed; :183 dies unless the sha512 matches (:179 checks its 128 hex digits)|builder/lib.sh|curl -fL --retry 3 --retry-delay 5 -o "$dl" "$BASE_URL"
 G|test tests/platform.sh: base_fetch pc, the pinned sha512 decides|builder/lib.sh|echo "$BASE_SHA512  $dl" | sha512sum -c - || die "base sha512 verification failed"
 I|test tests/platform.sh: base_fetch pc, BASE_SHA256 = the verified download|builder/lib.sh|BASE_SHA256="$(sha256sum "$dl" | cut -d' ' -f1)"
 S|test tests/platform.sh: base_fetch pc, true sha512 verified, raw written|builder/lib.sh|qemu-img convert -O raw "$dl" "$img" ;;
@@ -594,7 +594,7 @@ G|TIMEZONE shape check; a bad shape is rejected (dies: cfg_reject (error file on
 G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): TIMEZONE shape|overlay/usr/local/sbin/lhpc-firstboot|*/../*|../*|*/..|/*|*[![:alnum:]/_+-]*) cfg_reject "TIMEZONE must be a zone name like Europe/Berlin, got '$v'" ;;
 I|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): TIMEZONE not a zone file in this image|overlay/usr/local/sbin/lhpc-firstboot|[ -f "/usr/share/zoneinfo/$v" ] || cfg_reject "TIMEZONE '$v' is not a known zone in this image (see /usr/share/zoneinfo)"
 G|KEYBOARD arm of the allowlist; :112-124 reject bad layouts (dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed))|overlay/usr/local/sbin/lhpc-firstboot|KEYBOARD)
-G|TIMEZONE shape check; a bad shape is rejected (dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed))|overlay/usr/local/sbin/lhpc-firstboot|case "$v" in
+G|KEYBOARD shape check (xkb names, no empty entry); a bad value is rejected (dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed))|overlay/usr/local/sbin/lhpc-firstboot|case "$v" in
 G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): KEYBOARD characters|overlay/usr/local/sbin/lhpc-firstboot|''|*[![:alnum:]_,-]*) cfg_reject "KEYBOARD must be comma-separated xkb layout names like 'de,us', got '$v'" ;;
 G|dies: cfg_reject (error file on the boot partition, then fail exit 1, staying armed): KEYBOARD empty layout entry|overlay/usr/local/sbin/lhpc-firstboot|*,,*|,*|*,) cfg_reject "KEYBOARD has an empty layout entry: '$v'" ;;
 I|b = the KEYBOARD layout count; read by :124|overlay/usr/local/sbin/lhpc-firstboot|b=$((b+1))

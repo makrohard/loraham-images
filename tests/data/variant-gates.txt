@@ -237,6 +237,8 @@ I|skips a known noise unit (continue), no variant value; any other failed unit f
 I|real_failed = the failed units beyond the noise list, trimmed; read by ci-assert.sh:329|builder/ci-assert.sh|real_failed="$(echo "$real_failed" | xargs || true)"
 I|checks no failed unit beyond the noise list; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh:145 (dies unless PASS)|builder/ci-assert.sh|[ -z "$real_failed" ] || fail "failed units (beyond container/hardware noise): $real_failed"
 S|read back by builder/gate-a2.sh:139-145 (PASS in RESULT = the gate passes)|builder/ci-assert.sh|echo "PASS"; echo "PASS" > "$RESULT"
+I|an assertion: the or-branch fail writes FAIL to the gate result and gate-a2.sh:146 dies when the web session key is missing or wrong|builder/ci-assert.sh|[ -s "$SESSION_KEY" ] && [ "$(stat -c %s "$SESSION_KEY")" -ge 48 ]   && [ "$(stat -c %a "$SESSION_KEY")" = 600 ] && [ "$(stat -c %U "$SESSION_KEY")" = "$OP" ]   || fail "web session key missing after first boot (or not 0600 / >= 48 bytes / owned by $OP): $SESSION_KEY"
+I|an assertion: the or-branch fail writes FAIL to the gate result and gate-a2.sh:146 dies when Chromium is not the default browser (desktop)|builder/ci-assert.sh|[ "$(update-alternatives --query x-www-browser 2>/dev/null | sed -n 's/^Value: //p')" = /usr/bin/chromium ]     || fail "Desktop: the default browser (x-www-browser) is not Chromium"
 X|dies: SEALED/VARIANT :? usage|builder/gate-a2.sh|SEALED="${1:?sealed image}"; VARIANT="${2:?variant}"
 S|none: path only (WORK and the logs-<variant> dir), reviewed|builder/gate-a2.sh|mkdir -p "$WORK" "$OUT/logs-$VARIANT"
 S|none: value use (require_free budget from the sealed size), reviewed; dies early if the disk is short|builder/gate-a2.sh|require_free "$(dirname "$COPY")" $(( sealed_bytes + 2 * 1024*1024*1024 ))
@@ -345,6 +347,12 @@ I|pc_binaries_held: line = the component report row of a pc binary; read by :301
 G|test tests/platform.sh: pc_binaries_held pc dies on missing|builder/lib.sh|[ -n "$line" ] || die "pc: $id is missing from $log"
 G|test tests/platform.sh: pc_binaries_held pc dies on source build (built_from + pin fields)|builder/lib.sh|[[ "$line " =~ \ built_from=[0-9a-f]{12}\  && "$line " =~ \ pin=[^\ ]+\  ]]       || die "pc: $id is not installed from a prebuilt binary: $line"
 I|assert_guest_arch: arch = the guest's dpkg architecture; read by G lib.sh:318 (dies unless ARCH)|builder/lib.sh|arch="$(chroot "$root" dpkg --print-architecture 2>/dev/null || true)"
+S|read back by builder/lib.sh:224 (dies when secrets.toml is still there)|builder/lib.sh|rm -f "$t"
+G|dies: builder/lib.sh:225 when config/secrets/ is left non-empty|builder/lib.sh|[ -d "$d" ] && find "$d" -mindepth 1 -delete
+G|dies: the or-branch die when secrets.toml is still present|builder/lib.sh|[ ! -e "$t" ] || die "seal failed: device secrets still present: $t"
+G|dies: the or-branch die when config/secrets/ is not empty|builder/lib.sh|[ ! -d "$d" ] || [ -z "$(ls -A "$d")" ] || die "seal failed: device secrets still present: $d/ not empty"
+S|read back by builder/lib.sh:243-245 (dies when a listed path is still present)|builder/lib.sh|for p in $strip; do rm -f "$r/$p"; done
+I|dies: the or-branch die when a console build-boot record is still present|builder/lib.sh|[ ! -e "$r/$p" ] || die "seal failed: console build-boot state still present: $p"
 G|test tests/provision-gates.sh: is_headless per variant (lite, desktop, pc-headless)|builder/provision.sh|is_headless() { [ -z "${BOOTSTRAP_GUI:-}" ]; }
 G|test tests/provision-gates.sh: dryrun_gate headless dies on any nonzero|builder/provision.sh|if is_headless; then
 G|test tests/provision-gates.sh: dryrun_gate desktop tolerates only rc 6|builder/provision.sh|elif [ "$rc" -eq 6 ]; then
@@ -401,6 +409,7 @@ S|effect of G provision.sh:321 (desktop): ownership of the files this block made
 S|none: a provenance field of /etc/lhpc-image.json (the group's redirect :472; published as provenance-<variant>.json), no decision reads it back, reviewed|builder/provision.sh|printf '  "variant": "%s",\n' "$VARIANT"
 S|none: a provenance field of /etc/lhpc-image.json (the group's redirect :472; published as provenance-<variant>.json), no decision reads it back, reviewed|builder/provision.sh|printf '  "base_url": "%s",\n' "${BASE_URL:-}"
 S|read back by builder/signature.py:32-34 (the build dies when it is empty) and in the signature .github/workflows/build-images.yml:381 compares (publish or NO CHANGE); a provenance field of /etc/lhpc-image.json (the group's redirect :472; published as provenance-<variant>.json)|builder/provision.sh|printf '  "base_sha256": "%s",\n' "${BASE_SHA256:-}"
+S|dies: the or-branch die when the install fails; read back by builder/ci-assert.sh:286-288 (desktop composition: chromium installed) and :292 (default browser)|builder/provision.sh|apt-get install -y --no-install-recommends chromium chromium-l10n rpi-chromium-mods upower notification-daemon     || die "desktop browser (chromium chromium-l10n rpi-chromium-mods upower notification-daemon) failed to install"
 L|OPEN: a fixed tuple read at :75; its test compares REQUIRED with a copy of itself (tests/prune-releases.py:118-119 cannot fail); nothing ties it to publish-tag's asset set|builder/prune-releases.py|REQUIRED = ("loraham-lhpc-lite.img.xz", "loraham-lhpc-desktop.img.xz", "loraham-lhpc-lite.img.xz.sha256", "loraham-lhpc-desktop.img.xz.sha256", "provenance-lite.json", "provenance-desktop.json", "components-lite.txt", "components-desktop.txt", "packages-lite.txt", "packages-desktop.txt", "SHA256SUMS", "signature.txt")
 G|dies: base dpkg arch != ARCH|builder/resolve-base.sh|[ "$guest_arch" = "$ARCH" ] || die "base dpkg arch='$guest_arch', expected $ARCH"
 I|dies: the platform's boot file missing from the base (BOOT_DIR + BOOT_FILE from platform_load)|builder/resolve-base.sh|[ -f "$root$BOOT_DIR/$BOOT_FILE" ] || die "expected boot layout missing: $BOOT_DIR/$BOOT_FILE"

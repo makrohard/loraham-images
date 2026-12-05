@@ -48,9 +48,9 @@ word or redirect word of a line whose output is taken (a forwarded word, stdin, 
 before a taken last stage; a line's output is also taken by a redirect, pipe or capture on its enclosing compound), or
 names it in a literal string of a Python subprocess / os call; such an interpreter line whose script is not a literal
 name, or that uses -c or -m, with its output captured, piped or redirected, is a STOP. The script's own diagnostic
-log, `exec > >(tee -a FILE) 2>&1`, is not followed (no line reads it back for a decision); any other `exec` that
-redirects the script's output is a STOP, and so is a line whose output is taken that runs files it does not name
-(run-parts, find -exec / -execdir or xargs with the program `{}`). A word holding a binding
+log, `exec > >(tee -a FILE)` (with or without `2>&1`), is not followed (no line reads it back for a decision); any
+other `exec` that redirects output to a file or a pipe is a STOP, and so is a line whose output is taken that runs
+files it does not name (run-parts, find -exec / -execdir or xargs with the program `{}`). A word holding a binding
 expansion (`${N:=..}`, `${N=..}`, an arithmetic assignment, ++, --) is a STOP in any statement, and a success end is a
 STOP. A value that leaves to a program outside the scan (as a word or on stdin), a file, a child environment, or any
 call or effect outside the scan in a branch that depends on one, is an S row. Every other statement in scope is a STOP

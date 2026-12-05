@@ -895,7 +895,7 @@
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
 0|builder/lib.sh|+|declare -A X=([a]="$(date)")\nif [ "$VARIANT" = 1 ]; then\n:\nfi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/lib.sh|if [ "$VARIANT" = 1 ]; then
-# --- K4 Python heads: every field but the statement lists (decorator, default, kw_default, annotation, returns,
+# --- Python heads: every field but the statement lists (decorator, default, kw_default, annotation, returns,
 # base, keyword, except type, case guard); a call outside the file anywhere in a head in scope is an S row (an
 # expression statement's own call excepted); a tainted default taints its parameter; except-as binds
 2|builder/signature.py|+|v = os.environ.get("VARIANT")\n@print(v)\ndef qk4a():\n    pass
@@ -954,7 +954,7 @@
 # a literal-key environ read in a head is the source, not a call outside the file: no S row (os.getenv too)
 0|builder/signature.py|+|v = os.getenv("VARIANT", "lite")\nif v == "1":\n    pass
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == "1":
-# --- K5 the scripts a line runs: a tree script named as the literal last path part of any word or redirect word
+# --- the scripts a line runs: a tree script named as the literal last path part of any word or redirect word
 # of a line whose output is taken (its own redirect, pipe or capture, or its enclosing compound's), or in a literal
 # string of a Python subprocess / os call, is captured (its messages are S rows: the twin lists the 3 log lines of
 # lhpc-recovery); the same lines not taken: no row. `exec > >(tee -a FILE) 2>&1` is not followed; any other bare

@@ -1097,3 +1097,59 @@
 0|builder/lib.sh|+|[[ "$VARIANT" =~ ^pc ]] && x=1\n[[ "$VARIANT" =~ ^pc ]] && x=1
 &|tests/data/variant-gates.txt|+|G|each: self-test fixture|builder/lib.sh|[[ "$VARIANT" =~ ^pc ]] && x=1
 &|tests/data/variant-gates.txt|+|G|each: self-test fixture|builder/lib.sh|[[ "$VARIANT" =~ ^pc ]] && x=1
+# the rows of the PC image build (tag matrix, runners, GPT shrink, ESP config, sshd drop-in, boot test, first-steps
+# text): one extra blank in a row's first line changes that row (1; 2 for an I row: its stop is no longer covered)
+2|.github/workflows/build-images.yml|~|              [ -f "rel/loraham-lhpc-$v.img.xz" ] \ =>               [  -f "rel/loraham-lhpc-$v.img.xz" ] \
+2|.github/workflows/build-images.yml|~|            [ -f "rel/loraham-lhpc-$v.img.xz" ] \\n              || { echo "::error::a refresh publishes every variant of this run or none - $v is missing"; exit 1; } =>             [  -f "rel/loraham-lhpc-$v.img.xz" ] \\n              || { echo "::error::a refresh publishes every variant of this run or none - $v is missing"; exit 1; }
+1|.github/workflows/build-images.yml|~|            echo 'matrix={"include":[{"variant":"lite","runner":"ubuntu-24.04-arm"},{"variant":"desktop","runner":"ubuntu-24.04-arm"}]}' >> "$GITHUB_OUTPUT" =>             echo  'matrix={"include":[{"variant":"lite","runner":"ubuntu-24.04-arm"},{"variant":"desktop","runner":"ubuntu-24.04-arm"}]}' >> "$GITHUB_OUTPUT"
+1|.github/workflows/build-images.yml|~|            echo 'variants=lite desktop' >> "$GITHUB_OUTPUT" =>             echo  'variants=lite desktop' >> "$GITHUB_OUTPUT"
+1|.github/workflows/build-images.yml|~|        options: [lite, desktop, pc-headless, both, all] =>         options:  [lite, desktop, pc-headless, both, all]
+1|.github/workflows/build-images.yml|~|              : > "prev/loraham-lhpc-$v.img.xz" =>               :  > "prev/loraham-lhpc-$v.img.xz"
+1|.github/workflows/build-images.yml|~|              gh release download "$last" -p "provenance-$v.json" -D prev 2>/dev/null || true =>               gh  release download "$last" -p "provenance-$v.json" -D prev 2>/dev/null || true
+1|.github/workflows/build-images.yml|~|    runs-on: ${{ matrix.runner }} =>     runs-on:  ${{ matrix.runner }}
+1|builder/build.sh|~|[ -f "$_doc" ] || die "no docs/first-steps.$VARIANT.src.md: every variant has its own first-steps text" => [  -f "$_doc" ] || die "no docs/first-steps.$VARIANT.src.md: every variant has its own first-steps text"
+1|builder/build.sh|~|if [ "${PLATFORM:-pi}" = pc ]; then\n  [ -c /dev/kvm ] && [ -w /dev/kvm ] || die "pc: /dev/kvm is missing or not writable (the pc boot test needs KVM)" => if  [ "${PLATFORM:-pi}" = pc ]; then\n  [ -c /dev/kvm ] && [ -w /dev/kvm ] || die "pc: /dev/kvm is missing or not writable (the pc boot test needs KVM)"
+1|builder/build.sh|~|if [ "${PLATFORM:-pi}" = pc ]; then\n  mkdir -p "$ROOT/etc/cloud" && : > "$ROOT/etc/cloud/cloud-init.disabled" => if  [ "${PLATFORM:-pi}" = pc ]; then\n  mkdir -p "$ROOT/etc/cloud" && : > "$ROOT/etc/cloud/cloud-init.disabled"
+1|builder/build.sh|~|  "$_here/pc/boot-test.sh" "$IMG" "$OUT/logs-$VARIANT" =>   "$_here/pc/boot-test.sh"  "$IMG" "$OUT/logs-$VARIANT"
+1|builder/build.sh|~|  install -D -m 0644 "$_here/pc/sshd-password.conf" "$ROOT/etc/ssh/sshd_config.d/50-lhpc-password.conf" =>   install  -D -m 0644 "$_here/pc/sshd-password.conf" "$ROOT/etc/ssh/sshd_config.d/50-lhpc-password.conf"
+1|builder/build.sh|~|  sed -e "s#@AP_SSID@#${AP_SSID_BASE:-lhpc}-<device-suffix>#g" \ =>   sed  -e "s#@AP_SSID@#${AP_SSID_BASE:-lhpc}-<device-suffix>#g" \
+1|builder/lib.sh|~|  ! grep -l -iE '^[[:space:]]*PasswordAuthentication[[:space:]]' "$d"/*.conf | grep -v '/50-lhpc-password\.conf$' | grep -q . \ =>   !  grep -l -iE '^[[:space:]]*PasswordAuthentication[[:space:]]' "$d"/*.conf | grep -v '/50-lhpc-password\.conf$' | grep -q . \
+1|builder/lib.sh|~|  [ -n "$MNT_ROOT" ] && mountpoint -q "$MNT_ROOT" && die "detach: $MNT_ROOT still a mountpoint after umount" =>   [  -n "$MNT_ROOT" ] && mountpoint -q "$MNT_ROOT" && die "detach: $MNT_ROOT still a mountpoint after umount"
+1|builder/lib.sh|~|  [ -n "$MNT_ROOT" ] && mountpoint -q "$MNT_ROOT" && umount -R "$MNT_ROOT" 2>/dev/null =>   [  -n "$MNT_ROOT" ] && mountpoint -q "$MNT_ROOT" && umount -R "$MNT_ROOT" 2>/dev/null
+1|builder/lib.sh|~|  [ -n "$inc" ] && { [ -z "$pa" ] || [ "$inc" -lt "$pa" ]; } \ =>   [  -n "$inc" ] && { [ -z "$pa" ] || [ "$inc" -lt "$pa" ]; } \
+1|builder/lib.sh|~|  if [ -n "$MNT_ROOT" ] && mountpoint -q "$MNT_ROOT"; then =>   if  [ -n "$MNT_ROOT" ] && mountpoint -q "$MNT_ROOT"; then
+1|builder/lib.sh|~|  mount "${LOOPDEV}p${BOOT_PART}" "$m" || die "mount p${BOOT_PART} (boot) of $1 failed" =>   mount  "${LOOPDEV}p${BOOT_PART}" "$m" || die "mount p${BOOT_PART} (boot) of $1 failed"
+1|builder/lib.sh|~|  umount "$m" || die "umount of $1's boot partition failed" =>   umount  "$m" || die "umount of $1's boot partition failed"
+1|builder/lib.sh|~|    umount -R "$MNT_ROOT" || die "detach: umount failed for root mount $MNT_ROOT" =>     umount  -R "$MNT_ROOT" || die "detach: umount failed for root mount $MNT_ROOT"
+2|builder/lib.sh|~|  inc="$(grep -n -m1 -E '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' "$c" | cut -d: -f1)" =>   inc="$(grep  -n -m1 -E '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' "$c" | cut -d: -f1)"
+2|builder/lib.sh|~|  local m; m="$(mktemp -d "${TMPDIR:-/tmp}/esp.XXXXXX")" =>   local  m; m="$(mktemp -d "${TMPDIR:-/tmp}/esp.XXXXXX")"
+2|builder/lib.sh|~|  pa="$(grep -n -m1 -iE '^[[:space:]]*PasswordAuthentication[[:space:]]' "$c" | cut -d: -f1)" =>   pa="$(grep  -n -m1 -iE '^[[:space:]]*PasswordAuthentication[[:space:]]' "$c" | cut -d: -f1)"
+1|builder/lib.sh|~|  cmp -s "$2" "$d/50-lhpc-password.conf" || die "seal failed: /etc/ssh/sshd_config.d/50-lhpc-password.conf differs from builder/pc/sshd-password.conf" =>   cmp  -s "$2" "$d/50-lhpc-password.conf" || die "seal failed: /etc/ssh/sshd_config.d/50-lhpc-password.conf differs from builder/pc/sshd-password.conf"
+1|builder/lib.sh|~|  printf '%s' "$2" > "$m/lhpc-config.txt" =>   printf  '%s' "$2" > "$m/lhpc-config.txt"
+1|builder/lib.sh|~|  rmdir "$m"; detach_image =>   rmdir  "$m"; detach_image
+1|builder/lib.sh|~|  sync =>   sync -f
+1|builder/pc/boot-test.sh|~|[[ "$size" =~ ^[0-9]+$ ]] && [ "$size" -gt "$raw" ] \ => [[  "$size" =~ ^[0-9]+$ ]] && [ "$size" -gt "$raw" ] \
+2|builder/pc/boot-test.sh|~|for _ in $(seq 60); do kill -0 "$(cat "$D/qemu.pid")" 2>/dev/null || break; sleep 2; done => for  _ in $(seq 60); do kill -0 "$(cat "$D/qemu.pid")" 2>/dev/null || break; sleep 2; done
+2|builder/pc/boot-test.sh|~|raw=$(stat -c%s "$IMG") => raw=$(stat  -c%s "$IMG")
+1|builder/pc/boot-test.sh|~|cp --sparse=always "$IMG" "$COPY" => cp  --sparse=always "$IMG" "$COPY"
+1|builder/pc/boot-test.sh|~|qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 2048 -smp 2 \ => qemu-system-x86_64  -enable-kvm -machine q35 -cpu host -m 2048 -smp 2 \
+1|builder/pc/boot-test.sh|~|trap 'set +e; q="$(cat "$D/qemu.pid" 2>/dev/null)"; [ -n "$q" ] && kill "$q" 2>/dev/null && timeout 10 tail --pid="$q" -f /dev/null; cleanup_image; rm -rf "$D" "$COPY"' EXIT => trap  'set +e; q="$(cat "$D/qemu.pid" 2>/dev/null)"; [ -n "$q" ] && kill "$q" 2>/dev/null && timeout 10 tail --pid="$q" -f /dev/null; cleanup_image; rm -rf "$D" "$COPY"' EXIT
+1|builder/pc/boot-test.sh|~|truncate -s +2G "$COPY"  # no gpt_fix: boot test proves growpart => truncate  -s +2G "$COPY"  # no gpt_fix: boot test proves growpart
+1|builder/pc/boot-test.sh|~|require_free "$(dirname "$IMG")" $(( raw + 2 * 1024*1024*1024 )) => require_free  "$(dirname "$IMG")" $(( raw + 2 * 1024*1024*1024 ))
+1|builder/shrink.sh|~|  [[ "$gpt_tail" =~ ^[0-9]+$ ]] && [ "$gpt_tail" -ge 34 ] \ =>   [[  "$gpt_tail" =~ ^[0-9]+$ ]] && [ "$gpt_tail" -ge 34 ] \
+1|builder/shrink.sh|~|if [ "$PTABLE" = gpt ]; then => if  [ "$PTABLE" = gpt ]; then
+2|builder/shrink.sh|~|  gpt_tail="$(sfdisk -d "$IMG" | sed -n 's/^first-lba: *//p')" =>   gpt_tail="$(sfdisk  -d "$IMG" | sed -n 's/^first-lba: *//p')"
+1|builder/tag-matrix.sh|~|  case "${platform:-pi}" in =>   case  "${platform:-pi}" in
+1|builder/tag-matrix.sh|~|    pc) runner=ubuntu-24.04 ;; =>     pc)  runner=ubuntu-24.04 ;;
+1|builder/tag-matrix.sh|~|    pi) runner=ubuntu-24.04-arm ;; =>     pi)  runner=ubuntu-24.04-arm ;;
+2|builder/tag-matrix.sh|~|(IFS=,; echo "matrix={\"include\":[${rows[*]}]}") => (IFS=,;  echo "matrix={\"include\":[${rows[*]}]}")
+2|builder/tag-matrix.sh|~|    *" $v "*) continue ;; =>     *"  $v "*) continue ;;
+2|builder/tag-matrix.sh|~|    *) echo "tag-matrix.sh: config/$v.env sets PLATFORM='$platform', which has no runner" >&2; exit 2 ;; =>     *)  echo "tag-matrix.sh: config/$v.env sets PLATFORM='$platform', which has no runner" >&2; exit 2 ;;
+2|builder/tag-matrix.sh|~|  all) all=(lite desktop pc-headless) ;; =>   all)  all=(lite desktop pc-headless) ;;
+2|builder/tag-matrix.sh|~|  both) all=(lite desktop) ;; =>   both)  all=(lite desktop) ;;
+2|builder/tag-matrix.sh|~|echo "variants=${names[*]}" => echo  "variants=${names[*]}"
+2|builder/tag-matrix.sh|~|  lite | desktop | pc-headless) all=("$1") ;; =>   lite  | desktop | pc-headless) all=("$1") ;;
+2|builder/tag-matrix.sh|~|  names+=("$v") =>   names+=("$v") -f
+2|builder/tag-matrix.sh|~|  platform="$(sed -n 's/^PLATFORM=//p' "config/$v.env" | tail -1)" =>   platform="$(sed  -n 's/^PLATFORM=//p' "config/$v.env" | tail -1)"
+2|builder/tag-matrix.sh|~|  rows+=("{\"variant\":\"$v\",\"runner\":\"$runner\"}") =>   rows+=("{\"variant\":\"$v\",\"runner\":\"$runner\"}") -f
+1|builder/tag-matrix.sh|~|  *) echo "tag-matrix.sh: unknown selection '${1:-}' (lite, desktop, pc-headless, both or all)" >&2; exit 2 ;; =>   *)  echo "tag-matrix.sh: unknown selection '${1:-}' (lite, desktop, pc-headless, both or all)" >&2; exit 2 ;;

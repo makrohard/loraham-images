@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The pc (GPT) disk through the builder's grow + shrink: lib.sh gpt_fix and builder/shrink.sh on a sparse
-# file in the Debian cloud layout (p14 BIOS boot, p15 EFI vfat, p1 ext4 LAST). A GPT keeps a backup header
-# in the disk's last 33 sectors, so a truncate that does not leave them, or no `sgdisk -e` after it, leaves
-# a disk whose backup table is gone or in the wrong place: `sgdisk -v` reports it.
+# file in the Debian cloud layout (p14 BIOS boot, p15 EFI vfat, p1 ext4 LAST). A GPT keeps a backup table after
+# its last partition, and `sgdisk -e` gives the end the same reserve as the front (the table's first-lba: 2048
+# on the Debian base, 34 on a plain table), so a truncate that leaves less, or no `sgdisk -e` after it, leaves
+# a disk whose backup table is gone or in the wrong place: `sgdisk -v` reports it. Both headers are run.
 # Needs root (loop devices) + sgdisk, parted, sfdisk, e2fsprogs, dosfstools. CI: the lint job (sudo).
 # EXIT: 0 = all cases passed, 1 = a failure.
 set -o nounset -o pipefail
@@ -14,10 +15,16 @@ FAILS=0
 ok()  { echo "  ok: $1"; }
 bad() { echo "  FAIL: $1"; FAILS=$((FAILS + 1)); }
 
-echo "== pc disk: build the Debian layout, grow (truncate + gpt_fix + parted), shrink.sh =="
+# case FIRST_LBA: build the layout with that header, grow, shrink, check.
+case_run(){
+local first="$1"
+echo "== pc disk, first-lba $first: build the Debian layout, grow (truncate + gpt_fix + parted), shrink.sh =="
 IMG="$T/disk.img"
-truncate -s 512M "$IMG"
+rm -f "$IMG"; truncate -s 512M "$IMG"
 sgdisk -o -n 14:2048:+3M -t 14:EF02 -n 15:8192:+124M -t 15:EF00 -n 1:262144:0 -t 1:8300 "$IMG" >/dev/null
+# the header's first usable sector, as the base image has it (sgdisk -o writes 34)
+sfdisk -d "$IMG" | sed "s/^first-lba: .*/first-lba: $first/" | sfdisk -q --no-reread "$IMG" >/dev/null
+[ "$(sfdisk -d "$IMG" | sed -n 's/^first-lba: *//p')" = "$first" ] || bad "fixture: first-lba is not $first"
 L="$(losetup --find --show --partscan "$IMG")"; udevadm settle 2>/dev/null || sleep 1
 mkfs.vfat "${L}p15" >/dev/null && mkfs.ext4 -q -F "${L}p1"
 mkdir -p "$T/m"; mount "${L}p1" "$T/m"; head -c 8M /dev/urandom > "$T/m/payload"; sha_in="$(sha256sum < "$T/m/payload")"
@@ -38,8 +45,8 @@ v="$(sgdisk -v "$IMG" 2>&1)"
 printf '%s\n' "$v" | grep -q 'No problems found' && ok "sgdisk -v: no problems" || bad "sgdisk -v: $(printf '%s' "$v" | tr '\n' ' ')"
 total=$(( $(stat -c %s "$IMG") / 512 ))
 p1_end="$(sgdisk -i 1 "$IMG" | sed -n 's/^Last sector: \([0-9]*\).*/\1/p')"
-[ "$p1_end" = $(( total - 1 - 33 )) ] && ok "p1 ends 33 sectors before the disk's end (backup GPT)" \
-  || bad "p1 ends at $p1_end, want $(( total - 1 - 33 )) (disk $total sectors)"
+[ "$p1_end" = $(( total - 1 - first )) ] && ok "p1 ends $first sectors (the table's first-lba) before the disk's end" \
+  || bad "p1 ends at $p1_end, want $(( total - 1 - first )) (disk $total sectors)"
 [ "$(sgdisk -i 1 "$IMG" | sed -n 's/^Partition unique GUID: //p')" = "$partuuid_in" ] \
   && ok "p1's PARTUUID is kept (root=PARTUUID= still names it)" || bad "p1's PARTUUID changed"
 L="$(losetup --find --show --partscan "$IMG")"; udevadm settle 2>/dev/null || sleep 1
@@ -47,6 +54,9 @@ e2fsck -fn "${L}p1" >/dev/null 2>&1 && ok "e2fsck -fn p1 clean" || bad "e2fsck -
 mount -o ro "${L}p1" "$T/m"
 [ "$(sha256sum < "$T/m/payload")" = "$sha_in" ] && ok "the files on p1 are intact" || bad "a file on p1 changed"
 umount "$T/m"; losetup -d "$L"
+}
+case_run 2048
+case_run 34
 
 if [ "$FAILS" -eq 0 ]; then echo "gpt-shrink tests passed"; exit 0; fi
 echo "gpt-shrink: $FAILS FAILED"; exit 1

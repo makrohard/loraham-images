@@ -80,9 +80,15 @@ case "$boot_type" in vfat|msdos) : ;; *) die "p${BOOT_PART} fs type is '$boot_ty
 detach_image
 
 # truncate the raw image just past the new partition end
-# A GPT (pc) keeps its backup header in the last 33 sectors (32 of entries + 1 header) after the last
-# partition; gpt_fix writes it there. An MBR (pi) has none.
-gpt_tail=0; [ "$PTABLE" = gpt ] && gpt_tail=33
+# A GPT (pc) keeps a backup table after the last partition, and gpt_fix (`sgdisk -e`) gives the end the
+# same reserve as the front: the table's first usable sector (first-lba). The Debian cloud base has
+# first-lba 2048, a plain table 34. Read it here, while the table is intact. An MBR (pi) has none.
+gpt_tail=0
+if [ "$PTABLE" = gpt ]; then
+  gpt_tail="$(sfdisk -d "$IMG" | sed -n 's/^first-lba: *//p')"
+  [[ "$gpt_tail" =~ ^[0-9]+$ ]] && [ "$gpt_tail" -ge 34 ] \
+    || die "could not read the GPT's first usable sector (first-lba '$gpt_tail') from $IMG"
+fi
 final_sectors=$(( new_end_sector + 1 + gpt_tail ))
 truncate -s $(( final_sectors * sec )) "$IMG"
 gpt_fix "$IMG"

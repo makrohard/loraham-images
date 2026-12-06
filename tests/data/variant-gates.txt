@@ -431,7 +431,9 @@ X|test tests/seal-asserts.sh: seal.sh (d4) dispatch, wait_online_ok:pi or :pc|bu
 S|none: value use, reviewed|builder/shrink.sh|command -v zerofree >/dev/null 2>&1 && zerofree "${LOOPDEV}p${ROOT_PART}" || warn "zerofree unavailable — skipping"
 G|dies: root fs type not ext4 after shrink|builder/shrink.sh|[ "$blkid_type" = "ext4" ] || die "p${ROOT_PART} fs type is '$blkid_type', expected ext4 after shrink"
 G|dies: boot fs type not vfat|builder/shrink.sh|case "$boot_type" in vfat|msdos) : ;; *) die "p${BOOT_PART} fs type is '$boot_type', expected vfat" ;; esac
-G|test tests/gpt-shrink.sh: pc backup GPT tail, sgdisk -v no problems|builder/shrink.sh|gpt_tail=0; [ "$PTABLE" = gpt ] && gpt_tail=33
+G|test tests/gpt-shrink.sh: first-lba 2048 and 34 cases: shrink.sh exits 0, sgdisk -v no problems|builder/shrink.sh|if [ "$PTABLE" = gpt ]; then
+I|gpt_tail = the table's first-lba, read before the truncate; test tests/gpt-shrink.sh: p1 ends 2048 / 34 sectors (the table's first-lba) before the disk's end|builder/shrink.sh|gpt_tail="$(sfdisk -d "$IMG" | sed -n 's/^first-lba: *//p')"
+G|dies unless first-lba is a number >= 34; test tests/gpt-shrink.sh: the fixture asserts first-lba is 2048 / 34 before the shrink|builder/shrink.sh|[[ "$gpt_tail" =~ ^[0-9]+$ ]] && [ "$gpt_tail" -ge 34 ]     || die "could not read the GPT's first usable sector (first-lba '$gpt_tail') from $IMG"
 G|none: zerofree on $P (shrink.sh:20, the root partition) or a warning, best effort, reviewed|builder/shrink.sh|command -v zerofree >/dev/null 2>&1 && zerofree "$P" || warn "zerofree unavailable — skipping"
 S|test tests/gpt-shrink.sh: shrink.sh on the pc disk, p1 geometry + sgdisk -v (P = the platform root partition)|builder/shrink.sh|resize2fs -M "$P"
 I|blk_count of the platform root fs (dumpe2fs); G shrink.sh:31 dies if empty; test tests/gpt-shrink.sh: p1 geometry|builder/shrink.sh|blk_count="$(dumpe2fs -h "$P" 2>/dev/null | awk -F: '/Block count/{gsub(/ /,"",$2);print $2}')"
@@ -452,8 +454,8 @@ I|free_mb of the shipped root fs; read by G shrink.sh:73 (dies under 48 MiB)|bui
 G|dies: shipped root fs under 48 MiB free|builder/shrink.sh|[ "$free_mb" -ge 48 ]   || die "only ${free_mb} MiB free in the shipped filesystem — recovery (host keys + AP profile) runs before expansion and needs real headroom"
 I|blkid_type of the platform root partition; read by G shrink.sh:77 (dies unless ext4)|builder/shrink.sh|blkid_type="$(blkid -o value -s TYPE "${LOOPDEV}p${ROOT_PART}" || true)"
 I|boot_type of the platform boot partition; read by G shrink.sh:79 (dies unless vfat/msdos)|builder/shrink.sh|boot_type="$(blkid -o value -s TYPE "${LOOPDEV}p${BOOT_PART}" || true)"
-I|test tests/gpt-shrink.sh: p1 ends 33 sectors before the disk end|builder/shrink.sh|final_sectors=$(( new_end_sector + 1 + gpt_tail ))
-X|test tests/gpt-shrink.sh: p1 ends 33 sectors before the disk end (image truncated to final_sectors)|builder/shrink.sh|truncate -s $(( final_sectors * sec )) "$IMG"
+I|test tests/gpt-shrink.sh: p1 ends 2048 / 34 sectors (the table's first-lba) before the disk's end|builder/shrink.sh|final_sectors=$(( new_end_sector + 1 + gpt_tail ))
+X|test tests/gpt-shrink.sh: p1 ends 2048 / 34 sectors (the table's first-lba) before the disk's end (image truncated to final_sectors)|builder/shrink.sh|truncate -s $(( final_sectors * sec )) "$IMG"
 L|per-variant loop|builder/signature.py|for v in ("lite", "desktop"):
 G|none: value use, reviewed|builder/signature.py|if not os.path.exists(os.path.join(d, f"loraham-lhpc-{v}.img.xz")):
 G|dies: image present without provenance json exits FATAL|builder/signature.py|if not os.path.exists(p):

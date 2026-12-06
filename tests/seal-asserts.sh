@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The seal's account, platform, network and secrets checks (builder/lib.sh root_locked, cloud_init_off,
-# root_by_uuid, net_default_on, wait_online_ok, strip_device_secrets, strip_console_boot_state) on fixture
+# root_by_uuid, net_default_on, ssh_password_on, wait_online_ok, strip_device_secrets, strip_console_boot_state) on fixture
 # roots, plus which of them seal.sh calls per PLATFORM. A check that passes the wrong state ships a root login,
-# a stalled cloud-init boot, a root= that breaks on another disk bus, a PC without network, a 2-minute boot
+# a stalled cloud-init boot, a root= that breaks on another disk bus, a PC without network or SSH login, a 2-minute boot
 # wait, one device secret or the console records of the build boot on every card. The real functions are
 # sourced from lib.sh in a child shell; the seal.sh dispatch block is extracted from seal.sh (not a copy).
 # shellcheck disable=SC2016  # the extracted block expands its own variables
@@ -90,6 +90,24 @@ check "mode 0644" "must be mode 0600" net_default_on "$r"
 r="$(nd nodhcp)"; sed 's/dhcp4: true/dhcp4: false/' builder/pc/90-lhpc-default.yaml > "$r/etc/netplan/90-lhpc-default.yaml"
 chmod 0600 "$r/etc/netplan/90-lhpc-default.yaml"
 check "without 'dhcp4: true'" "names no 'dhcp4: true'" net_default_on "$r"
+
+echo "== ssh_password_on (pc): the drop-in byte for byte, read before the base's PasswordAuthentication no =="
+SP="$PWD/builder/pc/sshd-password.conf"; INC='Include /etc/ssh/sshd_config.d/*.conf'
+[ "$(grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$SP")" = "PasswordAuthentication yes" ] \
+  && ok "the drop-in source sets exactly 'PasswordAuthentication yes' (as on the Pi images, nothing wider)" \
+  || bad "builder/pc/sshd-password.conf must set exactly 'PasswordAuthentication yes'"
+# sp NAME CONFIG(text) DROPIN(file, '-' = none): a root with the base's sshd_config and our drop-in
+sp(){ local r; r="$(root "sp-$1")"; mkdir -p "$r/etc/ssh/sshd_config.d"; printf '%b' "$2" > "$r/etc/ssh/sshd_config"
+  [ "$3" = - ] || cp "$3" "$r/etc/ssh/sshd_config.d/50-lhpc-password.conf"; echo "$r"; }
+check "the base form (Include first, then PasswordAuthentication no) + the drop-in" pass ssh_password_on "$(sp base "$INC\nPasswordAuthentication no\n" "$SP")" "$SP"
+check "an sshd_config without a PasswordAuthentication line" pass ssh_password_on "$(sp nopa "$INC\n" "$SP")" "$SP"
+check "no drop-in" "differs from builder/pc/sshd-password.conf" ssh_password_on "$(sp none "$INC\nPasswordAuthentication no\n" -)" "$SP"
+printf 'PasswordAuthentication no\n' > "$T/sp-no.conf"
+check "a drop-in that says no" "differs from builder/pc/sshd-password.conf" ssh_password_on "$(sp dno "$INC\nPasswordAuthentication no\n" "$T/sp-no.conf")" "$SP"
+check "PasswordAuthentication no before the Include" "before its PasswordAuthentication line" ssh_password_on "$(sp late "PasswordAuthentication no\n$INC\n" "$SP")" "$SP"
+check "no Include of sshd_config.d" "before its PasswordAuthentication line" ssh_password_on "$(sp noinc "PasswordAuthentication no\n" "$SP")" "$SP"
+r="$(sp other "$INC\nPasswordAuthentication no\n" "$SP")"; printf 'PasswordAuthentication no\n' > "$r/etc/ssh/sshd_config.d/10-other.conf"
+check "another drop-in naming PasswordAuthentication (read first)" "another sshd_config.d drop-in" ssh_password_on "$r" "$SP"
 
 echo "== wait_online_ok: pi masked, pc unmasked with the --any drop-in byte for byte =="
 # wo NAME MASK(y|n) DROPIN(text, '-' = none)
@@ -192,13 +210,14 @@ grep -qx 'root_locked "$ROOT"' builder/seal.sh && ok "seal.sh calls root_locked 
 blk="$(awk '/^# \(d4\)/{p=1} p{print} p && /^wait_online_ok /{exit}' builder/seal.sh)"
 [ -n "$blk" ] || bad "could not extract the (d4) block from seal.sh"
 w=/y/pc/wait-online-any.conf
-for c in "pi|wait_online_ok:pi:$w" "-|wait_online_ok:pi:$w" "pc|cloud_init_off root_by_uuid net_default_on wait_online_ok:pc:$w"; do
+for c in "pi|wait_online_ok:pi:$w" "-|wait_online_ok:pi:$w" "pc|cloud_init_off root_by_uuid net_default_on ssh_password_on:/y/pc/sshd-password.conf wait_online_ok:pc:$w"; do
   p="${c%%|*}"; want="${c#*|}"
   got="$(env -i PATH="$PATH" P="$p" B="$blk" bash -c '
     [ "$P" = - ] || PLATFORM="$P"
     ROOT=/x _here=/y; out=""
     cloud_init_off(){ out="$out cloud_init_off"; }; root_by_uuid(){ out="$out root_by_uuid"; }
     net_default_on(){ out="$out net_default_on"; }; wait_online_ok(){ out="$out wait_online_ok:$2:$3"; }
+    ssh_password_on(){ out="$out ssh_password_on:$2"; }
     eval "$B"; echo "${out# }"')"
   [ "$got" = "$want" ] && ok "PLATFORM='$p' -> $got" || bad "PLATFORM='$p': want '$want', got '$got'"
 done

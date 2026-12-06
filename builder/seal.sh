@@ -154,13 +154,14 @@ done
 log "assert OK: no build-boot journal, timer stamps, chrony drift or VNC update id"
 
 # (d4) platform network + boot state (lib.sh). pc: cloud-init off, root named by UUID/PARTUUID, the DHCP
-# default present. No seal line for /etc/hostname: the pc base ships it empty, no build step writes it and
+# default present, SSH password login on. No seal line for /etc/hostname: the pc base ships it empty, no build step writes it and
 # lhpc-firstboot step_hostname names the box on first boot; machine-id is (d) above. Every platform:
 # wait-online masked (pi) or kept with --any (pc).
 if [ "${PLATFORM:-pi}" = pc ]; then
   cloud_init_off "$ROOT"
   root_by_uuid "$ROOT"
   net_default_on "$ROOT"
+  ssh_password_on "$ROOT" "$_here/pc/sshd-password.conf"
 fi
 wait_online_ok "$ROOT" "${PLATFORM:-pi}" "$_here/pc/wait-online-any.conf"
 

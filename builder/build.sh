@@ -74,14 +74,16 @@ mount_image "$ROOT"
 assert_guest_arch "$ROOT"
 # pc (Debian generic cloud base): cloud-init off (no datasource on a PC; it would stall the boot), Debian's
 # own nocloud DHCP default for netplan/networkd (mode 0600, as netplan requires), and wait-online for ANY
-# one link instead of all (a 2-NIC PC with one cable would wait 2 min on every boot). seal.sh asserts
-# all three (cloud_init_off, net_default_on, wait_online_ok).
+# one link instead of all (a 2-NIC PC with one cable would wait 2 min on every boot), and password login
+# over SSH as on the Pi images (the base turns it off). seal.sh asserts all four (cloud_init_off,
+# net_default_on, wait_online_ok, ssh_password_on).
 if [ "${PLATFORM:-pi}" = pc ]; then
   mkdir -p "$ROOT/etc/cloud" && : > "$ROOT/etc/cloud/cloud-init.disabled"
   install -D -m 0600 "$_here/pc/90-lhpc-default.yaml" "$ROOT/etc/netplan/90-lhpc-default.yaml"
   install -D -m 0644 "$_here/pc/wait-online-any.conf" \
     "$ROOT/etc/systemd/system/systemd-networkd-wait-online.service.d/lhpc-any.conf"
-  log "pc: cloud-init disabled, netplan DHCP default, wait-online --any"
+  install -D -m 0644 "$_here/pc/sshd-password.conf" "$ROOT/etc/ssh/sshd_config.d/50-lhpc-password.conf"
+  log "pc: cloud-init disabled, netplan DHCP default, wait-online --any, SSH password login"
 fi
 
 # overlay (firstboot + growroot programs + units + generated boot README later)

@@ -287,6 +287,21 @@ net_default_on() {
   log "assert OK: netplan DHCP default present"
 }
 
+# ssh_password_on ROOT SRC (pc): password login over SSH as on the Pi images. The drop-in equals SRC byte
+# for byte, sshd_config includes sshd_config.d/*.conf before its own PasswordAuthentication line (sshd keeps
+# the first value), and no other drop-in names PasswordAuthentication.
+ssh_password_on() {
+  local d="$1/etc/ssh/sshd_config.d" c="$1/etc/ssh/sshd_config" inc pa
+  cmp -s "$2" "$d/50-lhpc-password.conf" || die "seal failed: /etc/ssh/sshd_config.d/50-lhpc-password.conf differs from builder/pc/sshd-password.conf"
+  inc="$(grep -n -m1 -E '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' "$c" | cut -d: -f1)"
+  pa="$(grep -n -m1 -iE '^[[:space:]]*PasswordAuthentication[[:space:]]' "$c" | cut -d: -f1)"
+  [ -n "$inc" ] && { [ -z "$pa" ] || [ "$inc" -lt "$pa" ]; } \
+    || die "seal failed: /etc/ssh/sshd_config does not include sshd_config.d/*.conf before its PasswordAuthentication line"
+  ! grep -l -iE '^[[:space:]]*PasswordAuthentication[[:space:]]' "$d"/*.conf | grep -v '/50-lhpc-password\.conf$' | grep -q . \
+    || die "seal failed: another sshd_config.d drop-in names PasswordAuthentication"
+  log "assert OK: SSH password login on (sshd_config.d/50-lhpc-password.conf)"
+}
+
 # wait_online_ok ROOT PLATFORM SRC (every platform): pi masks systemd-networkd-wait-online (networkd is
 # unused under NetworkManager); pc keeps it (networkd is the network stack) with the --any drop-in
 # equal to SRC byte for byte (the empty ExecStart= reset matters: the unit is Type=oneshot).

@@ -37,7 +37,10 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   with `!` or `*`); `systemd-networkd-wait-online` masked on the Pi variants, and on pc-headless kept with
   the `--any` drop-in equal to `builder/pc/wait-online-any.conf`; pc-headless also: cloud-init disabled
   with no instance state, root named by `UUID=`/`PARTUUID=` in every grub `linux` line and the fstab `/`
-  line, and the netplan DHCP default `builder/pc/90-lhpc-default.yaml` present (mode 0600)
+  line, the netplan DHCP default `builder/pc/90-lhpc-default.yaml` present (mode 0600), and password
+  login over SSH as on the Pi images: `/etc/ssh/sshd_config.d/50-lhpc-password.conf` equal to
+  `builder/pc/sshd-password.conf` (only `PasswordAuthentication yes`), included before the base's own
+  `PasswordAuthentication no`, and no other drop-in naming `PasswordAuthentication`
 - static gate: `overlay/etc/systemd/journald.conf.d/90-lhpc-persistent.conf` sorts after the vendor's
   `40-rpi-volatile-storage.conf` and holds exactly `Storage=persistent`, `SystemMaxUse=128M`,
   `SystemMaxFileSize=16M`; Gate A2's cold boot still lists the first boot's journal (≥ 2 boots)

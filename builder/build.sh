@@ -125,9 +125,9 @@ cp "$_repo/config/onboarding-defaults.env" "$ROOT/etc/lhpc/onboarding-defaults.e
 image_env_write "$ROOT"   # lib.sh: the Pi text unchanged; pc adds BOOT_DIR + PLATFORM
 
 # boot-partition README + MOTD, rendered from the SINGLE source (no drift).
+_doc="$_repo/docs/first-steps.$VARIANT.src.md"
+[ -f "$_doc" ] || die "no docs/first-steps.$VARIANT.src.md: every variant has its own first-steps text"
 render_doc(){
-  local src="$_repo/docs/first-steps.$VARIANT.src.md"
-  [ -f "$src" ] || src="$_repo/docs/first-steps.lite.src.md"
   sed -e "s#@AP_SSID@#${AP_SSID_BASE:-lhpc}-<device-suffix>#g" \
       -e "s#@AP_PSK@#${AP_PSK:-lorahampi}#g" \
       -e "s#@AP_ADDR@#${AP_ADDR:-10.42.0.1}#g" \
@@ -137,7 +137,7 @@ render_doc(){
       -e "s#@WIFI_COUNTRY@#${WIFI_COUNTRY:-DE}#g" \
       -e "s#@TIMEZONE@#${TIMEZONE:-Europe/Berlin}#g" \
       -e "s#@KEYBOARD@#${KEYBOARD:-gb}#g" \
-      "$src"
+      "$_doc"
 }
 render_doc > "$ROOT$BOOT_DIR/README.txt"
 render_doc > "$ROOT/etc/motd"

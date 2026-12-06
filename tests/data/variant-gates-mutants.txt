@@ -101,8 +101,8 @@
 1|builder/lib.sh|+|python3 -c 'import os; print(os.environ["VARIANT"] == "lite")'
 1|builder/lib.sh|+|python3 - <<'PY'\nimport os\nprint(os.environ["VARIANT"] == "lite")\nPY
 1|builder/provision.sh|+|as_op bash -lc '[ "$VARIANT" = lite ]'
-0|builder/build.sh|+|cp -a \\n  "$src" /x
-&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/build.sh|cp -a   "$src" /x
+0|builder/build.sh|+|cp -a \\n  "$_doc" /x
+&|tests/data/variant-gates.txt|+|S|self-test fixture|builder/build.sh|cp -a   "$_doc" /x
 2|tests/data/variant-gates.txt|~|X|test tests/parser.sh: boot dir from image.env (config read from BOOT_DIR)| => X| |
 1|builder/ci-assert.sh|~|as_op "$LHPC" status > /tmp/st.txt => as_op lhpc status > /tmp/st.txt
 1|builder/lib.sh|+|w1() { w2 "$@"; }\nw2() { w3 "$@"; }\nw3() { w4 "$@"; }\nw4() { x "$@"; }\nw1 "$VARIANT"

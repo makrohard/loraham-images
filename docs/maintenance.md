@@ -19,7 +19,7 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   hard-asserted), firstboot `Requires=` it, and the base's systemd `rpi-resize.service` not armed
   beside it
 - Gate A2 (throwaway copy, `--private-network`): out-of-box journey — user units, `/healthz`, web
-  GUI loads, recovery sshd on all interfaces wherever `SSH_ENABLE=on` (both variants today),
+  GUI loads, recovery sshd on all interfaces wherever `SSH_ENABLE=on` (every variant today),
   no stack web-UI page proxied (console listener only; pages are set per radio after Hardware setup), daemon start refused, fresh device PKI + web session key,
   swap fixture, firstboot idempotent — plus the **cold-reboot** gate + host-netns-unchanged; on a pc
   image also: the three NetworkManager profile directories (/etc/NetworkManager/system-connections,
@@ -139,6 +139,10 @@ all — so judge the result by that final line, not by the per-entry numbers.
   confirm from another device that `lhpc-recovery-<suffix>` appears, SSH answers, firstboot stays
   blocked, and the handover is clean once expansion is restored.
 - **`step_timezone`** on real hardware (CI asserts the parser, not `/etc/localtime`)
+- **pc-headless:** the boot test proves a UEFI boot under KVM with OVMF, a virtio disk and network
+  card, DHCP, password login over SSH, first boot with the ESP's `lhpc-config.txt`, and the GPT and
+  file system growth. Real PC firmware, disks and network cards, radios on a PC, VirtualBox and
+  VMware are unproven.
 
 ## First boot: resume and re-run
 `run_step` marks each step done under `/var/lib/lhpc/firstboot.d`, so a failed boot resumes
@@ -231,14 +235,19 @@ are installed explicitly root-owned, so they were never affected.
   must also carry a `lhpc-commit: <40 hex>` line — the controller release it stands for — or the
   run fails at `precheck` rather than falling back to hand-made behaviour. The build then refuses
   unless the resolved AND installed controller is exactly that commit (no "main advanced"
-  tolerance), both variants must be present with their evidence, and the release is staged as a
+  tolerance), every variant of the run (all three, minus the withheld ones) must be present with its
+  evidence, and the release is staged as a
   **draft**, its assets read back and compared byte for byte, and only then published and marked
   latest. The annotation is uploaded as the `AUTO-RELEASE` asset: that marker, not the tag name,
   is what identifies a release as automated.
 - **`withhold:`** An automated tag may carry one `withhold: <variant> ...` line: the images the
   release bot's per-image gate withheld. `precheck` reads it and leaves those variants out of the
   build matrix (`builder/tag-matrix.sh`); a name this repository does not build is ignored. The
-  bot withholds only the PC image, which this repository does not build yet.
+  bot withholds only the PC image.
+- **Variants and runners:** a release tag and a repair of one build every variant (lite, desktop,
+  pc-headless) minus the withheld ones; a dispatch builds the `variant` it names (`both` = the Pi
+  pair, `all` = all three); a refresh builds the Pi pair. Each variant builds on the native runner
+  of its platform (`builder/tag-matrix.sh`): `ubuntu-24.04-arm` for `pi`, `ubuntu-24.04` for `pc`.
 - **Retention:** after a complete publish — automated or hand-made, since the rule is about a
   release's position in the series — `builder/prune-releases.py` keeps the three
   newest patches of the CURRENT minor line and deletes the rest of that line. Deletion stops at
@@ -259,7 +268,10 @@ are installed explicitly root-owned, so they were never affected.
   the tag describes. A repair that exists BECAUSE the builder was broken needs the fix, so
   `builder_ref` selects a different builder revision — and whichever is chosen is both the one
   that runs and the one recorded as `image_build_commit`. Recording a revision the build did not
-  execute would make the provenance a claim about code that never ran.
+  execute would make the provenance a claim about code that never ran. A tag whose builder has no
+  PC image build (every tag up to v0.14.8) builds the Pi pair; `builder_ref=main` on such a tag adds
+  a pc-headless row on a controller no PC image was proven on (v0.14.8's fails the composition
+  check), so a builder fix for such a repair goes on a branch off the tag's own builder.
 - **Composition is checked inside the image**, not inferred here: `builder/check-composition.py`
   runs against the lhpc the image installed and asks LHPC's own code both questions — which
   components may legitimately be absent (`gui_unavailable_components`, so a Lite image may lack
@@ -315,6 +327,8 @@ are installed explicitly root-owned, so they were never affected.
   nothing".** A refresh IS complete and identified — both variants, the full evidence set, and a
   provenance record naming the controller commit and the builder revision that ran. What it is
   not is a controller *release*, and its tag must never look like one.
+- **The Pi pair only.** A refresh builds controller `main` with no release gate verdict, so it
+  never carries a PC image; both READMEs send PC users to the newest release that lists one.
 - **Both variants or none.** The dated release can become GitHub's `latest`, and both READMEs send
   people to `/releases/latest`, so a Lite-only refresh would advertise a Desktop image that is not
   there — and its signature would differ from the previous two-image one purely because Desktop

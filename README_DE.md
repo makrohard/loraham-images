@@ -2,7 +2,8 @@
 
 Fertige **Raspberry-Pi-OS-Images (Trixie, 64-bit)** mit vorinstalliertem
 [LHPC](https://github.com/makrohard/loraham-pi-control). Flashen, booten, und dann alles bequem
-vom Handy oder Browser aus einrichten — ganz ohne Linux-Kenntnisse.
+vom Handy oder Browser aus einrichten — ganz ohne Linux-Kenntnisse. Ein headless **PC-Image**
+(Debian 13, x86-64) bringt dasselbe mit: [PC (x86, headless)](#pc-x86-headless).
 
 > Maßgeblich ist die englische [`README.md`](README.md); diese Übersetzung kann hinterherhinken.
 > Die Weboberfläche (Konsole) und die übrige Dokumentation sind auf Englisch.
@@ -53,6 +54,7 @@ rechtlich wichtig:
   - [10 · Ins Heim-WLAN (Lite)](#10--ins-heim-wlan-lite)
   - [11 · Aktualisieren](#11--aktualisieren)
   - [12 · Auf Sendung](#12--auf-sendung)
+  - [PC (x86, headless)](#pc-x86-headless)
 - [GPS (optional)](#gps-optional)
 - [Fehlerbehebung](#fehlerbehebung)
 - [Standardwerte](#standardwerte)
@@ -66,6 +68,8 @@ eingeklappten **CLI**-Block. **Lite** (headless — macht sein eigenes WLAN) und
 
 Du brauchst: einen Pi (z. B. Zero 2 W), eine SD-Karte, ein Handy oder einen Laptop — und dein
 **Funkmodul aufgesteckt**, bevor Schritt 5 kommt.
+
+Stattdessen ein PC oder eine virtuelle Maschine: [PC (x86, headless)](#pc-x86-headless).
 
 ### 1 · Herunterladen
 
@@ -591,6 +595,80 @@ lhpc stack stop meshtastic@r1       # stop it again
 lhpc autostart                   # see or change boot auto-restore
 ```
 </details>
+
+### PC (x86, headless)
+
+**`pc-headless`** bringt dasselbe LHPC und dieselben Stacks wie Lite (ohne die zwei Teile, die einen
+Desktop brauchen) auf **Debian 13 für x86-64**: UEFI-Boot, kabelgebundenes Ethernet mit DHCP, kein
+eigenes WLAN, kein Desktop. Es ersetzt die Schritte 1–4 oben; danach geht es bei
+[Schritt 5](#5--hardware--rufzeichen) weiter. Der AP-Schlüssel aus Schritt 8 und die Schritte 9–10
+entfallen.
+
+**Herunterladen.** Das PC-Image liegt im neuesten Release, das `loraham-lhpc-pc-headless.img.xz`
+aufführt — ein Release kann ohne es kommen, wenn seine PC-Prüfungen fehlschlugen, und die datierten
+OS-Auffrischungen haben es nie: **→ [Releases](https://github.com/makrohard/loraham-images/releases)**.
+Prüfen wie in Schritt 1.
+
+**Nur in einer virtuellen Maschine erprobt:** Jedes PC-Image bootet vor der Veröffentlichung unter
+KVM mit UEFI-Firmware ([Build-Gates](docs/maintenance.md#what-the-build-gates-enforce-per-variant-in-ci)).
+Echte PC-Hardware, VirtualBox und VMware sind ungetestet.
+
+**In einer virtuellen Maschine starten** (Linux mit libvirt, dein Benutzer in der Gruppe `libvirt`):
+
+```bash
+xz -dk loraham-lhpc-pc-headless.img.xz
+```
+```bash
+qemu-img convert -f raw -O qcow2 loraham-lhpc-pc-headless.img lhpc-pc.qcow2
+```
+```bash
+qemu-img resize lhpc-pc.qcow2 16G
+```
+```bash
+virt-install --connect qemu:///system --name lhpc-pc --memory 2048 --vcpus 2 --boot uefi \
+  --import --disk "$PWD/lhpc-pc.qcow2" --network network=default --osinfo debian13 --noautoconsole
+```
+```bash
+virsh -c qemu:///system domifaddr lhpc-pc
+```
+
+Der erste Start vergrößert das Dateisystem auf die Plattengröße. Der letzte Befehl zeigt die
+Adresse der VM, sobald sie eine hat; ist die Liste leer, nach einer Minute noch einmal.
+
+<details><summary><em>Optional: vor dem ersten Start vorkonfigurieren</em></summary>
+
+`lhpc-config.txt` (die Schlüssel aus Schritt 2; `AP_PSK` entfällt) kommt auf die EFI-Partition des
+Images. Schreib sie nach `xz -dk` und vor `qemu-img convert` in das heruntergeladene Image
+(braucht `mtools`):
+
+```bash
+off=$(( $(partx -g -o START -n 15 loraham-lhpc-pc-headless.img) * 512 ))
+```
+```bash
+mcopy -i "loraham-lhpc-pc-headless.img@@$off" lhpc-config.txt ::
+```
+</details>
+
+**Verbinden** mit der Adresse von oben:
+
+```bash
+ssh lhpc@<adresse>      # Passwort: lhpc, oder dein PASSWORD
+```
+```bash
+passwd                  # neues Benutzerpasswort: zuerst
+```
+
+Die Konsole lauscht nur auf dem PC selbst, ohne Passwort. Von deinem Rechner aus erreichst du sie
+über SSH:
+
+```bash
+ssh -L 8443:127.0.0.1:8443 lhpc@<adresse>
+```
+
+dann **`https://127.0.0.1:8443`** öffnen und die Zertifikatswarnung bestätigen (mit der CA der Box
+verschwindet sie: [Schritt 7.1](#71--authentifizierung--zertifikat-ausstellen-und-installieren),
+Punkte 2–3). Ohne SSH: siehe
+[Schritt 7](#7--die-web-oberflächen-von-anderen-rechnern-erreichbar-machen).
 
 ## GPS (optional)
 

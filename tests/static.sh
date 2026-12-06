@@ -91,6 +91,18 @@ if grep -nE '^[A-Z_]+=[^#]* #' README.md; then
 fi
 echo "  ok"
 
+echo "== docs: every variant has its own first-steps text (README.txt + MOTD) =="
+# build.sh render_doc renders docs/first-steps.<variant>.src.md; a variant without one must fail here, not
+# ship another variant's text.
+for f in config/*.env; do
+  _v="$(sed -n 's/^VARIANT=//p' "$f")"; [ -n "$_v" ] || continue
+  [ -f "docs/first-steps.$_v.src.md" ] || { echo "  $f: no docs/first-steps.$_v.src.md"; exit 1; }
+done
+if grep -n 'first-steps\.lite\.src\.md' builder/build.sh; then
+  echo "  build.sh falls back to the Lite first-steps text"; exit 1
+fi
+echo "  ok"
+
 bash tests/detach.sh || exit 1
 
 bash tests/seal-asserts.sh || exit 1

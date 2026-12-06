@@ -5,6 +5,8 @@ Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](do
 ## Unreleased
 
 - An automated release tag's `withhold:` line leaves the images the release bot's gate withheld out of the build.
+- Release tags now also build and publish a PC image (x86, headless); before it is published it boots in a virtual
+  machine and answers SSH with the password from its config file.
 
 ## v0.14.8
 

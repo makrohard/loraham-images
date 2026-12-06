@@ -325,7 +325,7 @@ das heutige Datum zeigen (`lhpc doctor` zeigt das Urteil, das der Zertifikatssch
 `System clock synchronized: no` steht (noch keine Netzwerkzeit, kein GPS, wie am eigenen AP einer
 Lite-Box), setz beim Ausstellen des Zertifikats das Häkchen **Accept unverified clock**.
 
-- **Apps → LoRaHAM Pi Control → Webserver (HTTPS / mTLS) → Certificates → Issue client cert**<br>
+- **Apps → LoRaHAM Pi Control → Webserver and mTLS proxy → Certificates → Client certificate → Issue client cert**<br>
   Ein Label vergeben, etwa `lhpc-laptop`, und auf Issue drücken. **Die Einmal-Passphrase jetzt
   kopieren** — sie wird genau einmal angezeigt, ist danach nicht wiederherstellbar, und du brauchst
   sie beim Import der `.p12`. Verloren, oder die Datei ist irgendwo gelandet, wo sie nicht
@@ -350,8 +350,8 @@ Beide im Browser installieren, mit den Anleitungen unten: die CA als Zertifizier
 
 #### 7.2 · Freigeben — erst die Stack-Oberflächen, dann die Konsole
 
-- **Apps → LoRaHAM Pi Control → Webserver (HTTPS / mTLS) → Stacks WebGUIs**<br>
-  Fünf Felder, von oben nach unten, dann **Apply**:
+- **Apps → LoRaHAM Pi Control → Webserver and mTLS proxy → Web Proxies All Stacks**<br>
+  Fünf Felder, von oben nach unten, dann **Apply to all stack web proxies**:
 
   1. **Access** → `lan` — wer die Proxys erreichen darf.
   2. **Scheme** → `https` — `http` erzwingt no-auth, `https` hält die Zertifikats-Anmeldung
@@ -371,7 +371,7 @@ Beide im Browser installieren, mit den Anleitungen unten: die CA als Zertifizier
   Eine Richtlinie deckt jede Stack-Oberfläche ab, die Ports bleiben pro Seite; die Einzel-Panels
   bleiben für Ausnahmen.
 
-- **Apps → LoRaHAM Pi Control → Webserver (HTTPS / mTLS) → LHPC WebGUI**<br>
+- **Apps → LoRaHAM Pi Control → Webserver and mTLS proxy → LHPC Webserver**<br>
   Dieselben Werte für Scheme, Access mode, Allowed CIDRs und Confirm, dazu **Bind** `0.0.0.0`,
   damit sie über Loopback hinaus lauscht. Die Konsole zuletzt: Es ist die Seite, auf der du gerade
   arbeitest.

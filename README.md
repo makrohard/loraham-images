@@ -308,7 +308,7 @@ today's date (`lhpc doctor` shows the verdict the certificate step uses: `clock:
 `System clock synchronized: no` (no network time or GPS yet, as on a Lite box's own AP), tick
 **Accept unverified clock** when you issue the certificate.
 
-- **Apps → LoRaHAM Pi Control → Webserver (HTTPS / mTLS) → Certificates → Issue client cert**<br>
+- **Apps → LoRaHAM Pi Control → Webserver and mTLS proxy → Certificates → Client certificate → Issue client cert**<br>
   Give it a label such as `lhpc-laptop` and press Issue. **Copy the one-time passphrase now** — it
   is shown exactly once, it is never recoverable, and you need it when you import the `.p12`. Lost
   it, or the file went somewhere it should not have? Revoke that certificate and issue a new one;
@@ -332,8 +332,8 @@ your own certificate — that one asks for the passphrase you copied.
 
 #### 7.2 · Expose — the stack UIs, then the console
 
-- **Apps → LoRaHAM Pi Control → Webserver (HTTPS / mTLS) → Stacks WebGUIs**<br>
-  Five fields, top to bottom, then **Apply**:
+- **Apps → LoRaHAM Pi Control → Webserver and mTLS proxy → Web Proxies All Stacks**<br>
+  Five fields, top to bottom, then **Apply to all stack web proxies**:
 
   1. **Access** → `lan` — who may reach the proxies.
   2. **Scheme** → `https` — `http` forces no-auth, so `https` is what keeps certificate auth
@@ -353,7 +353,7 @@ your own certificate — that one asks for the passphrase you copied.
   One policy covers every stack web UI at once and the ports stay per page; the per-stack panels
   remain for exceptions.
 
-- **Apps → LoRaHAM Pi Control → Webserver (HTTPS / mTLS) → LHPC WebGUI**<br>
+- **Apps → LoRaHAM Pi Control → Webserver and mTLS proxy → LHPC Webserver**<br>
   The same Scheme, Access mode, Allowed CIDRs and Confirm, plus **Bind** `0.0.0.0` so it listens
   beyond loopback. Do the console last: it is the page you are working in.
 

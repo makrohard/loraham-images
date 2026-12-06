@@ -340,13 +340,14 @@ your own certificate — that one asks for the passphrase you copied.
   3. **Access mode** → `local-open-remote-auth` — open on the Pi itself, certificate from
      anywhere else.
   4. **Allowed CIDRs** → on Lite `10.42.0.0/24` **and** `192.168.1.0/24`, see below; on Desktop
-     your network alone. Required for `lan` and `public`.
+     and PC your network alone. Required for `lan` and `public`.
   5. **Confirm** → `enable-remote` — or `enable-remote-danger` for the riskier cases: a public
      listener, no authentication at all, or plain HTTP.
 
   On **Lite** name both, every time — the field REPLACES what was there. `10.42.0.0/24` is the
   headless box's own AP, the only way in once it has left your Wi-Fi; `192.168.1.0/24` (use your
-  own) is the network you join in step 10. **Desktop** makes no AP, so your network alone is right.
+  own) is the network you join in step 10. **Desktop** and the **PC** make no AP, so your network
+  alone is right.
 
   One policy covers every stack web UI at once and the ports stay per page; the per-stack panels
   remain for exceptions.
@@ -583,7 +584,31 @@ it: **→ [releases](https://github.com/makrohard/loraham-images/releases)**. Ch
 is published ([build gates](docs/maintenance.md#what-the-build-gates-enforce-per-variant-in-ci)).
 Real PC hardware, radios on a PC, VirtualBox and VMware are untested.
 
-**Run it in a virtual machine** (Linux with libvirt, your user in the `libvirt` group):
+**Run it in a virtual machine** (Linux with libvirt, your user in the `libvirt` group). If
+`virsh -c qemu:///system net-list --all` shows the `default` network inactive (as on a fresh
+Debian 13), start it once and keep it on:
+
+```bash
+virsh -c qemu:///system net-start default
+```
+```bash
+virsh -c qemu:///system net-autostart default
+```
+
+The VM's disk is made in the current folder, and libvirt must be able to read it there. With a
+private home folder (`ls -ld ~` shows `drwx------`), work outside it, with the download moved there:
+
+```bash
+mkdir -p /var/tmp/lhpc
+```
+```bash
+mv loraham-lhpc-pc-headless.img.xz /var/tmp/lhpc/
+```
+```bash
+cd /var/tmp/lhpc
+```
+
+Then:
 
 ```bash
 xz -dk loraham-lhpc-pc-headless.img.xz

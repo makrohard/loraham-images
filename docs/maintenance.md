@@ -32,8 +32,8 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   without a writable `/dev/kvm`): a sparse copy of the final raw image boots under KVM with OVMF (UEFI),
   with `lhpc-config.txt` (hostname + a random password) on its ESP and the copy grown by 2 GiB with the
   backup GPT left behind, as on a disk bigger than the image; within a 600 s budget (checked between SSH
-  calls, each limited to 60 s) the operator logs in over SSH with that password and `.firstboot-done`
-  exists, and the root file system is bigger than the raw image
+  calls, each stopped after 60 s, killed 5 s later) the operator logs in over SSH with that password and
+  `.firstboot-done` exists, and the root file system is bigger than the raw image
   (`lhpc-growroot` grew the GPT and the filesystem); then the box powers off. Serial console:
   `logs-pc-headless/boottest-serial.log`
 - seal: no build-boot state ships: `/var/log/journal` empty (the persistent journal would keep the

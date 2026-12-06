@@ -358,14 +358,14 @@ Beide im Browser installieren, mit den Anleitungen unten: die CA als Zertifizier
   3. **Access mode** → `local-open-remote-auth` — auf dem Pi selbst offen, von überall sonst mit
      Zertifikat.
   4. **Allowed CIDRs** → bei Lite `10.42.0.0/24` **und** `192.168.1.0/24`, siehe unten; bei
-     Desktop nur dein Netz. Für `lan` und `public` Pflicht.
+     Desktop und PC nur dein Netz. Für `lan` und `public` Pflicht.
   5. **Confirm** → `enable-remote` — oder `enable-remote-danger` für die riskanteren Fälle:
      öffentlicher Listener, gar keine Anmeldung oder unverschlüsseltes HTTP.
 
   Bei **Lite** jedes Mal beide eintragen — das Feld ERSETZT den bisherigen Inhalt. `10.42.0.0/24`
   ist der eigene AP der Box ohne Bildschirm, der einzige Weg hinein, sobald sie dein WLAN verlassen
-  hat; `192.168.1.0/24` (dein eigenes) ist das Netz aus Schritt 10. **Desktop** baut keinen AP auf,
-  dort genügt dein Netz.
+  hat; `192.168.1.0/24` (dein eigenes) ist das Netz aus Schritt 10. **Desktop** und der **PC** bauen
+  keinen AP auf, dort genügt dein Netz.
 
   Eine Richtlinie deckt jede Stack-Oberfläche ab, die Ports bleiben pro Seite; die Einzel-Panels
   bleiben für Ausnahmen.
@@ -614,7 +614,32 @@ Prüfen wie in Schritt 1.
 KVM mit UEFI-Firmware ([Build-Gates](docs/maintenance.md#what-the-build-gates-enforce-per-variant-in-ci)).
 Echte PC-Hardware, Funkmodule am PC, VirtualBox und VMware sind ungetestet.
 
-**In einer virtuellen Maschine starten** (Linux mit libvirt, dein Benutzer in der Gruppe `libvirt`):
+**In einer virtuellen Maschine starten** (Linux mit libvirt, dein Benutzer in der Gruppe `libvirt`).
+Zeigt `virsh -c qemu:///system net-list --all` das Netz `default` als inaktiv (wie auf einem
+frischen Debian 13), starte es einmal und lass es eingeschaltet:
+
+```bash
+virsh -c qemu:///system net-start default
+```
+```bash
+virsh -c qemu:///system net-autostart default
+```
+
+Die Festplatte der VM entsteht im aktuellen Ordner, und libvirt muss sie dort lesen können. Ist dein
+Home-Ordner privat (`ls -ld ~` zeigt `drwx------`), arbeite außerhalb davon und verschiebe den
+Download dorthin:
+
+```bash
+mkdir -p /var/tmp/lhpc
+```
+```bash
+mv loraham-lhpc-pc-headless.img.xz /var/tmp/lhpc/
+```
+```bash
+cd /var/tmp/lhpc
+```
+
+Dann:
 
 ```bash
 xz -dk loraham-lhpc-pc-headless.img.xz

@@ -315,16 +315,17 @@ today's date (`lhpc doctor` shows the verdict the certificate step uses: `clock:
   need it when you import the `.p12`. Lost it, or the file went somewhere it should not have? Revoke
   that certificate and issue a new one; nothing else has to change.
 
-The same Certificates section then offers two copy boxes, with your address and paths already
-filled in. Paste each on your own computer — on the AP they read:
+The **Client certificate** panel then shows the `.p12` copy box and **Certificates → PKI** the
+CA's, with your address and paths already filled in. Paste each on your own computer — on the AP
+they read:
 
 ```bash
 scp lhpc@10.42.0.1:/home/lhpc/loraham-pi-control/config/tls/exports/lhpc-laptop-<hostname>.p12 .
 scp lhpc@10.42.0.1:/home/lhpc/loraham-pi-control/config/tls/server-ca/ca.crt lhpc-server-ca.crt
 ```
 
-On a phone, get the CA with the **Download ca.crt** link in the same section. The `.p12` has no
-download link away from the Pi on purpose, because it holds a private key — fetch it with an
+On a phone, get the CA with the **Download ca.crt** link on **Certificates → PKI**. The `.p12` has
+no download link away from the Pi on purpose, because it holds a private key — fetch it with an
 SFTP-capable app (same address, user and path as the `scp` command above), or fetch it on a
 computer first and hand it to the phone by AirDrop, mail or USB, treating it like a key file.
 

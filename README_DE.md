@@ -333,19 +333,20 @@ Lite-Box), setz beim Ausstellen des Zertifikats das Häkchen **Accept unverified
   irgendwo gelandet, wo sie nicht hingehört? Dann das Zertifikat widerrufen und ein neues
   ausstellen; sonst ändert sich nichts.
 
-Derselbe Certificates-Abschnitt zeigt danach zwei Kopierboxen, mit deiner Adresse und den fertigen
-Pfaden. Beide auf deinem eigenen Rechner einfügen — im AP lauten sie:
+Das Panel **Client certificate** zeigt danach die Kopierbox der `.p12`, **Certificates → PKI** die
+der CA, mit deiner Adresse und den fertigen Pfaden. Beide auf deinem eigenen Rechner einfügen — im
+AP lauten sie:
 
 ```bash
 scp lhpc@10.42.0.1:/home/lhpc/loraham-pi-control/config/tls/exports/lhpc-laptop-<hostname>.p12 .
 scp lhpc@10.42.0.1:/home/lhpc/loraham-pi-control/config/tls/server-ca/ca.crt lhpc-server-ca.crt
 ```
 
-Am Handy bekommst du die CA über den **Download-ca.crt**-Link im selben Abschnitt. Die `.p12` hat
-abseits des Pi absichtlich keinen Download-Link, weil sie einen privaten Schlüssel enthält — hol sie
-mit einer SFTP-fähigen App (gleiche Adresse, gleicher Benutzer und Pfad wie im `scp`-Befehl oben),
-oder erst auf einen Rechner und von dort aufs Handy per AirDrop, Mail oder USB, und behandle sie wie
-eine Schlüsseldatei.
+Am Handy bekommst du die CA über den **Download-ca.crt**-Link unter **Certificates → PKI**. Die
+`.p12` hat abseits des Pi absichtlich keinen Download-Link, weil sie einen privaten Schlüssel enthält
+— hol sie mit einer SFTP-fähigen App (gleiche Adresse, gleicher Benutzer und Pfad wie im `scp`-Befehl
+oben), oder erst auf einen Rechner und von dort aufs Handy per AirDrop, Mail oder USB, und behandle
+sie wie eine Schlüsseldatei.
 
 Beide im Browser installieren, mit den Anleitungen unten: die CA als Zertifizierungsstelle und die
 `.p12` als dein eigenes Zertifikat — nach dessen Passphrase wird gefragt.

@@ -98,6 +98,8 @@ one_between 'shrink.sh: gpt_fix once, after the shrink truncate' builder/shrink.
 one_between 'build.sh: size_gate once, after the compress' builder/build.sh '^size_gate "\$sz"$' '^group_begin "compress \+ size report"' ''
 one_between 'build.sh: the pc /dev/kvm preflight once, after the host arch check, before any download' builder/build.sh '^  \[ -c /dev/kvm \] && \[ -w /dev/kvm \] \|\| die ' '^assert_host_arch$' '^group_begin "resolve lhpc"'
 one_between 'build.sh: the pc boot test once, after Gate A2, before the compress' builder/build.sh '^  "\$_here/pc/boot-test.sh" "\$IMG" "\$OUT/logs-\$VARIANT"$' '^"\$_here/gate-a2.sh" "\$IMG" "\$VARIANT"$' '^group_begin "compress \+ size report"'
+# qemu -daemonize sets umask 027, so a serial log qemu creates is root 0640 and the logs upload fails on it
+one_between 'boot-test.sh: the serial log created 0644 once, after the OVMF vars copy, before qemu starts' builder/pc/boot-test.sh '^install -m 0644 /dev/null "\$LOGS/boottest-serial\.log"( +#.*)?$' '^cp /usr/share/OVMF/OVMF_VARS_4M\.fd ' '^qemu-system-x86_64 '
 
 echo "== every truncate of a disk image in builder/ is followed by gpt_fix on that file =="
 # A grow or shrink of a pc (GPT) disk leaves its backup table behind until gpt_fix moves it: parted and

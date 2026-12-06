@@ -1098,11 +1098,17 @@
 &|tests/data/variant-gates.txt|+|G|each: self-test fixture|builder/lib.sh|[[ "$VARIANT" =~ ^pc ]] && x=1
 &|tests/data/variant-gates.txt|+|G|each: self-test fixture|builder/lib.sh|[[ "$VARIANT" =~ ^pc ]] && x=1
 # the rows of the PC image build (tag matrix, runners, GPT shrink, ESP config, sshd drop-in, boot test, first-steps
-# text): one extra blank in a row's first line changes that row (1; 2 for an I row: its stop is no longer covered)
+# text): one source-line change (an extra blank or a trailing -f) changes that row (1; 2 for an I row: its stop is
+# no longer covered)
 2|.github/workflows/build-images.yml|~|              [ -f "rel/loraham-lhpc-$v.img.xz" ] \ =>               [  -f "rel/loraham-lhpc-$v.img.xz" ] \
 2|.github/workflows/build-images.yml|~|            [ -f "rel/loraham-lhpc-$v.img.xz" ] \\n              || { echo "::error::a refresh publishes every variant of this run or none - $v is missing"; exit 1; } =>             [  -f "rel/loraham-lhpc-$v.img.xz" ] \\n              || { echo "::error::a refresh publishes every variant of this run or none - $v is missing"; exit 1; }
-1|.github/workflows/build-images.yml|~|            echo 'matrix={"include":[{"variant":"lite","runner":"ubuntu-24.04-arm"},{"variant":"desktop","runner":"ubuntu-24.04-arm"}]}' >> "$GITHUB_OUTPUT" =>             echo  'matrix={"include":[{"variant":"lite","runner":"ubuntu-24.04-arm"},{"variant":"desktop","runner":"ubuntu-24.04-arm"}]}' >> "$GITHUB_OUTPUT"
-1|.github/workflows/build-images.yml|~|            echo 'variants=lite desktop' >> "$GITHUB_OUTPUT" =>             echo  'variants=lite desktop' >> "$GITHUB_OUTPUT"
+1|.github/workflows/build-images.yml|~|            for x in lite desktop; do =>             for  x in lite desktop; do
+1|.github/workflows/build-images.yml|~|              if [[ " $WITHHOLD " != *" $x "* ]]; then =>               if  [[ " $WITHHOLD " != *" $x "* ]]; then
+2|.github/workflows/build-images.yml|~|                rows+="${rows:+,}{\"variant\":\"$x\",\"runner\":\"ubuntu-24.04-arm\"}" =>                 rows+="${rows:+,}{\"variant\":\"$x\",\"runner\":\"ubuntu-24.04-arm\"}" -f
+1|.github/workflows/build-images.yml|~|                names+="${names:+ }$x" =>                 names+="${names:+  }$x"
+1|.github/workflows/build-images.yml|~|            echo "matrix={\"include\":[$rows]}" >> "$GITHUB_OUTPUT" =>             echo  "matrix={\"include\":[$rows]}" >> "$GITHUB_OUTPUT"
+1|.github/workflows/build-images.yml|~|            echo "variants=$names" >> "$GITHUB_OUTPUT" =>             echo  "variants=$names" >> "$GITHUB_OUTPUT"
+1|.github/workflows/build-images.yml|~|      matrix: ${{ fromJSON(needs.precheck.outputs.matrix) }} =>       matrix:  ${{ fromJSON(needs.precheck.outputs.matrix) }}
 1|.github/workflows/build-images.yml|~|        options: [lite, desktop, pc-headless, both, all] =>         options:  [lite, desktop, pc-headless, both, all]
 1|.github/workflows/build-images.yml|~|              : > "prev/loraham-lhpc-$v.img.xz" =>               :  > "prev/loraham-lhpc-$v.img.xz"
 1|.github/workflows/build-images.yml|~|              gh release download "$last" -p "provenance-$v.json" -D prev 2>/dev/null || true =>               gh  release download "$last" -p "provenance-$v.json" -D prev 2>/dev/null || true
@@ -1119,14 +1125,13 @@
 1|builder/lib.sh|~|  [ -n "$inc" ] && { [ -z "$pa" ] || [ "$inc" -lt "$pa" ]; } \ =>   [  -n "$inc" ] && { [ -z "$pa" ] || [ "$inc" -lt "$pa" ]; } \
 1|builder/lib.sh|~|  if [ -n "$MNT_ROOT" ] && mountpoint -q "$MNT_ROOT"; then =>   if  [ -n "$MNT_ROOT" ] && mountpoint -q "$MNT_ROOT"; then
 1|builder/lib.sh|~|  mount "${LOOPDEV}p${BOOT_PART}" "$m" || die "mount p${BOOT_PART} (boot) of $1 failed" =>   mount  "${LOOPDEV}p${BOOT_PART}" "$m" || die "mount p${BOOT_PART} (boot) of $1 failed"
-1|builder/lib.sh|~|  umount "$m" || die "umount of $1's boot partition failed" =>   umount  "$m" || die "umount of $1's boot partition failed"
 1|builder/lib.sh|~|    umount -R "$MNT_ROOT" || die "detach: umount failed for root mount $MNT_ROOT" =>     umount  -R "$MNT_ROOT" || die "detach: umount failed for root mount $MNT_ROOT"
-2|builder/lib.sh|~|  inc="$(grep -n -m1 -E '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' "$c" | cut -d: -f1)" =>   inc="$(grep  -n -m1 -E '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' "$c" | cut -d: -f1)"
+2|builder/lib.sh|~|  inc="$(grep -n -m1 -E '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' "$c" | cut -d: -f1 || true)" =>   inc="$(grep  -n -m1 -E '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' "$c" | cut -d: -f1 || true)"
 2|builder/lib.sh|~|  local m; m="$(mktemp -d "${TMPDIR:-/tmp}/esp.XXXXXX")" =>   local  m; m="$(mktemp -d "${TMPDIR:-/tmp}/esp.XXXXXX")"
-2|builder/lib.sh|~|  pa="$(grep -n -m1 -iE '^[[:space:]]*PasswordAuthentication[[:space:]]' "$c" | cut -d: -f1)" =>   pa="$(grep  -n -m1 -iE '^[[:space:]]*PasswordAuthentication[[:space:]]' "$c" | cut -d: -f1)"
+2|builder/lib.sh|~|  pa="$(grep -n -m1 -iE '^[[:space:]]*PasswordAuthentication[[:space:]]' "$c" | cut -d: -f1 || true)" =>   pa="$(grep  -n -m1 -iE '^[[:space:]]*PasswordAuthentication[[:space:]]' "$c" | cut -d: -f1 || true)"
 1|builder/lib.sh|~|  cmp -s "$2" "$d/50-lhpc-password.conf" || die "seal failed: /etc/ssh/sshd_config.d/50-lhpc-password.conf differs from builder/pc/sshd-password.conf" =>   cmp  -s "$2" "$d/50-lhpc-password.conf" || die "seal failed: /etc/ssh/sshd_config.d/50-lhpc-password.conf differs from builder/pc/sshd-password.conf"
 1|builder/lib.sh|~|  printf '%s' "$2" > "$m/lhpc-config.txt" =>   printf  '%s' "$2" > "$m/lhpc-config.txt"
-1|builder/lib.sh|~|  rmdir "$m"; detach_image =>   rmdir  "$m"; detach_image
+1|builder/lib.sh|~|  rmdir "$m" =>   rmdir  "$m"
 1|builder/lib.sh|~|  sync =>   sync -f
 1|builder/pc/boot-test.sh|~|[[ "$size" =~ ^[0-9]+$ ]] && [ "$size" -gt "$raw" ] \ => [[  "$size" =~ ^[0-9]+$ ]] && [ "$size" -gt "$raw" ] \
 2|builder/pc/boot-test.sh|~|for _ in $(seq 60); do kill -0 "$(cat "$D/qemu.pid")" 2>/dev/null || break; sleep 2; done => for  _ in $(seq 60); do kill -0 "$(cat "$D/qemu.pid")" 2>/dev/null || break; sleep 2; done

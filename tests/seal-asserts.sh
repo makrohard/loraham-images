@@ -16,10 +16,11 @@ ok(){ echo "  ok: $1"; }
 bad(){ echo "  FAIL: $1"; fails=1; }
 
 # check NAME WANT FN ARGS...: WANT = pass (the function returns and logs "assert OK") or a substring of
-# the die message it must stop with.
+# the die message it must stop with. A fresh shell, so lib.sh's errexit + pipefail hold as in the build
+# (inside `if ( ... )` bash ignores errexit, and a silent stop would pass as a return).
 check(){
   local name="$1" want="$2" got; shift 2
-  if (. builder/lib.sh; "$@") >"$T/out" 2>&1; then got=pass; else got=died; fi
+  if bash -c '. builder/lib.sh; "$@"' _ "$@" >"$T/out" 2>&1; then got=pass; else got=died; fi
   case "$want:$got" in
     pass:pass) grep -q 'assert OK' "$T/out" && { ok "$name -> passes"; return; } ;;
     pass:*) ;;
@@ -106,6 +107,7 @@ printf 'PasswordAuthentication no\n' > "$T/sp-no.conf"
 check "a drop-in that says no" "differs from builder/pc/sshd-password.conf" ssh_password_on "$(sp dno "$INC\nPasswordAuthentication no\n" "$T/sp-no.conf")" "$SP"
 check "PasswordAuthentication no before the Include" "before its PasswordAuthentication line" ssh_password_on "$(sp late "PasswordAuthentication no\n$INC\n" "$SP")" "$SP"
 check "no Include of sshd_config.d" "before its PasswordAuthentication line" ssh_password_on "$(sp noinc "PasswordAuthentication no\n" "$SP")" "$SP"
+check "neither an Include nor a PasswordAuthentication line" "before its PasswordAuthentication line" ssh_password_on "$(sp empty "Port 22\n" "$SP")" "$SP"
 r="$(sp other "$INC\nPasswordAuthentication no\n" "$SP")"; printf 'PasswordAuthentication no\n' > "$r/etc/ssh/sshd_config.d/10-other.conf"
 check "another drop-in naming PasswordAuthentication (read first)" "another sshd_config.d drop-in" ssh_password_on "$r" "$SP"
 

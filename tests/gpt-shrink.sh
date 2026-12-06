@@ -66,7 +66,16 @@ mount -o ro "${L}p15" "$T/m"
   || bad "esp_config_write: the ESP holds no lhpc-config.txt with the written text"
 umount "$T/m"; mount -o ro "${L}p1" "$T/m"
 [ ! -e "$T/m/lhpc-config.txt" ] && ok "esp_config_write: nothing written to the root partition" || bad "esp_config_write wrote to p1"
-umount "$T/m"; losetup -d "$L"
+umount "$T/m"
+# a write that fails after the mount (lhpc-config.txt is a directory): the build's EXIT trap unmounts the ESP
+mount "${L}p15" "$T/m"; rm "$T/m/lhpc-config.txt"; mkdir "$T/m/lhpc-config.txt"; umount "$T/m"; losetup -d "$L"
+# shellcheck disable=SC2016  # the child shell expands its own $1
+env -i PATH="$PATH" TMPDIR="$T" bash -c '. builder/lib.sh; platform_load pc; trap cleanup_image EXIT
+esp_config_write "$1" "HOSTNAME=bt"' _ "$IMG" >/dev/null 2>&1 && bad "esp_config_write: a failed write returned 0"
+left="$(findmnt -rn -o TARGET | grep -c "^$T/esp\\." || true)"
+[ "$left" = 0 ] && ok "esp_config_write: a failed write leaves no ESP mount behind" \
+  || { bad "esp_config_write: a failed write leaves $left ESP mount(s) behind"; findmnt -rn -o TARGET | grep "^$T/esp\\." | xargs -r -n1 umount; }
+losetup -j "$IMG" -O NAME -n | xargs -r -n1 losetup -d
 }
 case_run 2048
 case_run 34

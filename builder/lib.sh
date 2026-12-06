@@ -289,13 +289,15 @@ net_default_on() {
 
 # esp_config_write IMG TEXT: write TEXT as lhpc-config.txt onto IMG's boot partition (the ESP on pc, the FAT
 # boot partition on the Pi), the way a user does before the first boot; firstboot reads it from there.
+# The mount is MNT_BOOT, so cleanup_image() unmounts it on a failure in between.
 esp_config_write() {
   local m; m="$(mktemp -d "${TMPDIR:-/tmp}/esp.XXXXXX")"
   attach_loop "$1"
+  MNT_BOOT="$m"
   mount "${LOOPDEV}p${BOOT_PART}" "$m" || die "mount p${BOOT_PART} (boot) of $1 failed"
   printf '%s' "$2" > "$m/lhpc-config.txt"
-  umount "$m" || die "umount of $1's boot partition failed"
-  rmdir "$m"; detach_image
+  detach_image
+  rmdir "$m"
 }
 
 # ssh_password_on ROOT SRC (pc): password login over SSH as on the Pi images. The drop-in equals SRC byte
@@ -304,8 +306,9 @@ esp_config_write() {
 ssh_password_on() {
   local d="$1/etc/ssh/sshd_config.d" c="$1/etc/ssh/sshd_config" inc pa
   cmp -s "$2" "$d/50-lhpc-password.conf" || die "seal failed: /etc/ssh/sshd_config.d/50-lhpc-password.conf differs from builder/pc/sshd-password.conf"
-  inc="$(grep -n -m1 -E '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' "$c" | cut -d: -f1)"
-  pa="$(grep -n -m1 -iE '^[[:space:]]*PasswordAuthentication[[:space:]]' "$c" | cut -d: -f1)"
+  # no matching line = empty (grep's no-match status must not end the build under errexit + pipefail)
+  inc="$(grep -n -m1 -E '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' "$c" | cut -d: -f1 || true)"
+  pa="$(grep -n -m1 -iE '^[[:space:]]*PasswordAuthentication[[:space:]]' "$c" | cut -d: -f1 || true)"
   [ -n "$inc" ] && { [ -z "$pa" ] || [ "$inc" -lt "$pa" ]; } \
     || die "seal failed: /etc/ssh/sshd_config does not include sshd_config.d/*.conf before its PasswordAuthentication line"
   ! grep -l -iE '^[[:space:]]*PasswordAuthentication[[:space:]]' "$d"/*.conf | grep -v '/50-lhpc-password\.conf$' | grep -q . \

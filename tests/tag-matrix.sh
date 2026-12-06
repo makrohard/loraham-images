@@ -72,9 +72,9 @@ PY
 
 echo "== the workflow builds what the matrix says, where it says, and publishes that list =="
 # shellcheck disable=SC2016  # the Python program holds literal ${{ }} and $VAR text
-python3 - .github/workflows/build-images.yml builder/tag-matrix.sh "$(bash builder/tag-matrix.sh both "")" <<'PY' || fails=1
-import re, sys, yaml
-wf_path, tm_path, both_out = sys.argv[1], sys.argv[2], sys.argv[3]
+python3 - .github/workflows/build-images.yml builder/tag-matrix.sh <<'PY' || fails=1
+import os, re, subprocess, sys, tempfile, yaml
+wf_path, tm_path = sys.argv[1], sys.argv[2]
 text = open(wf_path).read()
 wf = yaml.safe_load(text)
 on = wf.get(True) or wf.get("on")  # PyYAML reads the key `on` as True
@@ -94,7 +94,15 @@ for line in tm:  # the selection arms of the first case: `a | b) ...` / `both)` 
     mm = re.match(r"\s*([a-z|\- ]+)\)\s*all=", line)
     if mm:
         sel |= {x.strip() for x in mm.group(1).split("|")}
-fb = re.search(r"echo '(matrix=[^']*)' >> \"\$GITHUB_OUTPUT\"\s*\n\s*echo '(variants=[^']*)' >> \"\$GITHUB_OUTPUT\"", m)
+# the older-builder branch of step m, run as the runner runs it (bash -e -o pipefail), for each withhold line
+fb = re.search(r"builder/tag-matrix\.sh 2>/dev/null; then\n[^\n]*\n( *)else\n(.*?)\n\1fi(?:\n|$)", m, re.S)
+def fallback(withhold):
+    with tempfile.NamedTemporaryFile("r") as out:
+        subprocess.run(["bash", "-e", "-o", "pipefail", "-c", fb.group(2)], check=True,
+                       env={**os.environ, "WITHHOLD": withhold, "GITHUB_OUTPUT": out.name})
+        return out.read().rstrip("\n")
+def both(withhold):
+    return subprocess.run(["bash", tm_path, "both", withhold], check=True, capture_output=True, text=True).stdout.rstrip("\n")
 # every job that reads needs.<job>.outputs lists <job> in its needs
 needs_ok = []
 for name, job in jobs.items():
@@ -104,12 +112,14 @@ for name, job in jobs.items():
     needs_ok.append((name, used <= set(need), sorted(used - set(need))))
 checks = [
     ("build runs on the matrix row's runner", build.get("runs-on") == "${{ matrix.runner }}"),
+    ("build reads precheck's matrix", (build.get("strategy") or {}).get("matrix") == "${{ fromJSON(needs.precheck.outputs.matrix) }}"),
     ("precheck outputs the variant list", pre.get("outputs", {}).get("variants") == "${{ steps.m.outputs.variants }}"),
     ("precheck checks out the builder the build runs", checkout_ref(pre) is not None and checkout_ref(pre) == checkout_ref(build)),
     ("a refresh builds the Pi pair", re.search(r'refresh \}\}" = true \]; then\s*\n(\s*#[^\n]*\n)*\s*v="both"', m) is not None),
     ("a tag or a repair builds every variant", re.search(r'else\s*\n(\s*#[^\n]*\n)*\s*v="all"\s*\n\s*fi', m) is not None),
     ("step m tests the builder's form marker", f"grep -qx '{marker}' builder/tag-matrix.sh" in m and marker.startswith("# lhpc-tag-matrix:")),
-    ("an older builder gets exactly what `both` prints", fb is not None and f"{fb.group(1)}\n{fb.group(2)}" == both_out),
+    *[(f"an older builder gets what `both` prints, withhold '{w}'", fb is not None and fallback(w) == both(w))
+      for w in ("", "desktop", "lite desktop", "pc-headless")],
     ("the dispatch options are the script's selections", set(on["workflow_dispatch"]["inputs"]["variant"]["options"]) == sel and len(sel) == 5),
     ("no publish loop names the variants itself", "for v in lite desktop" not in text and text.count("for v in $VARIANTS; do") == 7),
     ("publish-tag reads the variant list", jobs["publish-tag"].get("env", {}).get("VARIANTS") == "${{ needs.precheck.outputs.variants }}"),

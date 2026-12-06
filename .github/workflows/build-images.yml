@@ -141,13 +141,20 @@ jobs:
             # A release tag and a repair of one: every variant, minus the ones withheld.
             v="all"
           fi
-          # A builder from before the variant list (every tag cut before it) builds the Pi pair:
-          # its own step m did exactly that, and it has no tag-matrix.sh of this form.
+          # A builder from before the variant list (every tag cut before it) builds the Pi pair minus
+          # the withheld names: its own step m did exactly that, and it has no tag-matrix.sh of this form.
           if grep -qx '# lhpc-tag-matrix: include+variants' builder/tag-matrix.sh 2>/dev/null; then
             bash builder/tag-matrix.sh "$v" "$WITHHOLD" >> "$GITHUB_OUTPUT"
           else
-            echo 'matrix={"include":[{"variant":"lite","runner":"ubuntu-24.04-arm"},{"variant":"desktop","runner":"ubuntu-24.04-arm"}]}' >> "$GITHUB_OUTPUT"
-            echo 'variants=lite desktop' >> "$GITHUB_OUTPUT"
+            rows=""; names=""
+            for x in lite desktop; do
+              if [[ " $WITHHOLD " != *" $x "* ]]; then
+                rows+="${rows:+,}{\"variant\":\"$x\",\"runner\":\"ubuntu-24.04-arm\"}"
+                names+="${names:+ }$x"
+              fi
+            done
+            echo "matrix={\"include\":[$rows]}" >> "$GITHUB_OUTPUT"
+            echo "variants=$names" >> "$GITHUB_OUTPUT"
           fi
 
   build:

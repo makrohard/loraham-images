@@ -42,7 +42,8 @@ qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 2048 -smp 2 \
   -serial file:"$LOGS/boottest-serial.log" -display none -daemonize -pidfile "$D/qemu.pid" \
   || die "boot test: qemu did not start"
 t0=$SECONDS
-op(){ sshpass -p "$pw" ssh -n -p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+# each SSH call ends within 60 s, so every wait below reaches its bound even when a connection stalls
+op(){ timeout -k 5 60 sshpass -p "$pw" ssh -n -p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
         -o ConnectTimeout=5 -o LogLevel=ERROR "$OPERATOR_USER@127.0.0.1" "$@"; }
 
 until op true 2>/dev/null; do

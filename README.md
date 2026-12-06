@@ -309,16 +309,17 @@ today's date (`lhpc doctor` shows the verdict the certificate step uses: `clock:
 **Accept unverified clock** when you issue the certificate.
 
 - **Apps → LoRaHAM Pi Control → Webserver and mTLS proxy → Certificates → Client certificate → Issue client cert**<br>
-  Give it a label such as `lhpc-laptop` and press Issue. **Copy the one-time passphrase now** — it
-  is shown exactly once, it is never recoverable, and you need it when you import the `.p12`. Lost
-  it, or the file went somewhere it should not have? Revoke that certificate and issue a new one;
-  nothing else has to change.
+  Give it a label that ends with the box's name, such as `lhpc-laptop-<hostname>`
+  ([why](https://github.com/makrohard/loraham-pi-control/blob/main/docs/webserver.md#remote-exposure-runbook)), and press Issue.
+  **Copy the one-time passphrase now** — it is shown exactly once, it is never recoverable, and you
+  need it when you import the `.p12`. Lost it, or the file went somewhere it should not have? Revoke
+  that certificate and issue a new one; nothing else has to change.
 
 The same Certificates section then offers two copy boxes, with your address and paths already
 filled in. Paste each on your own computer — on the AP they read:
 
 ```bash
-scp lhpc@10.42.0.1:/home/lhpc/loraham-pi-control/config/tls/exports/lhpc-laptop.p12 .
+scp lhpc@10.42.0.1:/home/lhpc/loraham-pi-control/config/tls/exports/lhpc-laptop-<hostname>.p12 .
 scp lhpc@10.42.0.1:/home/lhpc/loraham-pi-control/config/tls/server-ca/ca.crt lhpc-server-ca.crt
 ```
 
@@ -399,7 +400,7 @@ without changing anything on the box:
 150+ uses `~/.local/share/pki/nssdb`; run it against the one your browser has):
 ```bash
 certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n lhpc-ca -i ca.crt
-pk12util -d sql:$HOME/.pki/nssdb -i lhpc-laptop.p12
+pk12util -d sql:$HOME/.pki/nssdb -i lhpc-laptop-<hostname>.p12
 ```
 </details>
 
@@ -437,8 +438,8 @@ Send both files to the device (AirDrop or mail), then:
 On the Pi (`ssh lhpc@10.42.0.1`). The one-policy-for-every-stack form is a console feature; from a
 shell you set each page, one per radio (`<stack>@<rid>`; `lhpc hardware` lists the radio ids):
 ```bash
-lhpc webserver cert issue lhpc-laptop        # prints a ONE-TIME passphrase — record it now
-lhpc webserver cert export lhpc-laptop ~/lhpc-laptop.p12
+lhpc webserver cert issue lhpc-laptop-<hostname>  # prints a ONE-TIME passphrase — record it now
+lhpc webserver cert export lhpc-laptop-<hostname> ~/lhpc-laptop-<hostname>.p12
 lhpc webserver proxy meshcom@r1    --auth local-open-remote-auth --confirm-phrase enable-remote
 lhpc webserver proxy meshtastic@r1 --auth local-open-remote-auth --confirm-phrase enable-remote
 lhpc webserver proxy graywolf@r1   --auth local-open-remote-auth --confirm-phrase enable-remote
@@ -453,7 +454,7 @@ systemctl --user restart lhpc-nginx lhpc-web                             # only 
 ```
 On your computer — one file per command, **never** combined into one `scp`:
 ```bash
-scp lhpc@10.42.0.1:lhpc-laptop.p12 .
+scp lhpc@10.42.0.1:lhpc-laptop-<hostname>.p12 .
 scp lhpc@10.42.0.1:loraham-pi-control/config/tls/server-ca/ca.crt .
 ```
 </details>

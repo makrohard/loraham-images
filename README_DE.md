@@ -326,16 +326,18 @@ das heutige Datum zeigen (`lhpc doctor` zeigt das Urteil, das der Zertifikatssch
 Lite-Box), setz beim Ausstellen des Zertifikats das Häkchen **Accept unverified clock**.
 
 - **Apps → LoRaHAM Pi Control → Webserver and mTLS proxy → Certificates → Client certificate → Issue client cert**<br>
-  Ein Label vergeben, etwa `lhpc-laptop`, und auf Issue drücken. **Die Einmal-Passphrase jetzt
-  kopieren** — sie wird genau einmal angezeigt, ist danach nicht wiederherstellbar, und du brauchst
-  sie beim Import der `.p12`. Verloren, oder die Datei ist irgendwo gelandet, wo sie nicht
-  hingehört? Dann das Zertifikat widerrufen und ein neues ausstellen; sonst ändert sich nichts.
+  Ein Label vergeben, das mit dem Namen der Box endet, etwa `lhpc-laptop-<hostname>`
+  ([warum](https://github.com/makrohard/loraham-pi-control/blob/main/docs/webserver.md#remote-exposure-runbook)), und auf Issue drücken.
+  **Die Einmal-Passphrase jetzt kopieren** — sie wird genau einmal angezeigt, ist danach nicht
+  wiederherstellbar, und du brauchst sie beim Import der `.p12`. Verloren, oder die Datei ist
+  irgendwo gelandet, wo sie nicht hingehört? Dann das Zertifikat widerrufen und ein neues
+  ausstellen; sonst ändert sich nichts.
 
 Derselbe Certificates-Abschnitt zeigt danach zwei Kopierboxen, mit deiner Adresse und den fertigen
 Pfaden. Beide auf deinem eigenen Rechner einfügen — im AP lauten sie:
 
 ```bash
-scp lhpc@10.42.0.1:/home/lhpc/loraham-pi-control/config/tls/exports/lhpc-laptop.p12 .
+scp lhpc@10.42.0.1:/home/lhpc/loraham-pi-control/config/tls/exports/lhpc-laptop-<hostname>.p12 .
 scp lhpc@10.42.0.1:/home/lhpc/loraham-pi-control/config/tls/server-ca/ca.crt lhpc-server-ca.crt
 ```
 
@@ -420,7 +422,7 @@ Stack-Oberfläche, ohne auf der Box etwas zu ändern:
 Chromium ab 150 `~/.local/share/pki/nssdb`; nimm den, den dein Browser hat):
 ```bash
 certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n lhpc-ca -i ca.crt
-pk12util -d sql:$HOME/.pki/nssdb -i lhpc-laptop.p12
+pk12util -d sql:$HOME/.pki/nssdb -i lhpc-laptop-<hostname>.p12
 ```
 </details>
 
@@ -459,8 +461,8 @@ Auf dem Pi (`ssh lhpc@10.42.0.1`). Die Richtlinie für alle Stacks auf einmal is
 Konsole; aus der Shell setzt du jede Seite einzeln, eine pro Funkgerät (`<stack>@<rid>`; `lhpc hardware`
 zeigt die Funkgeräte-IDs):
 ```bash
-lhpc webserver cert issue lhpc-laptop        # prints a ONE-TIME passphrase — record it now
-lhpc webserver cert export lhpc-laptop ~/lhpc-laptop.p12
+lhpc webserver cert issue lhpc-laptop-<hostname>  # prints a ONE-TIME passphrase — record it now
+lhpc webserver cert export lhpc-laptop-<hostname> ~/lhpc-laptop-<hostname>.p12
 lhpc webserver proxy meshcom@r1    --auth local-open-remote-auth --confirm-phrase enable-remote
 lhpc webserver proxy meshtastic@r1 --auth local-open-remote-auth --confirm-phrase enable-remote
 lhpc webserver proxy graywolf@r1   --auth local-open-remote-auth --confirm-phrase enable-remote
@@ -475,7 +477,7 @@ systemctl --user restart lhpc-nginx lhpc-web                             # nur f
 ```
 Auf deinem Rechner — eine Datei pro Befehl, **niemals** zu einem `scp` zusammenfassen:
 ```bash
-scp lhpc@10.42.0.1:lhpc-laptop.p12 .
+scp lhpc@10.42.0.1:lhpc-laptop-<hostname>.p12 .
 scp lhpc@10.42.0.1:loraham-pi-control/config/tls/server-ca/ca.crt .
 ```
 </details>

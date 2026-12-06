@@ -2,8 +2,9 @@
 
 Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](docs/maintenance.md).
 
-## Unreleased
+## v0.14.9
 
+- Rebuild on `loraham-pi-control` **v0.14.9** (`6a925eb`); see that repo's changelog.
 - An automated release tag's `withhold:` line leaves the images the release bot's gate withheld out of the build.
 - Release tags now also build and publish a PC image (x86, headless); before it is published it boots in a virtual
   machine and answers SSH with the password from its config file.

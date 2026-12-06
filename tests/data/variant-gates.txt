@@ -9,11 +9,21 @@
 # Equal rows (same KIND, file and line) each name their own holder; one holder for all of them starts with `each: `
 # (reviewed as true for every one of them), else the check fails.
 L|OPEN: the dispatch options list (no loop) feeds builder/tag-matrix.sh via step m; nothing checks it against the variants|.github/workflows/build-images.yml|options: [lite, desktop, both]
-I|all = the one dispatched variant; test tests/tag-matrix.sh: a single-variant dispatch keeps its variant|builder/tag-matrix.sh|lite | desktop) all=("$1") ;;
-I|all = both variants for both/tag runs; test tests/tag-matrix.sh: no withhold line builds both|builder/tag-matrix.sh|*) all=(lite desktop) ;;
+I|all = the one dispatched variant; test tests/tag-matrix.sh: a single-variant dispatch keeps its variant; a pc-headless dispatch builds it on the x86 runner|builder/tag-matrix.sh|lite | desktop | pc-headless) all=("$1") ;;
+I|all = the Pi pair for both (dispatch, refresh); test tests/tag-matrix.sh: no withhold line builds both|builder/tag-matrix.sh|both) all=(lite desktop) ;;
+I|all = every variant for a tag or repair; test tests/tag-matrix.sh: a release tag builds all three, each on its platform's runner|builder/tag-matrix.sh|all) all=(lite desktop pc-headless) ;;
+L|message only (exit 2); test tests/tag-matrix.sh: an unknown selection is refused, not built as both; no selection is refused|builder/tag-matrix.sh|*) echo "tag-matrix.sh: unknown selection '${1:-}' (lite, desktop, pc-headless, both or all)" >&2; exit 2 ;;
 I|withhold list read per variant; test tests/tag-matrix.sh: a withheld variant is left out; a name containing a variant is not that variant|builder/tag-matrix.sh|case " ${2:-} " in
-I|out = the variants not withheld; test tests/tag-matrix.sh: several names, unknown ones among them|builder/tag-matrix.sh|*) out+=("\"$v\"") ;;
-I|the matrix line from out; test tests/tag-matrix.sh: every case compares this exact output|builder/tag-matrix.sh|(IFS=,; echo "matrix={\"variant\":[${out[*]}]}")
+I|a withheld variant is skipped; test tests/tag-matrix.sh: a withheld variant is left out; withhold: pc-headless leaves the Pi pair; a name containing a variant is not that variant|builder/tag-matrix.sh|*" $v "*) continue ;;
+I|the variant's PLATFORM read from its own config; test tests/tag-matrix.sh: no PLATFORM = pi, PLATFORM=pc = the x86 runner; a variant without its config is refused|builder/tag-matrix.sh|platform="$(sed -n 's/^PLATFORM=//p' "config/$v.env" | tail -1)"
+G|test tests/tag-matrix.sh: no PLATFORM = pi, PLATFORM=pc = the x86 runner; a PLATFORM with no runner is refused|builder/tag-matrix.sh|case "${platform:-pi}" in
+G|test tests/tag-matrix.sh: no PLATFORM = pi (arm runner); every Pi case compares the exact row|builder/tag-matrix.sh|pi) runner=ubuntu-24.04-arm ;;
+G|test tests/tag-matrix.sh: PLATFORM=pc = the x86 runner; a pc-headless dispatch builds it on the x86 runner|builder/tag-matrix.sh|pc) runner=ubuntu-24.04 ;;
+I|an unknown PLATFORM stops the run (exit 2); test tests/tag-matrix.sh: a PLATFORM with no runner is refused|builder/tag-matrix.sh|*) echo "tag-matrix.sh: config/$v.env sets PLATFORM='$platform', which has no runner" >&2; exit 2 ;;
+I|one include row per variant built; test tests/tag-matrix.sh: every case compares the exact matrix line|builder/tag-matrix.sh|rows+=("{\"variant\":\"$v\",\"runner\":\"$runner\"}")
+I|the variants of this run; test tests/tag-matrix.sh: every case compares the exact variants line|builder/tag-matrix.sh|names+=("$v")
+I|the matrix line from rows; test tests/tag-matrix.sh: every case compares this exact output; everything withheld is an empty matrix|builder/tag-matrix.sh|(IFS=,; echo "matrix={\"include\":[${rows[*]}]}")
+I|the variants line from names; test tests/tag-matrix.sh: every case compares this exact output|builder/tag-matrix.sh|echo "variants=${names[*]}"
 S|test tests/tag-matrix.sh: step m passes the tag's withhold: line|.github/workflows/build-images.yml|bash builder/tag-matrix.sh "$v" "$WITHHOLD" >> "$GITHUB_OUTPUT"
 G|dies: runner not aarch64 exits 1|.github/workflows/build-images.yml|run: test "$(uname -m)" = aarch64 || { echo "not aarch64 - refuse to emulate"; exit 1; }
 S|none: value use, reviewed|.github/workflows/build-images.yml|run: sudo -E env WORK="$PWD/work" OUT="$PWD/out" WORKFLOW_RUN_ID="$WORKFLOW_RUN_ID" IMAGE_BUILD_COMMIT="$IMAGE_BUILD_COMMIT" EXPECTED_LHPC_SHA="$EXPECTED_LHPC_SHA" bash builder/build.sh ${{ matrix.variant }}

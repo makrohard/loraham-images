@@ -625,21 +625,8 @@ virsh -c qemu:///system net-start default
 virsh -c qemu:///system net-autostart default
 ```
 
-Die Festplatte der VM entsteht im aktuellen Ordner, und libvirt muss sie dort lesen können. Ist dein
-Home-Ordner privat (`ls -ld ~` zeigt `drwx------`), arbeite außerhalb davon und verschiebe den
-Download dorthin:
-
-```bash
-mkdir -p /var/tmp/lhpc
-```
-```bash
-mv loraham-lhpc-pc-headless.img.xz /var/tmp/lhpc/
-```
-```bash
-cd /var/tmp/lhpc
-```
-
-Dann:
+Dann im Ordner mit dem Download (die Festplatte kommt in libvirts eigenen Ordner, den seine VMs
+immer lesen können):
 
 ```bash
 xz -dk loraham-lhpc-pc-headless.img.xz
@@ -651,8 +638,12 @@ qemu-img convert -f raw -O qcow2 loraham-lhpc-pc-headless.img lhpc-pc.qcow2
 qemu-img resize lhpc-pc.qcow2 16G
 ```
 ```bash
+sudo mv lhpc-pc.qcow2 /var/lib/libvirt/images/
+```
+```bash
 virt-install --connect qemu:///system --name lhpc-pc --memory 2048 --vcpus 2 --boot uefi \
-  --import --disk "$PWD/lhpc-pc.qcow2" --network network=default --osinfo debian13 --noautoconsole
+  --import --disk /var/lib/libvirt/images/lhpc-pc.qcow2 \
+  --network network=default --osinfo debian13 --noautoconsole
 ```
 ```bash
 virsh -c qemu:///system domifaddr lhpc-pc

@@ -99,6 +99,8 @@ bash tests/platform.sh || exit 1
 
 echo "== tag matrix: an automated tag's withhold: line =="
 bash tests/tag-matrix.sh || exit 1
+echo "== signature.py signs every image of a release =="
+bash tests/signature.sh || exit 1
 
 bash tests/provision-gates.sh || exit 1
 

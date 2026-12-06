@@ -8,7 +8,6 @@
 # guard holds yet. A row is added, changed or removed only together with that review. Rows to review: python3 tests/variant-gates.py --print
 # Equal rows (same KIND, file and line) each name their own holder; one holder for all of them starts with `each: `
 # (reviewed as true for every one of them), else the check fails.
-L|OPEN: the dispatch options list (no loop) feeds builder/tag-matrix.sh via step m; nothing checks it against the variants|.github/workflows/build-images.yml|options: [lite, desktop, both]
 I|all = the one dispatched variant; test tests/tag-matrix.sh: a single-variant dispatch keeps its variant; a pc-headless dispatch builds it on the x86 runner|builder/tag-matrix.sh|lite | desktop | pc-headless) all=("$1") ;;
 I|all = the Pi pair for both (dispatch, refresh); test tests/tag-matrix.sh: no withhold line builds both|builder/tag-matrix.sh|both) all=(lite desktop) ;;
 I|all = every variant for a tag or repair; test tests/tag-matrix.sh: a release tag builds all three, each on its platform's runner|builder/tag-matrix.sh|all) all=(lite desktop pc-headless) ;;
@@ -25,18 +24,11 @@ I|the variants of this run; test tests/tag-matrix.sh: every case compares the ex
 I|the matrix line from rows; test tests/tag-matrix.sh: every case compares this exact output; everything withheld is an empty matrix|builder/tag-matrix.sh|(IFS=,; echo "matrix={\"include\":[${rows[*]}]}")
 I|the variants line from names; test tests/tag-matrix.sh: every case compares this exact output|builder/tag-matrix.sh|echo "variants=${names[*]}"
 S|test tests/tag-matrix.sh: step m passes the tag's withhold: line|.github/workflows/build-images.yml|bash builder/tag-matrix.sh "$v" "$WITHHOLD" >> "$GITHUB_OUTPUT"
-G|dies: runner not aarch64 exits 1|.github/workflows/build-images.yml|run: test "$(uname -m)" = aarch64 || { echo "not aarch64 - refuse to emulate"; exit 1; }
 S|none: value use, reviewed|.github/workflows/build-images.yml|run: sudo -E env WORK="$PWD/work" OUT="$PWD/out" WORKFLOW_RUN_ID="$WORKFLOW_RUN_ID" IMAGE_BUILD_COMMIT="$IMAGE_BUILD_COMMIT" EXPECTED_LHPC_SHA="$EXPECTED_LHPC_SHA" bash builder/build.sh ${{ matrix.variant }}
-L|each: per-variant loop|.github/workflows/build-images.yml|for v in lite desktop; do
 G|each: OPEN: desktop skipping the slim-report check publishes silently; no test|.github/workflows/build-images.yml|if [ "$v" = desktop ]; then
-L|each: per-variant loop|.github/workflows/build-images.yml|for v in lite desktop; do
-L|each: per-variant loop|.github/workflows/build-images.yml|for v in lite desktop; do
 G|dies: provenance lhpc_commit != expected exits 1|.github/workflows/build-images.yml|[ "$got" = "$EXPECTED_LHPC" ]                 || { echo "::error::$v was built from lhpc $got, but $TAG stands for $EXPECTED_LHPC"; exit 1; }
-L|each: per-variant loop|.github/workflows/build-images.yml|for v in lite desktop; do
 G|dies: uploaded asset digest differs exits 1|.github/workflows/build-images.yml|[ "$a" = "$c" ] || { echo "::error::$b differs after upload ($a != $c)"; exit 1; }
-L|each: per-variant loop|.github/workflows/build-images.yml|for v in lite desktop; do
 G|each: OPEN: desktop skipping the slim-report check publishes silently; no test|.github/workflows/build-images.yml|if [ "$v" = desktop ]; then
-L|each: per-variant loop|.github/workflows/build-images.yml|for v in lite desktop; do
 I|tag publish: skips a variant with no image (independent publish); a marked release dies at build-images.yml:250-251 for a missing one|.github/workflows/build-images.yml|[ -f "$img" ] || { echo "no image for $v (independent publish)"; continue; }
 I|each: sz = the variant image size; the same line dies over 2 GiB|.github/workflows/build-images.yml|sz=$(stat -c%s "$img"); [ "$sz" -le 2147483648 ] || { echo "::error::$v $sz > 2GiB"; exit 1; }
 S|none: path only (image + .sha256 into rel/), reviewed; build-images.yml:264-266 dies on missing evidence, :289-292 verifies the upload|.github/workflows/build-images.yml|cp "dl/image-$v/loraham-lhpc-$v.img.xz" "dl/image-$v/loraham-lhpc-$v.img.xz.sha256" rel/ 2>/dev/null || true
@@ -44,7 +36,6 @@ S|read back by build-images.yml:255 (marked: lhpc_commit) and :266 (evidence pre
 S|read back by build-images.yml:266 (evidence present, non-empty); path only, reviewed|.github/workflows/build-images.yml|cp "dl/logs-$v/lhpc-packages.log" "rel/packages-$v.txt" 2>/dev/null || true
 S|read back by build-images.yml:266 (evidence present, non-empty); path only, reviewed|.github/workflows/build-images.yml|cp "dl/logs-$v/lhpc-versions.log" "rel/components-$v.txt" 2>/dev/null || true
 S|effect of the desktop arm build-images.yml:235-237 (dies without the slim report); path only, reviewed|.github/workflows/build-images.yml|cp "dl/logs-desktop/lhpc-slim.log" "rel/slim-report-desktop.txt"
-I|marked release: dies unless both variant images are present (all or nothing)|.github/workflows/build-images.yml|[ -f "rel/loraham-lhpc-$v.img.xz" ]                 || { echo "::error::$TAG is an automated release: it publishes BOTH variants or none - $v is missing"; exit 1; }
 I|none: value use, reviewed|.github/workflows/build-images.yml|got=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('lhpc_commit',''))" "rel/provenance-$v.json")
 I|evidence check: skips a variant with no image (tag publish independence); its own evidence dies at :266|.github/workflows/build-images.yml|[ -f "rel/loraham-lhpc-$v.img.xz" ] || continue
 I|dies: a published variant image without its evidence files|.github/workflows/build-images.yml|[ -s "rel/$f" ] || { echo "::error::published $v image is missing evidence: $f"; exit 1; }
@@ -58,7 +49,6 @@ S|read back by build-images.yml:365 (evidence present); cp fails the step if mis
 S|read back by build-images.yml:365 (evidence present); cp fails the step if missing|.github/workflows/build-images.yml|cp "dl/logs-$v/lhpc-packages.log"  "rel/packages-$v.txt"
 S|read back by build-images.yml:365 (evidence present); cp fails the step if missing|.github/workflows/build-images.yml|cp "dl/logs-$v/lhpc-versions.log"  "rel/components-$v.txt"
 S|effect of the desktop arm build-images.yml:355-357 (dies without the slim report); path only, reviewed|.github/workflows/build-images.yml|cp "dl/logs-desktop/lhpc-slim.log" "rel/slim-report-desktop.txt"
-I|refresh: dies unless both variant images are present (both or none)|.github/workflows/build-images.yml|[ -f "rel/loraham-lhpc-$v.img.xz" ]               || { echo "::error::a refresh publishes BOTH variants or none - $v is missing"; exit 1; }
 I|dies: a refreshed variant without its evidence files|.github/workflows/build-images.yml|[ -s "rel/$f" ] || { echo "::error::$v is missing evidence: $f"; exit 1; }
 L|dies: VARIANT :? usage|builder/build.sh|VARIANT="${1:?usage: build.sh <lite|desktop|pc-headless>}"
 X|dies: GROW_MB/OPERATOR_USER/OPERATOR_PASSWORD :?|builder/build.sh|: "${GROW_MB:?}"; : "${OPERATOR_USER:?}"; : "${OPERATOR_PASSWORD:?}"
@@ -433,7 +423,7 @@ G|dies: root fs type not ext4 after shrink|builder/shrink.sh|[ "$blkid_type" = "
 G|dies: boot fs type not vfat|builder/shrink.sh|case "$boot_type" in vfat|msdos) : ;; *) die "p${BOOT_PART} fs type is '$boot_type', expected vfat" ;; esac
 G|test tests/gpt-shrink.sh: first-lba 2048 and 34 cases: shrink.sh exits 0, sgdisk -v no problems|builder/shrink.sh|if [ "$PTABLE" = gpt ]; then
 I|gpt_tail = the table's first-lba, read before the truncate; test tests/gpt-shrink.sh: p1 ends 2048 / 34 sectors (the table's first-lba) before the disk's end|builder/shrink.sh|gpt_tail="$(sfdisk -d "$IMG" | sed -n 's/^first-lba: *//p')"
-G|dies unless first-lba is a number >= 34; test tests/gpt-shrink.sh: the fixture asserts first-lba is 2048 / 34 before the shrink|builder/shrink.sh|[[ "$gpt_tail" =~ ^[0-9]+$ ]] && [ "$gpt_tail" -ge 34 ]     || die "could not read the GPT's first usable sector (first-lba '$gpt_tail') from $IMG"
+G|dies unless first-lba is a number >= 34 (a table with no first-lba line); no test reaches the die: reached by mutant only (gpt_tail=33)|builder/shrink.sh|[[ "$gpt_tail" =~ ^[0-9]+$ ]] && [ "$gpt_tail" -ge 34 ]     || die "could not read the GPT's first usable sector (first-lba '$gpt_tail') from $IMG"
 G|none: zerofree on $P (shrink.sh:20, the root partition) or a warning, best effort, reviewed|builder/shrink.sh|command -v zerofree >/dev/null 2>&1 && zerofree "$P" || warn "zerofree unavailable — skipping"
 S|test tests/gpt-shrink.sh: shrink.sh on the pc disk, p1 geometry + sgdisk -v (P = the platform root partition)|builder/shrink.sh|resize2fs -M "$P"
 I|blk_count of the platform root fs (dumpe2fs); G shrink.sh:31 dies if empty; test tests/gpt-shrink.sh: p1 geometry|builder/shrink.sh|blk_count="$(dumpe2fs -h "$P" 2>/dev/null | awk -F: '/Block count/{gsub(/ /,"",$2);print $2}')"
@@ -456,20 +446,6 @@ I|blkid_type of the platform root partition; read by G shrink.sh:77 (dies unless
 I|boot_type of the platform boot partition; read by G shrink.sh:79 (dies unless vfat/msdos)|builder/shrink.sh|boot_type="$(blkid -o value -s TYPE "${LOOPDEV}p${BOOT_PART}" || true)"
 I|test tests/gpt-shrink.sh: p1 ends 2048 / 34 sectors (the table's first-lba) before the disk's end|builder/shrink.sh|final_sectors=$(( new_end_sector + 1 + gpt_tail ))
 X|test tests/gpt-shrink.sh: p1 ends 2048 / 34 sectors (the table's first-lba) before the disk's end (image truncated to final_sectors)|builder/shrink.sh|truncate -s $(( final_sectors * sec )) "$IMG"
-L|per-variant loop|builder/signature.py|for v in ("lite", "desktop"):
-G|none: value use, reviewed|builder/signature.py|if not os.path.exists(os.path.join(d, f"loraham-lhpc-{v}.img.xz")):
-G|dies: image present without provenance json exits FATAL|builder/signature.py|if not os.path.exists(p):
-G|dies: missing provenance field exits FATAL|builder/signature.py|if missing:
-S|none: the FATAL message under G if missing (the build dies there), reviewed|builder/signature.py|sys.exit(f"FATAL: provenance-{v}.json missing required field(s): {', '.join(missing)}")
-I|parts = one provenance signature part per present variant; read by :40 (dies if none) and :42|builder/signature.py|parts = []
-I|skips a variant with no image in this release (independent publish), no decision on its value|builder/signature.py|continue  # this variant is not in this release
-I|p = the variant's provenance json path; G signature.py exists check dies if missing|builder/signature.py|p = os.path.join(d, f"provenance-{v}.json")
-I|j = the variant's provenance json; invalid JSON exits FATAL (sys.exit str)|builder/signature.py|j = json.load(open(p))
-I|dies: missing provenance field exits FATAL|builder/signature.py|missing = [f for f in REQUIRED if not j.get(f)]
-I|parts.append: the variant's provenance fields into the signature string, no decision|builder/signature.py|parts.append( f"{v}:base={j['base_sha256']}:lhpc={j['lhpc_commit']}" f":pkgs={j['package_manifest_sha256']}:comp={j['component_report_sha256']}" f":build={j['image_build_commit']}" )
-G|dies: no image + provenance pair to sign (sys.exit str)|builder/signature.py|if not parts:
-I|sig = the sorted parts joined; hashed at :43|builder/signature.py|sig = ";".join(sorted(parts))
-S|read back by .github/workflows/build-images.yml:270 (rel/signature.txt) and :369 (refresh compares SIG)|builder/signature.py|print(hashlib.sha256(sig.encode()).hexdigest()[:16])
 L|dies: VARIANT :? usage|builder/slim.sh|VARIANT="${1:?usage: slim.sh <lite|desktop>}"
 G|OPEN: non-desktop no-op gate; no test runs slim.sh|builder/slim.sh|if [ "$VARIANT" != "desktop" ]; then
 S|none: a UTC timestamp for slim log lines, no variant value, reviewed|builder/slim.sh|ts()   { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
@@ -744,3 +720,12 @@ I|lhpc-recovery-ap's normal end (exit 0) after the AP up attempt (a failure only
 S|none: a log message; captured by name only (lhpc-firstboot:150 names the nmcli connection lhpc-recovery-ap on a line whose output is taken), reviewed|overlay/usr/local/sbin/lhpc-recovery-ap|log(){ echo "lhpc-recovery-ap: $*"; }
 S|none: a log message; captured by name only (lhpc-firstboot:150 names the nmcli connection lhpc-recovery-ap on a line whose output is taken), reviewed|overlay/usr/local/sbin/lhpc-recovery-ap|log "recovery AP up: SSID $SSID at ${AP_ADDR:-10.42.0.1} (first boot has not completed)"
 S|none: a log message; captured by name only (lhpc-firstboot:150 names the nmcli connection lhpc-recovery-ap on a line whose output is taken), reviewed|overlay/usr/local/sbin/lhpc-recovery-ap|log "WARNING: recovery AP did not activate"
+
+I|marked release: dies unless every variant image of this run (the non-withheld ones, $VARIANTS) is present (all or nothing); test tests/tag-matrix.sh: publish-tag reads the variant list|.github/workflows/build-images.yml|[ -f "rel/loraham-lhpc-$v.img.xz" ]                 || { echo "::error::$TAG is an automated release: it publishes every variant of this run (the tag's non-withheld ones) or none - $v is missing"; exit 1; }
+I|refresh: dies unless every variant image of this run (the Pi pair, $VARIANTS) is present (all or none); test tests/tag-matrix.sh: publish-refresh reads the variant list; a refresh builds the Pi pair|.github/workflows/build-images.yml|[ -f "rel/loraham-lhpc-$v.img.xz" ]               || { echo "::error::a refresh publishes every variant of this run or none - $v is missing"; exit 1; }
+L|the pre-variant-list builder's matrix (the Pi pair, arm runner); test tests/tag-matrix.sh: an older builder gets exactly what `both` prints|.github/workflows/build-images.yml|echo 'matrix={"include":[{"variant":"lite","runner":"ubuntu-24.04-arm"},{"variant":"desktop","runner":"ubuntu-24.04-arm"}]}' >> "$GITHUB_OUTPUT"
+L|the pre-variant-list builder's variant list; test tests/tag-matrix.sh: an older builder gets exactly what `both` prints|.github/workflows/build-images.yml|echo 'variants=lite desktop' >> "$GITHUB_OUTPUT"
+L|the dispatch choices; test tests/tag-matrix.sh: the dispatch options are the script's selections|.github/workflows/build-images.yml|options: [lite, desktop, pc-headless, both, all]
+S|test tests/tag-matrix.sh: build runs on the matrix row's runner; build.sh's assert_host_arch dies on any other arch (lib.sh:353)|.github/workflows/build-images.yml|runs-on: ${{ matrix.runner }}
+S|refresh: the newest release's provenance for each of this run's variants, read by signature.py over prev/ (missing -> OLD empty -> publish); test tests/tag-matrix.sh: a refresh compares like with like|.github/workflows/build-images.yml|gh release download "$last" -p "provenance-$v.json" -D prev 2>/dev/null || true
+S|refresh: the empty image file signature.py pairs with each provenance file; test tests/tag-matrix.sh: a refresh compares like with like; tests/signature.sh: a tag release recomputed for the Pi pair|.github/workflows/build-images.yml|: > "prev/loraham-lhpc-$v.img.xz"

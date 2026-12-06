@@ -6,7 +6,7 @@ on:
       variant:
         description: which image(s) to build
         type: choice
-        options: [lite, desktop, both]
+        options: [lite, desktop, pc-headless, both, all]
         default: lite
       publish_to_tag:
         description: "Re-run and publish an EXISTING release tag (repair/resume, e.g. v0.3.6). The tag is never moved."
@@ -63,6 +63,7 @@ jobs:
       tag: ${{ steps.tag.outputs.tag }}
       marked: ${{ steps.tag.outputs.marked }}
       expected_lhpc: ${{ steps.tag.outputs.expected_lhpc }}
+      variants: ${{ steps.m.outputs.variants }}
     steps:
       # A stale binary index is FATAL an hour into the build, not at the start: provision.sh
       # runs a flagless `lhpc auto-install --yes`, the binary channel's pins-must-match gate
@@ -74,9 +75,12 @@ jobs:
       # It compares against loraham-pi-control MAIN because that is what the build itself
       # resolves; a small race with the later resolve remains, and provisioning still fails
       # closed on it.
+      # The same builder revision the build job runs (see there), so the matrix and the variant
+      # list come from the builder that builds them.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.inputs.builder_ref || github.event.inputs.publish_to_tag || github.ref }}
           persist-credentials: false
       - name: Binary index can satisfy the manifest pins on loraham-pi-control main
         run: python3 builder/check-binary-index.py
@@ -126,21 +130,31 @@ jobs:
         env:
           WITHHOLD: ${{ steps.tag.outputs.withhold }}
         run: |
-          if [ "${{ github.event_name }}" = workflow_dispatch ] \
-             && [ -z "${{ github.event.inputs.publish_to_tag }}" ] \
-             && [ "${{ github.event.inputs.refresh }}" != true ]; then
+          if [ "${{ github.event_name }}" = schedule ] || [ "${{ github.event.inputs.refresh }}" = true ]; then
+            # A refresh builds the Pi pair, both of them (see `publish-refresh`). It builds
+            # controller main with no release gate verdict and can become GitHub's "latest", so it
+            # never publishes a PC image that gate did not judge.
+            v="both"
+          elif [ "${{ github.event_name }}" = workflow_dispatch ] && [ -z "${{ github.event.inputs.publish_to_tag }}" ]; then
             v="${{ github.event.inputs.variant }}"
           else
-            # A release tag, a repair of one, and a refresh all build both. The refresh must,
-            # because its release can become GitHub's "latest" and the README sends people to
-            # either variant — see `publish-refresh`.
-            v="both"
+            # A release tag and a repair of one: every variant, minus the ones withheld.
+            v="all"
           fi
-          bash builder/tag-matrix.sh "$v" "$WITHHOLD" >> "$GITHUB_OUTPUT"
+          # A builder from before the variant list (every tag cut before it) builds the Pi pair:
+          # its own step m did exactly that, and it has no tag-matrix.sh of this form.
+          if grep -qx '# lhpc-tag-matrix: include+variants' builder/tag-matrix.sh 2>/dev/null; then
+            bash builder/tag-matrix.sh "$v" "$WITHHOLD" >> "$GITHUB_OUTPUT"
+          else
+            echo 'matrix={"include":[{"variant":"lite","runner":"ubuntu-24.04-arm"},{"variant":"desktop","runner":"ubuntu-24.04-arm"}]}' >> "$GITHUB_OUTPUT"
+            echo 'variants=lite desktop' >> "$GITHUB_OUTPUT"
+          fi
 
   build:
     needs: [lint, precheck]
-    runs-on: ubuntu-24.04-arm
+    # Each variant on the native runner of its platform (builder/tag-matrix.sh); build.sh refuses
+    # any other architecture before it downloads anything (lib.sh assert_host_arch).
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 300
     permissions:
       contents: read
@@ -164,8 +178,6 @@ jobs:
           sha="$(git rev-parse HEAD)"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "builder revision in this job: $sha"
-      - name: Assert native arm64 runner
-        run: test "$(uname -m)" = aarch64 || { echo "not aarch64 - refuse to emulate"; exit 1; }
       - name: Free disk + install build deps
         run: |
           set -x
@@ -173,7 +185,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             systemd-container xz-utils e2fsprogs parted zerofree curl ca-certificates \
-            rsync fdisk util-linux dosfstools nftables iptables python3 jq
+            rsync fdisk util-linux dosfstools nftables iptables python3 jq \
+            qemu-utils qemu-system-x86 ovmf sshpass
           df -h /
       - name: Build ${{ matrix.variant }}
         env:
@@ -214,6 +227,7 @@ jobs:
       TAG: ${{ needs.precheck.outputs.tag }}
       MARKED: ${{ needs.precheck.outputs.marked }}
       EXPECTED_LHPC: ${{ needs.precheck.outputs.expected_lhpc }}
+      VARIANTS: ${{ needs.precheck.outputs.variants }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -222,7 +236,7 @@ jobs:
       - name: Assemble + verify under cap + signature
         run: |
           set -e; mkdir -p rel
-          for v in lite desktop; do
+          for v in $VARIANTS; do
             img="dl/image-$v/loraham-lhpc-$v.img.xz"
             [ -f "$img" ] || { echo "no image for $v (independent publish)"; continue; }
             sz=$(stat -c%s "$img"); [ "$sz" -le 2147483648 ] || { echo "::error::$v $sz > 2GiB"; exit 1; }
@@ -247,21 +261,21 @@ jobs:
           # either variant, so a Lite-only "v0.3.6" would promise a Desktop image that is not
           # there. An incomplete attempt stays a draft for the retry to find.
           if [ "$MARKED" = true ]; then
-            for v in lite desktop; do
+            for v in $VARIANTS; do
               [ -f "rel/loraham-lhpc-$v.img.xz" ] \
-                || { echo "::error::$TAG is an automated release: it publishes BOTH variants or none - $v is missing"; exit 1; }
+                || { echo "::error::$TAG is an automated release: it publishes every variant of this run (the tag's non-withheld ones) or none - $v is missing"; exit 1; }
             done
             [ -n "$EXPECTED_LHPC" ] || { echo "::error::marked tag without an expected controller commit"; exit 1; }
-            for v in lite desktop; do
+            for v in $VARIANTS; do
               got=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('lhpc_commit',''))" "rel/provenance-$v.json")
               [ "$got" = "$EXPECTED_LHPC" ] \
                 || { echo "::error::$v was built from lhpc $got, but $TAG stands for $EXPECTED_LHPC"; exit 1; }
             done
             gh api "repos/$GITHUB_REPOSITORY/git/tags/$(gh api "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" --jq .object.sha)" \
               --jq .message > rel/AUTO-RELEASE
-            echo "marked release $TAG: both variants present, controller $EXPECTED_LHPC confirmed"
+            echo "marked release $TAG: every variant present ($VARIANTS), controller $EXPECTED_LHPC confirmed"
           fi
-          for v in lite desktop; do
+          for v in $VARIANTS; do
             [ -f "rel/loraham-lhpc-$v.img.xz" ] || continue
             for f in "loraham-lhpc-$v.img.xz.sha256" "provenance-$v.json" "packages-$v.txt" "components-$v.txt"; do
               [ -s "rel/$f" ] || { echo "::error::published $v image is missing evidence: $f"; exit 1; }
@@ -321,7 +335,7 @@ jobs:
   # and skips everything else, so a refresh can neither be deleted by retention nor shift the
   # minor line the retention rule protects).
   publish-refresh:
-    needs: build
+    needs: [precheck, build]
     # NOT always(): a refresh must not publish a partial set. Its release can become GitHub's
     # "latest" and the README sends users to either image, so a Lite-only refresh would
     # advertise a Desktop image that is not there — and its signature would differ from the
@@ -333,6 +347,7 @@ jobs:
     permissions:
       contents: write
     env:
+      VARIANTS: ${{ needs.precheck.outputs.variants }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -342,7 +357,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p rel
-          for v in lite desktop; do
+          for v in $VARIANTS; do
             img="dl/image-$v/loraham-lhpc-$v.img.xz"
             [ -f "$img" ] || { echo "no image for $v"; continue; }
             sz=$(stat -c%s "$img"); [ "$sz" -le 2147483648 ] || { echo "::error::$v $sz > 2GiB"; exit 1; }
@@ -359,9 +374,9 @@ jobs:
               cp "dl/logs-desktop/lhpc-slim.log" "rel/slim-report-desktop.txt"
             fi
           done
-          for v in lite desktop; do
+          for v in $VARIANTS; do
             [ -f "rel/loraham-lhpc-$v.img.xz" ] \
-              || { echo "::error::a refresh publishes BOTH variants or none - $v is missing"; exit 1; }
+              || { echo "::error::a refresh publishes every variant of this run or none - $v is missing"; exit 1; }
             for f in "loraham-lhpc-$v.img.xz.sha256" "provenance-$v.json" "packages-$v.txt" "components-$v.txt"; do
               [ -s "rel/$f" ] || { echo "::error::$v is missing evidence: $f"; exit 1; }
             done
@@ -372,11 +387,18 @@ jobs:
 
           # Compare against whatever is newest, `v*` release or previous refresh alike: the
           # question is only "is the image people would download already this image?".
+          # Like with like: a tag release signs every variant it has (pc-headless too), a refresh
+          # only the Pi pair, so recompute the newest release's value for this run's variants from
+          # its provenance files. A file it lacks makes signature.py fail: OLD stays empty, publish.
           OLD=""
           last="$(gh release list --limit 1 --json tagName --jq '.[0].tagName' 2>/dev/null || true)"
           if [ -n "$last" ]; then
-            gh release download "$last" -p signature.txt -D prev 2>/dev/null || true
-            OLD="$(cat prev/signature.txt 2>/dev/null || echo '')"
+            mkdir -p prev
+            for v in $VARIANTS; do
+              gh release download "$last" -p "provenance-$v.json" -D prev 2>/dev/null || true
+              : > "prev/loraham-lhpc-$v.img.xz"
+            done
+            OLD="$(python3 builder/signature.py prev 2>/dev/null || true)"
           fi
           echo "newest existing release (${last:-none}) signature: ${OLD:-none}"
           if [ -n "$OLD" ] && [ "$SIG" = "$OLD" ]; then

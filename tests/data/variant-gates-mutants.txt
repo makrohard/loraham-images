@@ -5,13 +5,13 @@
 # mutant applies to the same copy. The unchanged copy must exit 0.
 # G0 mutants (one line appended; 1 = a new row, 0 = no row, 2 = parse failure)
 1|builder/lib.sh|+|[[ "$VARIANT" =~ ^pc ]] && x=1
-1|.github/workflows/build-images.yml|~|      - name: Assert native arm64 runner =>       - name: Assert native arm64 runner\n        if: startsWith(inputs.variant, 'pc')
+1|.github/workflows/build-images.yml|~|      - name: Record the builder revision this job actually runs =>       - name: Record the builder revision this job actually runs\n        if: startsWith(inputs.variant, 'pc')
 1|builder/lib.sh|+|mfc(){ case "$1" in pc) : ;; esac; }
 1|builder/lib.sh|+|[ "$(dpkg --print-architecture)" = amd64 ] && :
 0|builder/lib.sh|+|command -v raspi-config >/dev/null || die x
 0|builder/lib.sh|+|[ -d /sys/class/net/wlan0 ] && :
 1|overlay/usr/local/sbin/lhpc-firstboot|+|lhpc webserver proxy x --mode "$PROXY_MODE"
-1|.github/workflows/build-images.yml|~|      - name: Assert native arm64 runner =>       - name: Assert native arm64 runner\n        continue-on-error: ${{ matrix.optional }}
+1|.github/workflows/build-images.yml|~|      - name: Record the builder revision this job actually runs =>       - name: Record the builder revision this job actually runs\n        continue-on-error: ${{ matrix.optional }}
 1|builder/lib.sh|+|X=${SSH_ENABLE:-on}
 2|builder/lib.sh|+|args+=(${BOOTSTRAP_GUI:+--x})
 0|builder/lib.sh|+|args+=(${BOOTSTRAP_GUI:+--x})
@@ -39,7 +39,7 @@
 1|builder/slim.sh|~|[ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continue => [ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continue\n[ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continue
 1|builder/build.sh|~|if [ "${PLATFORM:-pi}" = pi ]; then => if [ "${PLATFORM:-pi}" = pc ]; then
 1|builder/provision.sh|+|is_headless && :
-1|.github/workflows/build-images.yml|~|      - name: Assert native arm64 runner =>       - name: Assert native arm64 runner\n        if: matrix.variant == 'desktop'
+1|.github/workflows/build-images.yml|~|      - name: Record the builder revision this job actually runs =>       - name: Record the builder revision this job actually runs\n        if: matrix.variant == 'desktop'
 1|builder/check-composition.py|+|plat = os.environ.get("PLATFORM", "pi")\nif plat == "pc":\n    pass
 1|builder/lib.sh|+|[ "$p" = pc ] && :
 0|builder/build.sh|+|cp -a x "$OUT/logs-$VARIANT/" 2>/dev/null || true
@@ -574,12 +574,12 @@
 &|builder/check-composition.py|+|if v == 1:\n    print("x")
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/check-composition.py|if v == 1:
 0|builder/signature.py|+|v = os.environ.get("VARIANT")
-&|builder/signature.py|+|parts = [[]]
-&|builder/signature.py|+|parts[0].append(v)
-&|builder/signature.py|+|if parts == 1:\n    pass
-&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|parts = [[]]
-&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|parts[0].append(v)
-&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if parts == 1:
+&|builder/signature.py|+|acc9 = [[]]
+&|builder/signature.py|+|acc9[0].append(v)
+&|builder/signature.py|+|if acc9 == 1:\n    pass
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|acc9 = [[]]
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|acc9[0].append(v)
+&|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if acc9 == 1:
 0|builder/check-composition.py|+|v = os.environ.get("VARIANT")
 &|builder/check-composition.py|+|log = logging.getLogger("x")
 &|builder/check-composition.py|+|if v == 1:\n    log.info(v)
@@ -632,10 +632,10 @@
 &|tests/data/variant-gates.txt|+|I|self-test fixture|builder/lib.sh|python3 -c 'print(1)' > f
 0|builder/lib.sh|+|bash "$S8"
 2|builder/signature.py|+|v = os.environ.get("VARIANT")
-&|builder/signature.py|+|os.environ["X"] = v
+&|builder/signature.py|+|env.vars["X"] = v
 0|builder/signature.py|+|v = os.environ.get("VARIANT")
-&|builder/signature.py|+|os.environ["X"] = v
-&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|os.environ["X"] = v
+&|builder/signature.py|+|env.vars["X"] = v
+&|tests/data/variant-gates.txt|+|I|self-test fixture|builder/signature.py|env.vars["X"] = v
 0|builder/signature.py|+|v = os.environ.get("VARIANT")
 &|builder/signature.py|+|import subprocess
 &|builder/signature.py|+|subprocess.run(["t"], env={"X": v})

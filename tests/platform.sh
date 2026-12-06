@@ -96,6 +96,8 @@ one_between 'build.sh: base_fetch once, in the fetch group' builder/build.sh '^b
 one_between 'build.sh: gpt_fix once, after the grow truncate, before parted' builder/build.sh '^gpt_fix "\$IMG"( +#.*)?$' '^truncate -s "\+\$\{GROW_MB\}M" "\$IMG"$' '^parted -s "\$IMG" resizepart'
 one_between 'shrink.sh: gpt_fix once, after the shrink truncate' builder/shrink.sh '^gpt_fix "\$IMG"$' '^truncate -s \$\(\( final_sectors \* sec \)\) "\$IMG"$' ''
 one_between 'build.sh: size_gate once, after the compress' builder/build.sh '^size_gate "\$sz"$' '^group_begin "compress \+ size report"' ''
+one_between 'build.sh: the pc /dev/kvm preflight once, after the host arch check, before any download' builder/build.sh '^  \[ -c /dev/kvm \] && \[ -w /dev/kvm \] \|\| die ' '^assert_host_arch$' '^group_begin "resolve lhpc"'
+one_between 'build.sh: the pc boot test once, after Gate A2, before the compress' builder/build.sh '^  "\$_here/pc/boot-test.sh" "\$IMG" "\$OUT/logs-\$VARIANT"$' '^"\$_here/gate-a2.sh" "\$IMG" "\$VARIANT"$' '^group_begin "compress \+ size report"'
 
 echo "== every truncate of a disk image in builder/ is followed by gpt_fix on that file =="
 # A grow or shrink of a pc (GPT) disk leaves its backup table behind until gpt_fix moves it: parted and

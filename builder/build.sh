@@ -23,6 +23,10 @@ load_env "$_repo/config/onboarding-defaults.env"
 load_env "$_repo/config/$VARIANT.env"
 platform_load          # ARCH, partitions, BOOT_DIR, CAP from the variant's PLATFORM (lib.sh)
 assert_host_arch
+# pc: the boot test after Gate A2 boots the image under KVM; refuse before any download without it.
+if [ "${PLATFORM:-pi}" = pc ]; then
+  [ -c /dev/kvm ] && [ -w /dev/kvm ] || die "pc: /dev/kvm is missing or not writable (the pc boot test needs KVM)"
+fi
 : "${GROW_MB:?}"; : "${OPERATOR_USER:?}"; : "${OPERATOR_PASSWORD:?}"
 
 disk_report "$WORK"
@@ -347,6 +351,11 @@ detach_image
 
 # ---- Gate A2 (throwaway copy of the sealed image) --------------------------
 "$_here/gate-a2.sh" "$IMG" "$VARIANT"
+
+# ---- pc: boot test (a copy under KVM + OVMF: UEFI boot, growroot on GPT, SSH with the config password) ----
+if [ "${PLATFORM:-pi}" = pc ]; then
+  "$_here/pc/boot-test.sh" "$IMG" "$OUT/logs-$VARIANT"
+fi
 
 # ---- compress + size report ------------------------------------------------
 group_begin "compress + size report"

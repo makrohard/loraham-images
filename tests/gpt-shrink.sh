@@ -54,6 +54,19 @@ e2fsck -fn "${L}p1" >/dev/null 2>&1 && ok "e2fsck -fn p1 clean" || bad "e2fsck -
 mount -o ro "${L}p1" "$T/m"
 [ "$(sha256sum < "$T/m/payload")" = "$sha_in" ] && ok "the files on p1 are intact" || bad "a file on p1 changed"
 umount "$T/m"; losetup -d "$L"
+
+# the pc boot test's config writer (lib.sh esp_config_write) puts lhpc-config.txt on the ESP, nowhere else
+# shellcheck disable=SC2016  # the child shell expands its own $1
+env -i PATH="$PATH" TMPDIR="$T" bash -c '. builder/lib.sh; platform_load pc; esp_config_write "$1" "HOSTNAME=bt
+PASSWORD=pw1
+"' _ "$IMG" >/dev/null 2>&1 || bad "esp_config_write failed"
+L="$(losetup --find --show --partscan "$IMG")"; udevadm settle 2>/dev/null || sleep 1
+mount -o ro "${L}p15" "$T/m"
+[ "$(cat "$T/m/lhpc-config.txt" 2>&1)" = "$(printf 'HOSTNAME=bt\nPASSWORD=pw1')" ] && ok "esp_config_write: lhpc-config.txt on the ESP (p15)" \
+  || bad "esp_config_write: the ESP holds no lhpc-config.txt with the written text"
+umount "$T/m"; mount -o ro "${L}p1" "$T/m"
+[ ! -e "$T/m/lhpc-config.txt" ] && ok "esp_config_write: nothing written to the root partition" || bad "esp_config_write wrote to p1"
+umount "$T/m"; losetup -d "$L"
 }
 case_run 2048
 case_run 34

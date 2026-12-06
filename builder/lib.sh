@@ -287,6 +287,17 @@ net_default_on() {
   log "assert OK: netplan DHCP default present"
 }
 
+# esp_config_write IMG TEXT: write TEXT as lhpc-config.txt onto IMG's boot partition (the ESP on pc, the FAT
+# boot partition on the Pi), the way a user does before the first boot; firstboot reads it from there.
+esp_config_write() {
+  local m; m="$(mktemp -d "${TMPDIR:-/tmp}/esp.XXXXXX")"
+  attach_loop "$1"
+  mount "${LOOPDEV}p${BOOT_PART}" "$m" || die "mount p${BOOT_PART} (boot) of $1 failed"
+  printf '%s' "$2" > "$m/lhpc-config.txt"
+  umount "$m" || die "umount of $1's boot partition failed"
+  rmdir "$m"; detach_image
+}
+
 # ssh_password_on ROOT SRC (pc): password login over SSH as on the Pi images. The drop-in equals SRC byte
 # for byte, sshd_config includes sshd_config.d/*.conf before its own PasswordAuthentication line (sshd keeps
 # the first value), and no other drop-in names PasswordAuthentication.

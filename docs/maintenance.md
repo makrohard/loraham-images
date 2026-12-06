@@ -28,6 +28,13 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   package it cannot check fails too), no AP address in the console certificate, the console on
   loopback only; on a desktop image also: the desktop composition (chromium, chromium-common, lightdm, labwc,
   wayvnc) and Chromium as the default browser (`x-www-browser`)
+- pc boot test (`builder/pc/boot-test.sh`, pc-headless only, after Gate A2; a pc build refuses to start
+  without a writable `/dev/kvm`): a sparse copy of the final raw image boots under KVM with OVMF (UEFI),
+  with `lhpc-config.txt` (hostname + a random password) on its ESP and the copy grown by 2 GiB with the
+  backup GPT left behind, as on a disk bigger than the image; within 10 minutes the operator logs in over
+  SSH with that password, `.firstboot-done` exists, and the root file system is bigger than the raw image
+  (`lhpc-growroot` grew the GPT and the filesystem); then the box powers off. Serial console:
+  `logs-pc-headless/boottest-serial.log`
 - seal: no build-boot state ships: `/var/log/journal` empty (the persistent journal would keep the
   build boot's), no `/var/lib/systemd/timers/stamp-*`, no `chrony.drift`, no `/etc/vnc/updateid`, no LHPC
   console records (`state/` at its baseline, on desktop with Sideband's `sideband/`: no

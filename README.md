@@ -572,7 +572,8 @@ lhpc autostart                   # see or change boot auto-restore
 **`pc-headless`** carries the same LHPC and stacks as Lite (the two desktop-only parts skipped) on
 **Debian 13 for x86-64**: UEFI boot, wired Ethernet with DHCP, no Wi-Fi access point, no desktop.
 It replaces steps 1–4 above; after it, carry on at [step 5](#5--hardware--callsign). Step 8's AP
-key and steps 9–10 do not apply.
+key and steps 9–10 do not apply. Where a later step uses `10.42.0.1` or `lhpc-XXXX.local`,
+use the PC's address from **Get in** below: the PC has no access point and no `.local` name.
 
 **Download.** The PC image is on the newest release that lists `loraham-lhpc-pc-headless.img.xz`
 — a release can come without it when its PC checks failed, and the dated OS refreshes never carry
@@ -580,7 +581,7 @@ it: **→ [releases](https://github.com/makrohard/loraham-images/releases)**. Ch
 
 **Proven in a virtual machine only:** every PC image boots under KVM with UEFI firmware before it
 is published ([build gates](docs/maintenance.md#what-the-build-gates-enforce-per-variant-in-ci)).
-Real PC hardware, VirtualBox and VMware are untested.
+Real PC hardware, radios on a PC, VirtualBox and VMware are untested.
 
 **Run it in a virtual machine** (Linux with libvirt, your user in the `libvirt` group):
 

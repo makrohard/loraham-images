@@ -602,7 +602,8 @@ lhpc autostart                   # see or change boot auto-restore
 Desktop brauchen) auf **Debian 13 für x86-64**: UEFI-Boot, kabelgebundenes Ethernet mit DHCP, kein
 eigenes WLAN, kein Desktop. Es ersetzt die Schritte 1–4 oben; danach geht es bei
 [Schritt 5](#5--hardware--rufzeichen) weiter. Der AP-Schlüssel aus Schritt 8 und die Schritte 9–10
-entfallen.
+entfallen. Wo ein späterer Schritt `10.42.0.1` oder `lhpc-XXXX.local` nutzt, nimm die Adresse des
+PCs von **Verbinden** unten: Der PC hat keinen Access Point und keinen `.local`-Namen.
 
 **Herunterladen.** Das PC-Image liegt im neuesten Release, das `loraham-lhpc-pc-headless.img.xz`
 aufführt — ein Release kann ohne es kommen, wenn seine PC-Prüfungen fehlschlugen, und die datierten
@@ -611,7 +612,7 @@ Prüfen wie in Schritt 1.
 
 **Nur in einer virtuellen Maschine erprobt:** Jedes PC-Image bootet vor der Veröffentlichung unter
 KVM mit UEFI-Firmware ([Build-Gates](docs/maintenance.md#what-the-build-gates-enforce-per-variant-in-ci)).
-Echte PC-Hardware, VirtualBox und VMware sind ungetestet.
+Echte PC-Hardware, Funkmodule am PC, VirtualBox und VMware sind ungetestet.
 
 **In einer virtuellen Maschine starten** (Linux mit libvirt, dein Benutzer in der Gruppe `libvirt`):
 

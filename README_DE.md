@@ -78,7 +78,8 @@ Stattdessen ein PC oder eine virtuelle Maschine: [PC (x86, headless)](#pc-x86-he
 | **lite** | ein Pi ohne Bildschirm (z. B. Pi Zero 2 W). Er baut **sein eigenes WLAN** auf, damit du ihn vom Handy aus einrichten kannst. |
 | **desktop** | ein Pi mit Bildschirm. Er kommt in **dein** WLAN/LAN und bootet auf einen Desktop. |
 
-Hol dir `loraham-lhpc-lite.img.xz` **oder** `loraham-lhpc-desktop.img.xz` aus dem
+Hol dir `lhpc-pi-headless-<Version>.img.xz` **oder** `lhpc-pi-desktop-<Version>.img.xz` (die Version
+ist die enthaltene Controller-Version, z. B. `lhpc-pi-headless-0.15.1.img.xz`) aus dem
 **→ [aktuellen Release](https://github.com/makrohard/loraham-images/releases/latest)**
 
 <details><summary><em>Download prüfen (optional)</em></summary>
@@ -86,9 +87,9 @@ Hol dir `loraham-lhpc-lite.img.xz` **oder** `loraham-lhpc-desktop.img.xz` aus de
 Lade die `.sha256`-Datei zu **deinem** Image aus demselben Release, leg sie neben das Image, dann:
 
 ```bash
-sha256sum -c loraham-lhpc-lite.img.xz.sha256
+sha256sum -c lhpc-pi-headless-0.15.1.img.xz.sha256
 ```
-Es sollte `loraham-lhpc-lite.img.xz: OK` erscheinen.
+Es sollte `lhpc-pi-headless-0.15.1.img.xz: OK` erscheinen (mit Name und Version deines Images).
 </details>
 
 ### 2 · Flashen
@@ -605,7 +606,7 @@ eigenes WLAN, kein Desktop. Es ersetzt die Schritte 1–4 oben; danach geht es b
 entfallen. Wo ein späterer Schritt `10.42.0.1` oder `lhpc-XXXX.local` nutzt, nimm die Adresse des
 PCs von **Verbinden** unten: Der PC hat keinen Access Point und keinen `.local`-Namen.
 
-**Herunterladen.** Das PC-Image liegt im neuesten Release, das `loraham-lhpc-pc-headless.img.xz`
+**Herunterladen.** Das PC-Image liegt im neuesten Release, das `lhpc-pc-headless-<Version>.img.xz`
 aufführt — ein Release kann ohne es kommen, wenn seine PC-Prüfungen fehlschlugen, und die datierten
 OS-Auffrischungen haben es nie: **→ [Releases](https://github.com/makrohard/loraham-images/releases)**.
 Prüfen wie in Schritt 1.
@@ -625,14 +626,14 @@ virsh -c qemu:///system net-start default
 virsh -c qemu:///system net-autostart default
 ```
 
-Dann im Ordner mit dem Download (die Festplatte kommt in libvirts eigenen Ordner, den seine VMs
-immer lesen können):
+Dann im Ordner mit dem Download (die Befehle nennen 0.15.1: setz die Version deines Downloads ein;
+die Festplatte kommt in libvirts eigenen Ordner, den seine VMs immer lesen können):
 
 ```bash
-xz -dk loraham-lhpc-pc-headless.img.xz
+xz -dk lhpc-pc-headless-0.15.1.img.xz
 ```
 ```bash
-qemu-img convert -f raw -O qcow2 loraham-lhpc-pc-headless.img lhpc-pc.qcow2
+qemu-img convert -f raw -O qcow2 lhpc-pc-headless-0.15.1.img lhpc-pc.qcow2
 ```
 ```bash
 qemu-img resize lhpc-pc.qcow2 16G
@@ -659,10 +660,10 @@ Images. Schreib sie nach `xz -dk` und vor `qemu-img convert` in das heruntergela
 (braucht `mtools`):
 
 ```bash
-off=$(( $(partx -g -o START -n 15 loraham-lhpc-pc-headless.img) * 512 ))
+off=$(( $(partx -g -o START -n 15 lhpc-pc-headless-0.15.1.img) * 512 ))
 ```
 ```bash
-mcopy -i "loraham-lhpc-pc-headless.img@@$off" lhpc-config.txt ::
+mcopy -i "lhpc-pc-headless-0.15.1.img@@$off" lhpc-config.txt ::
 ```
 </details>
 

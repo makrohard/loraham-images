@@ -83,6 +83,12 @@ pre, build = jobs["precheck"], jobs["build"]
 steps = {s.get("id") or s.get("name"): s for s in pre["steps"]}
 m = steps.get("m", {}).get("run", "")
 refresh = "\n".join(s.get("run", "") for s in jobs["publish-refresh"]["steps"])
+tagpub = "\n".join(s.get("run", "") for s in jobs["publish-tag"]["steps"])
+upload = next((s.get("with") or {}).get("path", "") for s in build["steps"] if s.get("name") == "Upload image (on success)")
+ASSET_SKIP = '[ -f "dl/image-$v/$v.asset" ] || { echo "no image for $v'
+ASSET_READ = 'name=$(cat "dl/image-$v/$v.asset")'
+def asset_first(run):  # the skip of a variant without an image comes before its .asset is read (set -e)
+    return ASSET_SKIP in run and ASSET_READ in run and run.index(ASSET_SKIP) < run.index('cat "dl/image-$v/$v.asset"')
 def checkout_ref(job):
     for s in job["steps"]:
         if str(s.get("uses", "")).startswith("actions/checkout@"):
@@ -125,8 +131,14 @@ checks = [
     ("publish-tag reads the variant list", jobs["publish-tag"].get("env", {}).get("VARIANTS") == "${{ needs.precheck.outputs.variants }}"),
     ("publish-refresh reads the variant list", jobs["publish-refresh"].get("env", {}).get("VARIANTS") == "${{ needs.precheck.outputs.variants }}"),
     ("a refresh compares like with like: the newest release's value for its own variants",
-     re.search(r'for v in \$VARIANTS; do\s*\n\s*gh release download "\$last" -p "provenance-\$v\.json" -D prev[^\n]*\n\s*: > "prev/loraham-lhpc-\$v\.img\.xz"\s*\n\s*done\s*\n\s*OLD="\$\(python3 builder/signature\.py prev 2>/dev/null \|\| true\)"', refresh) is not None
+     re.search(r'for v in \$VARIANTS; do\s*\n\s*gh release download "\$last" -p "provenance-\$v\.json" -D prev[^\n]*\n\s*: > "prev/\$\(cat "dl/image-\$v/\$v\.asset"\)"\s*\n\s*done\s*\n\s*OLD="\$\(python3 builder/signature\.py prev 2>/dev/null \|\| true\)"', refresh) is not None
      and "signature.txt -D prev" not in refresh),
+    ("the build uploads its image by the name it wrote to <variant>.asset",
+     all(f in upload.splitlines() for f in ("out/lhpc-*.img.xz", "out/lhpc-*.img.xz.sha256", "out/${{ matrix.variant }}.asset"))),
+    ("publish-tag takes each image's name from <variant>.asset, skipping a variant without one first", asset_first(tagpub)),
+    ("publish-refresh takes each image's name from <variant>.asset, skipping a variant without one first", asset_first(refresh)),
+    ("publish-tag refuses an image that does not carry the tag's controller version",
+     re.search(r'case "\$name" in\s*\n\s*\*"-\$\{TAG#v\}\.img\.xz"\) : ;;\s*\n\s*\*\) echo "::error::[^\n]*exit 1 ;;\s*\n\s*esac', tagpub) is not None),
 ]
 checks += [(f"job {n} lists every job whose outputs it reads" + (f" (missing {miss})" if miss else ""), ok) for n, ok, miss in needs_ok]
 for name, ok in checks:

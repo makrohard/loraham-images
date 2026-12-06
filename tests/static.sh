@@ -13,6 +13,9 @@ python3 tests/binary-index.py
 echo "== release retention: only complete bot-made releases, never a hand-made one =="
 python3 tests/prune-releases.py
 
+echo "== release image names: lhpc-<IMAGE_NAME>-<version>.img.xz (builder/image_names.py) =="
+python3 tests/image-names.py
+
 echo "== composition: Desktop never inherits Lite's GUI omissions =="
 python3 tests/composition-policy.py
 
@@ -113,6 +116,19 @@ echo "== tag matrix: an automated tag's withhold: line =="
 bash tests/tag-matrix.sh || exit 1
 echo "== signature.py signs every image of a release =="
 bash tests/signature.sh || exit 1
+
+echo "== build.sh names the image through image_names.py and verifies its own sidecar =="
+# shellcheck disable=SC2016  # literal source lines
+for l in 'name="$(python3 "$_here/image_names.py" "$VARIANT" "$ver")"' \
+         '( cd "$OUT" && sha256sum -c "$name.sha256" )' 'echo "$name" > "$OUT/$VARIANT.asset"'; do
+  grep -qF "$l" builder/build.sh || { echo "  BAD builder/build.sh lacks: $l"; exit 1; }
+done
+echo "  ok"
+echo "== the old unversioned image name is gone (tests keep it as a refused case, CHANGELOG names what breaks) =="
+if grep -rn 'loraham-lhpc-' builder config overlay .github docs README.md README_DE.md; then
+  echo "  BAD: an old image name above (the names come from builder/image_names.py)"; exit 1
+fi
+echo "  ok"
 
 bash tests/provision-gates.sh || exit 1
 

@@ -1100,8 +1100,8 @@
 # the rows of the PC image build (tag matrix, runners, GPT shrink, ESP config, sshd drop-in, boot test, first-steps
 # text): one source-line change (an extra blank or a trailing -f) changes that row (1; 2 for an I row: its stop is
 # no longer covered)
-2|.github/workflows/build-images.yml|~|              [ -f "rel/loraham-lhpc-$v.img.xz" ] \ =>               [  -f "rel/loraham-lhpc-$v.img.xz" ] \
-2|.github/workflows/build-images.yml|~|            [ -f "rel/loraham-lhpc-$v.img.xz" ] \\n              || { echo "::error::a refresh publishes every variant of this run or none - $v is missing"; exit 1; } =>             [  -f "rel/loraham-lhpc-$v.img.xz" ] \\n              || { echo "::error::a refresh publishes every variant of this run or none - $v is missing"; exit 1; }
+2|.github/workflows/build-images.yml|~|              [ -f "dl/image-$v/$v.asset" ] && [ -f "rel/$(cat "dl/image-$v/$v.asset")" ] \ =>               [  -f "dl/image-$v/$v.asset" ] && [ -f "rel/$(cat "dl/image-$v/$v.asset")" ] \
+2|.github/workflows/build-images.yml|~|            [ -f "dl/image-$v/$v.asset" ] && [ -f "rel/$(cat "dl/image-$v/$v.asset")" ] \\n              || { echo "::error::a refresh publishes every variant of this run or none - $v is missing"; exit 1; } =>             [  -f "dl/image-$v/$v.asset" ] && [ -f "rel/$(cat "dl/image-$v/$v.asset")" ] \\n              || { echo "::error::a refresh publishes every variant of this run or none - $v is missing"; exit 1; }
 1|.github/workflows/build-images.yml|~|            for x in lite desktop; do =>             for  x in lite desktop; do
 1|.github/workflows/build-images.yml|~|              if [[ " $WITHHOLD " != *" $x "* ]]; then =>               if  [[ " $WITHHOLD " != *" $x "* ]]; then
 2|.github/workflows/build-images.yml|~|                rows+="${rows:+,}{\"variant\":\"$x\",\"runner\":\"ubuntu-24.04-arm\"}" =>                 rows+="${rows:+,}{\"variant\":\"$x\",\"runner\":\"ubuntu-24.04-arm\"}" -f
@@ -1110,7 +1110,7 @@
 1|.github/workflows/build-images.yml|~|            echo "variants=$names" >> "$GITHUB_OUTPUT" =>             echo  "variants=$names" >> "$GITHUB_OUTPUT"
 1|.github/workflows/build-images.yml|~|      matrix: ${{ fromJSON(needs.precheck.outputs.matrix) }} =>       matrix:  ${{ fromJSON(needs.precheck.outputs.matrix) }}
 1|.github/workflows/build-images.yml|~|        options: [lite, desktop, pc-headless, both, all] =>         options:  [lite, desktop, pc-headless, both, all]
-1|.github/workflows/build-images.yml|~|              : > "prev/loraham-lhpc-$v.img.xz" =>               :  > "prev/loraham-lhpc-$v.img.xz"
+1|.github/workflows/build-images.yml|~|              : > "prev/$(cat "dl/image-$v/$v.asset")" =>               :  > "prev/$(cat "dl/image-$v/$v.asset")"
 1|.github/workflows/build-images.yml|~|              gh release download "$last" -p "provenance-$v.json" -D prev 2>/dev/null || true =>               gh  release download "$last" -p "provenance-$v.json" -D prev 2>/dev/null || true
 1|.github/workflows/build-images.yml|~|    runs-on: ${{ matrix.runner }} =>     runs-on:  ${{ matrix.runner }}
 1|builder/build.sh|~|[ -f "$_doc" ] || die "no docs/first-steps.$VARIANT.src.md: every variant has its own first-steps text" => [  -f "$_doc" ] || die "no docs/first-steps.$VARIANT.src.md: every variant has its own first-steps text"

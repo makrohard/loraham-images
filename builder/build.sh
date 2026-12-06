@@ -359,12 +359,20 @@ fi
 
 # ---- compress + size report ------------------------------------------------
 group_begin "compress + size report"
-FINAL="$OUT/loraham-lhpc-$VARIANT.img.xz"
+# File name = lhpc-<IMAGE_NAME>-<controller version>.img.xz (builder/image_names.py), the version read from
+# this image's own provenance: no valid version, no image.
+ver="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["lhpc_version"])' "$OUT/logs-$VARIANT/lhpc-image.json")" \
+  || die "no lhpc_version in $OUT/logs-$VARIANT/lhpc-image.json"
+name="$(python3 "$_here/image_names.py" "$VARIANT" "$ver")" || die "no image file name for $VARIANT $ver"
+FINAL="$OUT/$name"
 xz -9 -T0 -c "$IMG" > "$FINAL"
 sz="$(stat -c%s "$FINAL")"
 log "final compressed size: $sz bytes ($(numfmt --to=iec "$sz")) — cap $CAP ($(numfmt --to=iec "$CAP"))"
-( cd "$OUT" && sha256sum "$(basename "$FINAL")" > "$(basename "$FINAL").sha256" )
+( cd "$OUT" && sha256sum "$name" > "$name.sha256" )
+( cd "$OUT" && sha256sum -c "$name.sha256" ) || die "$name.sha256 does not verify"
+log "assert OK: $name.sha256 names and verifies $name"
 echo "$sz" > "$OUT/$VARIANT.size"
+echo "$name" > "$OUT/$VARIANT.asset"
 # Append the only numbers slim.sh cannot know — it measures raw filesystem bytes inside the guest,
 # long before compression. The target is the EXTERNAL copy collected above; the image is sealed and
 # Gate A2 has run against it, so nothing here may touch it.

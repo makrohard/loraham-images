@@ -89,6 +89,11 @@ shrink; a no-op on the Pi's MBR).
 one exception, an image-only release older than this rule. An image that changes without the
 controller changing still takes the controller's next version, so the two lines never drift.
 
+Each image file carries that version in its name, `lhpc-<IMAGE_NAME>-<version>.img.xz` (`IMAGE_NAME` from
+`config/<variant>.env`: `pi-headless`, `pi-desktop`, `pc-headless`). `builder/image_names.py` is the only code that
+spells the format; the build names the image after the controller version inside it, and a tag release refuses an
+image whose version is not the tag's.
+
 ## Desktop image slimming
 
 The Desktop image is slimmed at build time so it keeps room under that cap: optional applications
@@ -272,7 +277,9 @@ are installed explicitly root-owned, so they were never affected.
   execute would make the provenance a claim about code that never ran. A tag whose builder has no
   PC image build (every tag up to v0.14.8) builds the Pi pair; `builder_ref=main` on such a tag adds
   a pc-headless row on a controller no PC image was proven on (v0.14.8's fails the composition
-  check), so a builder fix for such a repair goes on a branch off the tag's own builder.
+  check), so a builder fix for such a repair goes on a branch off the tag's own builder. A tag up to
+  v0.15.0 publishes unversioned image names: repair it with that tag's own builder, and check its asset
+  list by hand, since the release bot checks the versioned names only.
 - **Composition is checked inside the image**, not inferred here: `builder/check-composition.py`
   runs against the lhpc the image installed and asks LHPC's own code both questions — which
   components may legitimately be absent (`gui_unavailable_components`, so a Lite image may lack

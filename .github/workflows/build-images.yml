@@ -215,8 +215,9 @@ jobs:
         with:
           name: image-${{ matrix.variant }}
           path: |
-            out/loraham-lhpc-${{ matrix.variant }}.img.xz
-            out/loraham-lhpc-${{ matrix.variant }}.img.xz.sha256
+            out/lhpc-*.img.xz
+            out/lhpc-*.img.xz.sha256
+            out/${{ matrix.variant }}.asset
             out/${{ matrix.variant }}.size
             out/logs-${{ matrix.variant }}/lhpc-image.json
             out/logs-${{ matrix.variant }}/lhpc-composition.json
@@ -244,10 +245,20 @@ jobs:
         run: |
           set -e; mkdir -p rel
           for v in $VARIANTS; do
-            img="dl/image-$v/loraham-lhpc-$v.img.xz"
+            # The build writes the image's file name to <variant>.asset (builder/image_names.py).
+            # Test it before reading it: under set -e a bare cat of a missing file would end the job,
+            # and a failed Desktop must not block Lite.
+            [ -f "dl/image-$v/$v.asset" ] || { echo "no image for $v (independent publish)"; continue; }
+            name=$(cat "dl/image-$v/$v.asset")
+            img="dl/image-$v/$name"
             [ -f "$img" ] || { echo "no image for $v (independent publish)"; continue; }
+            # An image tag and the controller release it carries have the same version (docs/maintenance.md).
+            case "$name" in
+              *"-${TAG#v}.img.xz") : ;;
+              *) echo "::error::$v image $name does not carry the controller version of $TAG"; exit 1 ;;
+            esac
             sz=$(stat -c%s "$img"); [ "$sz" -le 2147483648 ] || { echo "::error::$v $sz > 2GiB"; exit 1; }
-            cp "dl/image-$v/loraham-lhpc-$v.img.xz" "dl/image-$v/loraham-lhpc-$v.img.xz.sha256" rel/ 2>/dev/null || true
+            cp "$img" "$img.sha256" rel/ 2>/dev/null || true
             cp "dl/logs-$v/lhpc-image.json" "rel/provenance-$v.json" 2>/dev/null || true
             cp "dl/logs-$v/lhpc-packages.log" "rel/packages-$v.txt" 2>/dev/null || true
             cp "dl/logs-$v/lhpc-versions.log" "rel/components-$v.txt" 2>/dev/null || true
@@ -269,7 +280,7 @@ jobs:
           # there. An incomplete attempt stays a draft for the retry to find.
           if [ "$MARKED" = true ]; then
             for v in $VARIANTS; do
-              [ -f "rel/loraham-lhpc-$v.img.xz" ] \
+              [ -f "dl/image-$v/$v.asset" ] && [ -f "rel/$(cat "dl/image-$v/$v.asset")" ] \
                 || { echo "::error::$TAG is an automated release: it publishes every variant of this run (the tag's non-withheld ones) or none - $v is missing"; exit 1; }
             done
             [ -n "$EXPECTED_LHPC" ] || { echo "::error::marked tag without an expected controller commit"; exit 1; }
@@ -283,8 +294,10 @@ jobs:
             echo "marked release $TAG: every variant present ($VARIANTS), controller $EXPECTED_LHPC confirmed"
           fi
           for v in $VARIANTS; do
-            [ -f "rel/loraham-lhpc-$v.img.xz" ] || continue
-            for f in "loraham-lhpc-$v.img.xz.sha256" "provenance-$v.json" "packages-$v.txt" "components-$v.txt"; do
+            [ -f "dl/image-$v/$v.asset" ] || continue
+            name=$(cat "dl/image-$v/$v.asset")
+            [ -f "rel/$name" ] || continue
+            for f in "$name.sha256" "provenance-$v.json" "packages-$v.txt" "components-$v.txt"; do
               [ -s "rel/$f" ] || { echo "::error::published $v image is missing evidence: $f"; exit 1; }
             done
           done
@@ -365,10 +378,12 @@ jobs:
           set -euo pipefail
           mkdir -p rel
           for v in $VARIANTS; do
-            img="dl/image-$v/loraham-lhpc-$v.img.xz"
+            [ -f "dl/image-$v/$v.asset" ] || { echo "no image for $v"; continue; }
+            name=$(cat "dl/image-$v/$v.asset")
+            img="dl/image-$v/$name"
             [ -f "$img" ] || { echo "no image for $v"; continue; }
             sz=$(stat -c%s "$img"); [ "$sz" -le 2147483648 ] || { echo "::error::$v $sz > 2GiB"; exit 1; }
-            cp "dl/image-$v/loraham-lhpc-$v.img.xz" "dl/image-$v/loraham-lhpc-$v.img.xz.sha256" rel/
+            cp "$img" "$img.sha256" rel/
             cp "dl/logs-$v/lhpc-image.json"    "rel/provenance-$v.json"
             cp "dl/logs-$v/lhpc-packages.log"  "rel/packages-$v.txt"
             cp "dl/logs-$v/lhpc-versions.log"  "rel/components-$v.txt"
@@ -382,9 +397,10 @@ jobs:
             fi
           done
           for v in $VARIANTS; do
-            [ -f "rel/loraham-lhpc-$v.img.xz" ] \
+            [ -f "dl/image-$v/$v.asset" ] && [ -f "rel/$(cat "dl/image-$v/$v.asset")" ] \
               || { echo "::error::a refresh publishes every variant of this run or none - $v is missing"; exit 1; }
-            for f in "loraham-lhpc-$v.img.xz.sha256" "provenance-$v.json" "packages-$v.txt" "components-$v.txt"; do
+            name=$(cat "dl/image-$v/$v.asset")
+            for f in "$name.sha256" "provenance-$v.json" "packages-$v.txt" "components-$v.txt"; do
               [ -s "rel/$f" ] || { echo "::error::$v is missing evidence: $f"; exit 1; }
             done
           done
@@ -403,7 +419,7 @@ jobs:
             mkdir -p prev
             for v in $VARIANTS; do
               gh release download "$last" -p "provenance-$v.json" -D prev 2>/dev/null || true
-              : > "prev/loraham-lhpc-$v.img.xz"
+              : > "prev/$(cat "dl/image-$v/$v.asset")"
             done
             OLD="$(python3 builder/signature.py prev 2>/dev/null || true)"
           fi

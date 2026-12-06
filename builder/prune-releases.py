@@ -32,6 +32,8 @@ import re
 import subprocess
 import sys
 
+from image_names import pi_pair
+
 # Written from the tag's own `auto-release:` annotation. It no longer decides what may be
 # deleted — the maintainer's rule is about a release's POSITION in the series, not its author —
 # but it still identifies an automated publication in reports and provenance.
@@ -40,12 +42,16 @@ MARKER = "AUTO-RELEASE"
 # component reports and the sums file — the same set `publish-tag` refuses to publish without.
 # A release missing any of it is an incomplete attempt: it must neither count toward the
 # retained three nor be selected for deletion, because it is exactly what a retry looks for.
-REQUIRED = ("loraham-lhpc-lite.img.xz", "loraham-lhpc-desktop.img.xz",
-            "loraham-lhpc-lite.img.xz.sha256", "loraham-lhpc-desktop.img.xz.sha256",
-            "provenance-lite.json", "provenance-desktop.json",
+# The image names carry the release's version (builder/image_names.py).
+EVIDENCE = ("provenance-lite.json", "provenance-desktop.json",
             "components-lite.txt", "components-desktop.txt",
             "packages-lite.txt", "packages-desktop.txt",
             "SHA256SUMS", "signature.txt")
+
+
+def required(tag: str) -> set:
+    images = set(pi_pair(tag[1:]))
+    return images | {i + ".sha256" for i in images} | set(EVIDENCE)
 
 
 def _version(tag: str):
@@ -72,7 +78,7 @@ def prunable_releases(releases: list) -> list:
         ver = _version(tag)
         if ver is None or rel.get("isDraft") or rel.get("draft"):
             continue
-        if not set(REQUIRED) <= _assets(rel):
+        if not required(tag) <= _assets(rel):
             continue
         out.append((ver, tag))
     return sorted(out)

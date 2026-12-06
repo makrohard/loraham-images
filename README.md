@@ -75,7 +75,8 @@ A PC or a virtual machine instead: [PC (x86, headless)](#pc-x86-headless).
 | **lite** | a headless Pi (e.g. Pi Zero 2 W). It makes **its own Wi-Fi** so you configure it from a phone. |
 | **desktop** | a Pi with a screen. It joins **your** Wi-Fi/Ethernet and boots to a desktop. |
 
-Grab `loraham-lhpc-lite.img.xz` **or** `loraham-lhpc-desktop.img.xz` from the
+Grab `lhpc-pi-headless-<version>.img.xz` **or** `lhpc-pi-desktop-<version>.img.xz` (the version is
+the controller release inside, e.g. `lhpc-pi-headless-0.15.1.img.xz`) from the
 **→ [latest release](https://github.com/makrohard/loraham-images/releases/latest)**
 
 <details><summary><em>Check the download is intact (optional)</em></summary>
@@ -83,9 +84,9 @@ Grab `loraham-lhpc-lite.img.xz` **or** `loraham-lhpc-desktop.img.xz` from the
 Download the `.sha256` file for **your** image from the same release, put it beside the image, then:
 
 ```bash
-sha256sum -c loraham-lhpc-lite.img.xz.sha256
+sha256sum -c lhpc-pi-headless-0.15.1.img.xz.sha256
 ```
-It should print `loraham-lhpc-lite.img.xz: OK`.
+It should print `lhpc-pi-headless-0.15.1.img.xz: OK` (with your image's name and version).
 </details>
 
 ### 2 · Flash
@@ -576,7 +577,7 @@ It replaces steps 1–4 above; after it, carry on at [step 5](#5--hardware--call
 key and steps 9–10 do not apply. Where a later step uses `10.42.0.1` or `lhpc-XXXX.local`,
 use the PC's address from **Get in** below: the PC has no access point and no `.local` name.
 
-**Download.** The PC image is on the newest release that lists `loraham-lhpc-pc-headless.img.xz`
+**Download.** The PC image is on the newest release that lists `lhpc-pc-headless-<version>.img.xz`
 — a release can come without it when its PC checks failed, and the dated OS refreshes never carry
 it: **→ [releases](https://github.com/makrohard/loraham-images/releases)**. Check it as in step 1.
 
@@ -595,14 +596,14 @@ virsh -c qemu:///system net-start default
 virsh -c qemu:///system net-autostart default
 ```
 
-Then, in the folder with the download (the disk goes to libvirt's own folder, which its VMs can
-always read):
+Then, in the folder with the download (the commands say 0.15.1: use your download's version; the
+disk goes to libvirt's own folder, which its VMs can always read):
 
 ```bash
-xz -dk loraham-lhpc-pc-headless.img.xz
+xz -dk lhpc-pc-headless-0.15.1.img.xz
 ```
 ```bash
-qemu-img convert -f raw -O qcow2 loraham-lhpc-pc-headless.img lhpc-pc.qcow2
+qemu-img convert -f raw -O qcow2 lhpc-pc-headless-0.15.1.img lhpc-pc.qcow2
 ```
 ```bash
 qemu-img resize lhpc-pc.qcow2 16G
@@ -629,10 +630,10 @@ partition. Write it into the downloaded image after `xz -dk` and before `qemu-im
 (needs `mtools`):
 
 ```bash
-off=$(( $(partx -g -o START -n 15 loraham-lhpc-pc-headless.img) * 512 ))
+off=$(( $(partx -g -o START -n 15 lhpc-pc-headless-0.15.1.img) * 512 ))
 ```
 ```bash
-mcopy -i "loraham-lhpc-pc-headless.img@@$off" lhpc-config.txt ::
+mcopy -i "lhpc-pc-headless-0.15.1.img@@$off" lhpc-config.txt ::
 ```
 </details>
 

@@ -97,6 +97,24 @@ one_between 'build.sh: gpt_fix once, after the grow truncate, before parted' bui
 one_between 'shrink.sh: gpt_fix once, after the shrink truncate' builder/shrink.sh '^gpt_fix "\$IMG"$' '^truncate -s \$\(\( final_sectors \* sec \)\) "\$IMG"$' ''
 one_between 'build.sh: size_gate once, after the compress' builder/build.sh '^size_gate "\$sz"$' '^group_begin "compress \+ size report"' ''
 
+echo "== every truncate of a disk image in builder/ is followed by gpt_fix on that file =="
+# A grow or shrink of a pc (GPT) disk leaves its backup table behind until gpt_fix moves it: parted and
+# sgdisk then refuse the disk. Any `truncate` command line in any builder script (indented or not), the
+# next line must be `gpt_fix <the same file>` (a no-op on the Pi's MBR). Exempt: a truncate line that ends with
+# the tag below, where the backup table is left behind on purpose (the boot test proves the box's growpart
+# moves it, as on a real disk bigger than the image).
+tag='# no gpt_fix: boot test proves growpart'
+n=0
+while IFS=: read -r f l line; do
+  n=$((n + 1))
+  if [[ "$line" == *" $tag" ]]; then ok "$f:$l: exempt ($tag)"; continue; fi
+  target="${line##* }"
+  read -r cmd arg _ < <(sed -n "$((l + 1))p" "$f") || true   # a truncate on the file's last line: no next line
+  [ "${cmd:-}" = gpt_fix ] && [ "${arg//\"/}" = "${target//\"/}" ] \
+    && ok "$f:$l: gpt_fix $target after the truncate" || bad "$f:$l: '$line' is not followed by gpt_fix $target"
+done < <(grep -rn --include='*.sh' -E '^[[:space:]]*truncate[[:space:]]' builder/ | sort -t: -k1,1 -k2,2n)
+[ "$n" -gt 0 ] || bad "no truncate found in builder/: the scan itself broke"
+
 echo "== image_env_write: the Pi text is the base's byte for byte; pc adds BOOT_DIR + PLATFORM =="
 # Goldens: tests/golden/README (rendered from the 0420efe heredoc body, never from image_env_write).
 iew(){ # $1 = fixture case, $2 = PLATFORM ('-' = unset) -> writes $iew_file, prints the writer's own output

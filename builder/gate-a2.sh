@@ -44,6 +44,7 @@ trap 'set +e; cleanup_image; rm -f "$COPY"' EXIT
 # for device PKI etc. (the ENOSPC failure this guards against was found on real hardware).
 log "growing throwaway copy (+2G) to simulate first-boot root expansion"
 truncate -s +2G "$COPY"
+gpt_fix "$COPY"        # pc: the backup GPT moves to the new end, or parted cannot grow p$ROOT_PART
 attach_loop "$COPY"; parted -s "$COPY" resizepart "$ROOT_PART" 100%; detach_image
 attach_loop "$COPY"; fsck_checked "${LOOPDEV}p${ROOT_PART}"; resize2fs "${LOOPDEV}p${ROOT_PART}"; detach_image
 

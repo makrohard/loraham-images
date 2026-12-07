@@ -97,6 +97,13 @@ no_match -nE '^[[:space:]]*if grep |\$\(grep .*\|\| true' tests/*.sh \
   || { echo "  an absence scan outside no_match: an if-grep, or a grep capture ending in || true, reads a grep error as clean"; exit 1; }
 echo "  ok"
 
+echo "== docs: the hand-kept pages the docs scans read are there =="
+# A docs/*.md scan just skips a page that is gone; these three carry onboarding values (config/onboarding-defaults.env).
+for f in README.md docs/install-pi-image.md docs/install-pc-image.md; do
+  [ -f "$f" ] || { echo "  BAD $f is missing (a docs/*.md scan would just skip it)"; exit 1; }
+done
+echo "  ok"
+
 echo "== docs: the lhpc-config example is clean (no inline comments users would copy) =="
 # The boot-config parser strips ' #' comments, but the DOCUMENTED example must be copy-paste-safe.
 no_match -nE '^[A-Z_]+=[^#]* #' README.md docs/*.md \

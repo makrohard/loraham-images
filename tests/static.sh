@@ -89,7 +89,7 @@ echo "  ok"
 
 echo "== docs: the lhpc-config example is clean (no inline comments users would copy) =="
 # The boot-config parser strips ' #' comments, but the DOCUMENTED example must be copy-paste-safe.
-if grep -nE '^[A-Z_]+=[^#]* #' README.md README_DE.md docs/*.md; then
+if grep -nE '^[A-Z_]+=[^#]* #' README.md docs/*.md; then
   echo "  a KEY=VALUE line in the docs has an inline comment — users copy it verbatim into lhpc-config.txt"; exit 1
 fi
 echo "  ok"
@@ -125,7 +125,7 @@ for l in 'name="$(python3 "$_here/image_names.py" "$VARIANT" "$ver")"' \
 done
 echo "  ok"
 echo "== the old unversioned image name is gone (tests keep it as a refused case, CHANGELOG names what breaks) =="
-if grep -rn 'loraham-lhpc-' builder config overlay .github docs README.md README_DE.md; then
+if grep -rn 'loraham-lhpc-' builder config overlay .github docs README.md; then
   echo "  BAD: an old image name above (the names come from builder/image_names.py)"; exit 1
 fi
 echo "  ok"

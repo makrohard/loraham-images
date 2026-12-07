@@ -6,6 +6,8 @@ Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](do
 
 - **Breaking:** images are named `lhpc-pi-headless-<version>.img.xz`, `lhpc-pi-desktop-…` and `lhpc-pc-headless-…`
   (+ `.sha256`); scripts using the old `loraham-lhpc-*` names take the new ones or link the latest release page.
+- The install guide moved to `docs/install-pi-image.md` and `docs/install-pc-image.md`; the PC page adds VMs on any
+  hypervisor, the web GUIs from your computer with a client certificate, and a USB radio in the VM.
 
 ## v0.15.0
 

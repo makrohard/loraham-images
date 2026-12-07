@@ -26,7 +26,7 @@ Join it with the same key **@AP_PSK@** (the recovery network always uses the fac
   and `lhpc config meshcore@<rid> node_name "<name>"`. They refuse to start until you do.
 
 Click-by-click walkthrough (browser-first, certificates, home Wi-Fi):
-https://github.com/makrohard/loraham-images#install
+https://github.com/makrohard/loraham-images/blob/main/docs/install-pi-image.md
 
 ## What is already set up
 

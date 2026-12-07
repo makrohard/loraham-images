@@ -336,9 +336,9 @@ are installed explicitly root-owned, so they were never affected.
   provenance record naming the controller commit and the builder revision that ran. What it is
   not is a controller *release*, and its tag must never look like one.
 - **The Pi pair only.** A refresh builds controller `main` with no release gate verdict, so it
-  never carries a PC image; both READMEs send PC users to the newest release that lists one.
-- **Both variants or none.** The dated release can become GitHub's `latest`, and both READMEs send
-  people to `/releases/latest`, so a Lite-only refresh would advertise a Desktop image that is not
+  never carries a PC image; the install pages send PC users to the newest release that lists one.
+- **Both variants or none.** The dated release can become GitHub's `latest`, and the install pages
+  send people to `/releases/latest`, so a Lite-only refresh would advertise a Desktop image that is not
   there — and its signature would differ from the previous two-image one purely because Desktop
   was missing, i.e. a failed build would read as "something changed". `publish-tag` keeps its
   per-variant independence for hand-made tags; the refresh does not get it.

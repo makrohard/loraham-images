@@ -275,8 +275,8 @@ jobs:
           [ "$n" -ge 1 ] || { echo "::error::no valid image assets - refusing to publish an empty release"; exit 1; }
           # A HAND-MADE tag keeps the per-variant independence it has always had: a failed or
           # oversized Desktop must not hold Lite back. A BOT-MADE release is all or nothing —
-          # it is advertised as the image for a controller release, and README sends people to
-          # either variant, so a Lite-only "v0.3.6" would promise a Desktop image that is not
+          # it is advertised as the image for a controller release, and the install pages send people
+          # to either variant, so a Lite-only "v0.3.6" would promise a Desktop image that is not
           # there. An incomplete attempt stays a draft for the retry to find.
           if [ "$MARKED" = true ]; then
             for v in $VARIANTS; do
@@ -357,7 +357,7 @@ jobs:
   publish-refresh:
     needs: [precheck, build]
     # NOT always(): a refresh must not publish a partial set. Its release can become GitHub's
-    # "latest" and the README sends users to either image, so a Lite-only refresh would
+    # "latest" and the install pages send users to either image, so a Lite-only refresh would
     # advertise a Desktop image that is not there — and its signature would differ from the
     # previous two-image one purely BECAUSE Desktop was missing, i.e. a failed build would read
     # as "something changed". `publish-tag` keeps its per-variant independence for hand-made

@@ -29,7 +29,7 @@ SSH answers even when first boot did not finish; read `/var/log/lhpc-firstboot.l
   and `lhpc config meshcore@<rid> node_name "<name>"`. They refuse to start until you do.
 - **Update the OS:** `sudo apt update && sudo apt full-upgrade`.
 
-Step by step: https://github.com/makrohard/loraham-images#pc-x86-headless
+Step by step: https://github.com/makrohard/loraham-images/blob/main/docs/install-pc-image.md
 
 ## What is already set up
 

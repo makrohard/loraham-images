@@ -297,8 +297,10 @@ are installed explicitly root-owned, so they were never affected.
   FROM the manifest on `loraham-pi-control` `main` — the same source the build resolves — so a
   missing binary stack or a missing covered component fails too, not only a drifted sha. It reads
   the index the manifest's `[stack.binary] index_url` names (index.json when none is named), schema
-  2 or 3; in schema 3 any of a stack's listed entries may match. The failure costs seconds at the
-  top of the run instead of an hour into provisioning.
+  2 or 3. It checks each CPU type the run builds (a Pi image `aarch64-trixie`, the PC image
+  `amd64-trixie`, from the variant's `PLATFORM`) against that type's entries only, and any of a
+  stack's entries for that type may match. The failure costs seconds at the top of the run instead
+  of an hour into provisioning.
 
 ## Base image roll
 - `BASE_URL`/`BASE_SHA256` are RESOLVED each run (latest official build) and verified together; a

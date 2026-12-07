@@ -1550,7 +1550,7 @@ class Scan:
                     if any(x in ("-m",) or re.fullmatch(r"-\w*c", x or "") for x in lits) or \
                             (first is not None and self.tail(first) is None):
                         # an ambiguous interpreter line with its stdout taken; in scope it is also cell A' when
-                        # captured (build-images.yml:288 `got=$(python3 -c ..)`: one I row holds both STOPs)
+                        # captured (build-images.yml:291 `got=$(python3 -c ..)`: one I row holds both STOPs)
                         if self.taken(c):
                             f.stop(c.line, f"{c.pname} with a non-literal script, -c or -m, its output taken")
                         continue

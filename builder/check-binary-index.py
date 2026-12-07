@@ -14,13 +14,20 @@ the one the manifest's `[stack.binary] index_url` names (index.json when it name
 holds one entry per stack, schema 3 (index-v3.json) a list per stack, newest first, of which any
 entry may match.
 
-Usage:  check-binary-index.py [--manifest PATH|URL] [--index PATH|URL]
-Exit 0 when the index can satisfy this manifest, 1 with the reason when it cannot.
+Each entry is built for one CPU type, its `target` (`<arch>-<codename>`), and the controller
+installs only an entry of its own target. So the check runs once per CPU type this run builds:
+env VARIANTS names the run's image variants, each variant's `PLATFORM` (config/<variant>.env,
+absent = pi, the tag-matrix.sh rule) gives its target, and only the entries of that target count.
+
+Usage:  VARIANTS="<image variant> ..." check-binary-index.py [--manifest PATH|URL] [--index PATH|URL]
+Exit 0 when the index can satisfy this manifest for every target, 1 with the reason when it cannot.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import pathlib
 import sys
 import tomllib
 import urllib.request
@@ -29,6 +36,10 @@ MANIFEST = ("https://raw.githubusercontent.com/makrohard/loraham-pi-control/main
             "/lhpc/data/manifest.example.toml")
 INDEX = "https://github.com/makrohard/lhpc-binaries/releases/download/binaries/index.json"
 SCHEMAS = (2, 3)                # 2: one entry per stack; 3: a list per stack, newest first
+# The controller's `<arch>-<codename>` target ids (LHPC service_binary_channel.py `_TARGETS`);
+# both image bases are trixie (resolve-base.sh).
+TARGETS = {"pi": "aarch64-trixie", "pc": "amd64-trixie"}
+CONFIG = pathlib.Path(__file__).resolve().parents[1] / "config"
 
 
 def _read(where: str) -> str:
@@ -48,10 +59,27 @@ def index_url(manifest_text: str) -> str:
     return urls.pop() if urls else INDEX
 
 
-def _entry_problems(sid: str, binary: dict, entry, pins: dict) -> list[str]:
+def targets(variants: str, config_dir: pathlib.Path = CONFIG) -> list[str]:
+    """The sorted CPU targets of the named image variants; ValueError when one cannot be told."""
+    names = variants.split()
+    if not names:
+        raise ValueError("VARIANTS names no image variant")
+    found = set()
+    for vname in names:
+        conf = config_dir / f"{vname}.env"
+        if not conf.is_file():
+            raise ValueError(f"image variant {vname!r} has no config ({conf})")
+        lines = [ln[len("PLATFORM="):].strip() for ln in conf.read_text(encoding="utf-8").splitlines()
+                 if ln.startswith("PLATFORM=")]
+        platform = (lines[-1] if lines else "") or "pi"
+        if platform not in TARGETS:
+            raise ValueError(f"config/{vname}.env sets PLATFORM={platform!r}, which has no binary target")
+        found.add(TARGETS[platform])
+    return sorted(found)
+
+
+def _entry_problems(sid: str, binary: dict, entry: dict, pins: dict) -> list[str]:
     """Every reason this one index entry cannot serve the stack, [] when it can."""
-    if not isinstance(entry, dict):
-        return [f"{sid}: the manifest declares a binary stack, the index has no entry"]
     comps = entry.get("components")
     if not isinstance(comps, dict):
         return [f"{sid}: the index entry declares no components map"]
@@ -81,8 +109,8 @@ def _entry_problems(sid: str, binary: dict, entry, pins: dict) -> list[str]:
     return bad
 
 
-def check(manifest_text: str, index_text: str) -> list[str]:
-    """Every reason this index cannot satisfy this manifest, [] when it can."""
+def check(manifest_text: str, index_text: str, targets: list[str]) -> list[str]:
+    """Every reason this index cannot satisfy this manifest for each target, [] when it can."""
     manifest = tomllib.loads(manifest_text)
     try:
         index = json.loads(index_text)
@@ -111,15 +139,17 @@ def check(manifest_text: str, index_text: str) -> list[str]:
             continue
         sid = stack["id"]
         covered += len(binary.get("covers", []))
-        if schema == 2:
-            bad += _entry_problems(sid, binary, stacks.get(sid), pins)
-            continue
-        entries = stacks.get(sid)
-        if not isinstance(entries, list) or not entries:
-            entries = [None]
-        problems = [_entry_problems(sid, binary, e, pins) for e in entries]
-        if all(problems):
-            bad += problems[0]                  # none matches: the newest entry's reasons
+        listed = [stacks.get(sid)] if schema == 2 else stacks.get(sid)
+        if not isinstance(listed, list):
+            listed = []
+        for target in targets:
+            entries = [e for e in listed if isinstance(e, dict) and e.get("target") == target]
+            if not entries:
+                bad.append(f"{sid}: the manifest declares a binary stack, the index has no {target} entry")
+                continue
+            problems = [_entry_problems(f"{sid} ({target})", binary, e, pins) for e in entries]
+            if all(problems):
+                bad += problems[0]              # none matches: the newest entry's reasons
 
     if not covered and not bad:
         bad.append("no manifest stack declares [stack.binary] — refusing to build blind")
@@ -132,19 +162,24 @@ def main() -> int:
     ap.add_argument("--index", default="", help="default: the manifest's [stack.binary] index_url")
     args = ap.parse_args()
     try:
+        want = targets(os.environ.get("VARIANTS", ""))
+    except ValueError as exc:
+        print(f"::error::cannot tell which CPU types this run builds: {exc}")
+        return 1
+    try:
         manifest_text = _read(args.manifest)
         index_text = _read(args.index or index_url(manifest_text))
     except Exception as exc:                                       # noqa: BLE001
         print(f"::error::cannot read the manifest or the binary index: {exc}")
         return 1
-    bad = check(manifest_text, index_text)
+    bad = check(manifest_text, index_text, want)
     if bad:
         print("::error::the published binary index cannot satisfy this manifest — republish the")
         print("::error::affected binaries BEFORE tagging an image (docs/maintenance.md).")
         for reason in bad:
             print(f"::error::{reason}")
         return 1
-    print("binary index satisfies the manifest's binary stacks")
+    print(f"binary index satisfies the manifest's binary stacks for {' '.join(want)}")
     return 0
 
 

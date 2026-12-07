@@ -2,6 +2,10 @@
 
 Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](docs/maintenance.md).
 
+## Unreleased
+- The image build checks the binary index per CPU type (Pi `aarch64-trixie`, PC `amd64-trixie`): a PC image
+  whose amd64 binaries are missing now stops before the build, not an hour into provisioning.
+
 ## v0.15.3
 - Rebuild on `loraham-pi-control` **v0.15.3** (`147c47a`); see that repo's changelog.
 

@@ -75,6 +75,7 @@ jobs:
       # It compares against loraham-pi-control MAIN because that is what the build itself
       # resolves; a small race with the later resolve remains, and provisioning still fails
       # closed on it.
+      # Each image only installs entries of its own CPU type, so it runs after step m, per variant.
       # The same builder revision the build job runs (see there), so the matrix and the variant
       # list come from the builder that builds them.
       - name: Checkout
@@ -82,8 +83,6 @@ jobs:
         with:
           ref: ${{ github.event.inputs.builder_ref || github.event.inputs.publish_to_tag || github.ref }}
           persist-credentials: false
-      - name: Binary index can satisfy the manifest pins on loraham-pi-control main
-        run: python3 builder/check-binary-index.py
       - id: tag
         name: Resolve the release tag, its marker and the controller commit it stands for
         env:
@@ -156,6 +155,10 @@ jobs:
             echo "matrix={\"include\":[$rows]}" >> "$GITHUB_OUTPUT"
             echo "variants=$names" >> "$GITHUB_OUTPUT"
           fi
+      - name: Binary index can satisfy the manifest pins on loraham-pi-control main, for each CPU type this run builds
+        env:
+          VARIANTS: ${{ steps.m.outputs.variants }}
+        run: python3 builder/check-binary-index.py
 
   build:
     needs: [lint, precheck]

@@ -3,6 +3,11 @@
 set -o errexit -o nounset -o pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+# no_match GREP-ARGS...: true only when grep read every input and matched nothing. grep exits 1 for no match and
+# 2 for a missing or unreadable input (also when it printed matches), so `if grep` would read 2 as "clean".
+no_match(){ local rc=0; grep "$@" || rc=$?; [ "$rc" = 1 ] && return 0
+            [ "$rc" = 0 ] || echo "  BAD: grep exit $rc (a missing or unreadable input): grep $*"; return 1; }
+
 echo "== bash -n (syntax) =="
 scripts=(builder/*.sh builder/pc/*.sh overlay/usr/local/sbin/lhpc-* tests/*.sh)
 for f in "${scripts[@]}"; do bash -n "$f" && echo "  ok $f"; done
@@ -63,9 +68,9 @@ for f in config/onboarding-defaults.env config/lite.env config/desktop.env; do
   grep -qE '^[A-Z_]+=' "$f" || { echo "  BAD $f"; exit 1; }
   # reject accidental shell metachars in values
   # shellcheck disable=SC2016
-  if grep -nE '^[A-Z_]+=.*[`$(){}]' "$f"; then echo "  suspicious value in $f"; exit 1; fi
+  no_match -nE '^[A-Z_]+=.*[`$(){}]' "$f" || { echo "  suspicious value in $f"; exit 1; }
   # reject inline comments in a value (they silently become part of the value)
-  if grep -nE '^[A-Z_]+=[^#]* #' "$f"; then echo "  inline comment in a value in $f (comments on their own line)"; exit 1; fi
+  no_match -nE '^[A-Z_]+=[^#]* #' "$f" || { echo "  inline comment in a value in $f (comments on their own line)"; exit 1; }
   echo "  ok $f"
 done
 # AP key >= 8 chars (WPA2)
@@ -87,11 +92,15 @@ grep -q 'runs-on: ubuntu-24.04-arm' .github/workflows/build-images.yml || { echo
 grep -qE 'uses: [a-z-]+/[a-z-]+@[0-9a-f]{40}' .github/workflows/build-images.yml || { echo "  actions not SHA-pinned"; exit 1; }
 echo "  ok"
 
+echo "== tests: every absence scan goes through no_match (exit 2 = a missing input fails) =="
+no_match -nE '^[[:space:]]*if grep |\$\(grep .*\|\| true' tests/*.sh \
+  || { echo "  an absence scan outside no_match: an if-grep, or a grep capture ending in || true, reads a grep error as clean"; exit 1; }
+echo "  ok"
+
 echo "== docs: the lhpc-config example is clean (no inline comments users would copy) =="
 # The boot-config parser strips ' #' comments, but the DOCUMENTED example must be copy-paste-safe.
-if grep -nE '^[A-Z_]+=[^#]* #' README.md docs/*.md; then
-  echo "  a KEY=VALUE line in the docs has an inline comment — users copy it verbatim into lhpc-config.txt"; exit 1
-fi
+no_match -nE '^[A-Z_]+=[^#]* #' README.md docs/*.md \
+  || { echo "  a KEY=VALUE line in the docs has an inline comment — users copy it verbatim into lhpc-config.txt"; exit 1; }
 echo "  ok"
 
 echo "== docs: every variant has its own first-steps text (README.txt + MOTD) =="
@@ -101,9 +110,7 @@ for f in config/*.env; do
   _v="$(sed -n 's/^VARIANT=//p' "$f")"; [ -n "$_v" ] || continue
   [ -f "docs/first-steps.$_v.src.md" ] || { echo "  $f: no docs/first-steps.$_v.src.md"; exit 1; }
 done
-if grep -n 'first-steps\.lite\.src\.md' builder/build.sh; then
-  echo "  build.sh falls back to the Lite first-steps text"; exit 1
-fi
+no_match -n 'first-steps\.lite\.src\.md' builder/build.sh || { echo "  build.sh falls back to the Lite first-steps text"; exit 1; }
 echo "  ok"
 
 bash tests/detach.sh || exit 1
@@ -125,9 +132,8 @@ for l in 'name="$(python3 "$_here/image_names.py" "$VARIANT" "$ver")"' \
 done
 echo "  ok"
 echo "== the old unversioned image name is gone (tests keep it as a refused case, CHANGELOG names what breaks) =="
-if grep -rn 'loraham-lhpc-' builder config overlay .github docs README.md; then
-  echo "  BAD: an old image name above (the names come from builder/image_names.py)"; exit 1
-fi
+no_match -rn 'loraham-lhpc-' builder config overlay .github docs README.md \
+  || { echo "  BAD: an old image name above (the names come from builder/image_names.py)"; exit 1; }
 echo "  ok"
 
 bash tests/provision-gates.sh || exit 1
@@ -192,9 +198,8 @@ echo "== firstboot: 'staying armed' is said once, by fail() =="
 # fail() appends "(staying armed)" to every message; a call site that says it too printed it twice.
 grep -q "^fail(){.*(staying armed)" overlay/usr/local/sbin/lhpc-firstboot \
   || { echo "  fail() no longer appends '(staying armed)'"; exit 1; }
-if grep -nE '(^|[^a-z_])fail "[^"]*staying armed' overlay/usr/local/sbin/lhpc-firstboot; then
-  echo "  a fail call site repeats 'staying armed' (fail() already appends it)"; exit 1
-fi
+no_match -nE '(^|[^a-z_])fail "[^"]*staying armed' overlay/usr/local/sbin/lhpc-firstboot \
+  || { echo "  a fail call site repeats 'staying armed' (fail() already appends it)"; exit 1; }
 echo "  ok"
 
 bash tests/resume.sh || exit 1

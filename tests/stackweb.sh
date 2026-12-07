@@ -41,6 +41,6 @@ done
 echo "== docs: 0.14.0 commands name the instance (<stack>@<rid>) =="
 # A bare stack in `lhpc stack start|stop`, `lhpc webserver proxy` is refused by LHPC 0.14.0.
 bad="$(grep -nE 'lhpc (stack (start|stop)|webserver proxy) (meshcom|meshtastic|meshcore|graywolf|reticulum)( |$|`)' \
-        README.md docs/*.md || true)"
+        README.md docs/*.md)" || [ $? = 1 ] || { echo "  grep could not read the docs (a missing or unreadable input)"; exit 1; }
 [ -z "$bad" ] || { echo "  bare stack names:"; printf '%s\n' "$bad" | sed 's/^/    /'; exit 1; }
 echo "  ok"

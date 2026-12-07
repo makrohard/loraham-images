@@ -202,10 +202,10 @@ nur auf dem Pi selbst (Desktop) erreichbar.
 
 ### 5 · Hardware + Rufzeichen
 
-- **Apps → LoRaHAM daemon → Configure → Hardware**<br>
-  Dein Board unter Hardware setup wählen und speichern. Unsicher, welches? Detect prüft ein Band,
-  dabei leuchtet die LED des Boards. Diese Auswahl gibt es nur auf der Seite des Daemons, auf keinem
-  anderen Stack. Fertig, wenn der Hinweis „No radio hardware is configured" im Dashboard
+- **Apps → LoRaHAM daemon → Hardware → Add Hardware**<br>
+  Dein Board unter Hardware setup wählen und auf **Save hardware** drücken. Unsicher, welches?
+  Detect prüft ein Band, dabei leuchtet die LED des Boards. Der Link **Configure Hardware** im
+  Dashboard öffnet dieselbe Seite. Fertig, wenn die Karte „No radio configured yet." im Dashboard
   verschwunden ist.
 
 - **Apps → LoRaHAM Pi Control → Global operator callsign**<br>

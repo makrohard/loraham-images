@@ -191,11 +191,11 @@ No password either way: the console is reachable only from the AP (Lite) or the 
 
 ### 5 · Hardware + callsign
 
-- **Apps → LoRaHAM daemon → Configure → Hardware**<br>
-  Pick your board under Hardware setup and save it. Not sure which one? Detect probes a band, and
-  the board's LED lights while it initialises. This selector lives on the daemon's page; no other
-  stack has it. You are done when the dashboard's "No radio hardware is configured" banner
-  disappears.
+- **Apps → LoRaHAM daemon → Hardware → Add Hardware**<br>
+  Pick your board under Hardware setup and press **Save hardware**. Not sure which one? Detect
+  probes a band, and the board's LED lights while it initialises. The dashboard's
+  **Configure Hardware** link opens the same page. You are done when the dashboard's
+  "No radio configured yet." card is gone.
 
 - **Apps → LoRaHAM Pi Control → Global operator callsign**<br>
   Enter your bare base call (e.g. `G0ABC` — no SSID, no `/P`). It lives on the console's own row,

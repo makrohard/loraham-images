@@ -5,6 +5,7 @@ from __future__ import annotations
 import pathlib
 import subprocess
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "builder"))
@@ -36,6 +37,13 @@ for variant, name in NAMES.items():
 for version in ("unknown", "v0.15.1", "", "0.15", "0.15.1-rc1"):
     check(f"version {version!r} is refused", refused("lite", version), True)
 check("a variant without IMAGE_NAME is refused", refused("nosuch", "0.15.1"), True)
+with tempfile.TemporaryDirectory() as tmp:
+    (pathlib.Path(tmp) / "nokey.env").write_text("VARIANT=nokey\n")
+    image_names.CONFIG, config = pathlib.Path(tmp), image_names.CONFIG
+    try:
+        check("a config with VARIANT but no IMAGE_NAME is refused", refused("nokey", "0.15.1"), True)
+    finally:
+        image_names.CONFIG = config
 for name in ("loraham-lhpc-lite.img.xz", "lhpc-foo-0.15.1.img.xz", "lhpc-pi-headless-v0.15.1.img.xz",
              "lhpc-pi-headless-0.15.1.img.xz.sha256"):
     check(f"{name} is not one of ours", image_names.variant_of(name), None)

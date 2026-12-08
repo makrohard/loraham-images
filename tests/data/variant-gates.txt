@@ -25,10 +25,10 @@ I|the matrix line from rows; test tests/tag-matrix.sh: every case compares this 
 I|the variants line from names; test tests/tag-matrix.sh: every case compares this exact output|builder/tag-matrix.sh|echo "variants=${names[*]}"
 S|test tests/tag-matrix.sh: step m passes the tag's withhold: line|.github/workflows/build-images.yml|bash builder/tag-matrix.sh "$v" "$WITHHOLD" >> "$GITHUB_OUTPUT"
 S|none: value use, reviewed|.github/workflows/build-images.yml|run: sudo -E env WORK="$PWD/work" OUT="$PWD/out" WORKFLOW_RUN_ID="$WORKFLOW_RUN_ID" IMAGE_BUILD_COMMIT="$IMAGE_BUILD_COMMIT" EXPECTED_LHPC_SHA="$EXPECTED_LHPC_SHA" bash builder/build.sh ${{ matrix.variant }}
-G|each: OPEN: desktop skipping the slim-report check publishes silently; no test|.github/workflows/build-images.yml|if [ "$v" = desktop ]; then
+G|each: test tests/slim.sh: a publish step without the desktop -s slim-report check turns it red|.github/workflows/build-images.yml|if [ "$v" = desktop ]; then
 G|dies: provenance lhpc_commit != expected exits 1|.github/workflows/build-images.yml|[ "$got" = "$EXPECTED_LHPC" ]                 || { echo "::error::$v was built from lhpc $got, but $TAG stands for $EXPECTED_LHPC"; exit 1; }
 G|dies: uploaded asset digest differs exits 1|.github/workflows/build-images.yml|[ "$a" = "$c" ] || { echo "::error::$b differs after upload ($a != $c)"; exit 1; }
-G|each: OPEN: desktop skipping the slim-report check publishes silently; no test|.github/workflows/build-images.yml|if [ "$v" = desktop ]; then
+G|each: test tests/slim.sh: a publish step without the desktop -s slim-report check turns it red|.github/workflows/build-images.yml|if [ "$v" = desktop ]; then
 I|tag publish: skips a variant whose build wrote no <variant>.asset (independent publish) before its name is read; test tests/tag-matrix.sh: publish-tag takes each image's name from <variant>.asset, skipping a variant without one first; a marked release dies at build-images.yml:286-287|.github/workflows/build-images.yml|[ -f "dl/image-$v/$v.asset" ] || { echo "no image for $v (independent publish)"; continue; }
 I|tag publish: name = the image file the variant's build wrote (builder/build.sh, builder/image_names.py); the tag-version case :259-262 dies on another version; builder/signature.py dies on a name not ours (test tests/signature.sh)|.github/workflows/build-images.yml|name=$(cat "dl/image-$v/$v.asset")
 G|dies: a tag-publish image whose name does not end in the tag's version; test tests/tag-matrix.sh: publish-tag refuses an image that does not carry the tag's controller version|.github/workflows/build-images.yml|case "$name" in
@@ -82,7 +82,7 @@ S|none: path only, reviewed; the MOTD text is read by a human, no reader in tree
 S|effect of G build.sh:140 (WIFI_POWERSAVE_DISABLE): the conf.d dir only; OPEN on that G row (no test runs the branch)|builder/build.sh|install -d -m0755 "$ROOT/etc/NetworkManager/conf.d"
 S|effect of G build.sh:140 (WIFI_POWERSAVE_DISABLE): the drop-in; OPEN on that G row (no test runs the branch)|builder/build.sh|cat > "$ROOT/etc/NetworkManager/conf.d/wifi-nopowersave.conf" <<'EOF'␤# loraham-images: keep the Zero 2 W Wi-Fi AP alive under sustained load.␤# Undo: remove this file and `systemctl restart NetworkManager`.␤[connection]␤wifi.powersave = 2␤EOF
 S|OPEN: holder not proven: disarm removes lhpc-slim on every variant (build.sh:240; seal.sh:293-300 asserts it gone), so P3 cannot see a pc entering|builder/build.sh|install -m0755 "$_here/slim.sh"            "$ROOT/usr/local/sbin/lhpc-slim"
-S|effect of G build.sh:159 (desktop): the list lhpc-slim reads; own catch: install -D under errexit (build.sh:9) dies only when the source list is missing; no publish catch (slim.sh:77 exits 0 with a report)|builder/build.sh|install -D -m0644 "$_here/slim-packages.list" "$ROOT/usr/local/share/lhpc-slim.list"
+S|effect of G build.sh:159 (desktop): the list lhpc-slim reads; own catch: install -D under errexit (build.sh:9) dies only when the source list is missing; no publish catch (slim.sh:78 exits 0 with a report)|builder/build.sh|install -D -m0644 "$_here/slim-packages.list" "$ROOT/usr/local/share/lhpc-slim.list"
 S|read back by .github/workflows/build-images.yml:207-214 (logs-<variant> artifact upload)|builder/build.sh|mkdir -p "$OUT/logs-$VARIANT"
 S|read back by .github/workflows/build-images.yml:207-214 (logs artifact); path only, reviewed|builder/build.sh|cp -a "$ROOT/var/log/lhpc-provision.log" "$OUT/logs-$VARIANT/" 2>/dev/null || true
 S|read back by .github/workflows/build-images.yml:226 (composition json uploaded per variant)|builder/build.sh|cp -a "$ROOT/var/log/lhpc-composition.json" "$OUT/logs-$VARIANT/" 2>/dev/null || true
@@ -482,75 +482,75 @@ I|boot_type of the platform boot partition; read by G shrink.sh:79 (dies unless 
 I|test tests/gpt-shrink.sh: p1 ends 2048 / 34 sectors (the table's first-lba) before the disk's end|builder/shrink.sh|final_sectors=$(( new_end_sector + 1 + gpt_tail ))
 X|test tests/gpt-shrink.sh: p1 ends 2048 / 34 sectors (the table's first-lba) before the disk's end (image truncated to final_sectors)|builder/shrink.sh|truncate -s $(( final_sectors * sec )) "$IMG"
 L|dies: VARIANT :? usage|builder/slim.sh|VARIANT="${1:?usage: slim.sh <lite|desktop>}"
-G|OPEN: non-desktop no-op gate; no test runs slim.sh|builder/slim.sh|if [ "$VARIANT" != "desktop" ]; then
+G|test tests/slim.sh: a lite run that calls apt/dpkg or changes a file turns it red|builder/slim.sh|if [ "$VARIANT" != "desktop" ]; then
 S|none: a UTC timestamp for slim log lines, no variant value, reviewed|builder/slim.sh|ts()   { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 G|none: a human size for the report, numfmt or bytes, value use, reviewed|builder/slim.sh|human() { numfmt --to=iec "$1" 2>/dev/null || printf '%s B' "$1"; }
 S|none: a log line to stdout + the slim log, reviewed; the log is read by build.sh:379-401 + the release (slim-report-desktop.txt)|builder/slim.sh|say()  { printf '[%s] slim: %s\n' "$(ts)" "$*" | tee -a "$LOG"; }
 S|none: a report row to stdout + the slim log, reviewed; read by the release (slim-report-desktop.txt)|builder/slim.sh|row()  { printf '%-46s %-9s %s\n' "$1" "$2" "$3" | tee -a "$LOG"; }
-I|WARNINGS counts warnings for the summary line :269, no variant value|builder/slim.sh|WARNINGS=$((WARNINGS + 1))
+I|WARNINGS counts warnings for the summary line :270, no variant value|builder/slim.sh|WARNINGS=$((WARNINGS + 1))
 S|read back by builder/build.sh:391 (slim WARNING lines become ::warning:: annotations)|builder/slim.sh|printf '[%s] slim WARNING: %s\n' "$(ts)" "$*" | tee -a "$LOG"
 S|none: the FATAL log line before exit 1 (build dies), reviewed|builder/slim.sh|printf '[%s] slim FATAL: %s\n' "$(ts)" "$*" | tee -a "$LOG"
-I|credit adds freed bytes to TOTAL_FREED for the summary :269, no variant value|builder/slim.sh|credit() { TOTAL_FREED=$((TOTAL_FREED + ${1:-0})); }
+I|credit adds freed bytes to TOTAL_FREED for the summary :270, no variant value|builder/slim.sh|credit() { TOTAL_FREED=$((TOTAL_FREED + ${1:-0})); }
 S|none: value use (sums file sizes for the report), reviewed|builder/slim.sh|bytes_of() { find "$@" -type f -printf '%s\n' 2>/dev/null | awk '{t+=$1} END{printf "%d", t+0}'; }
 I|bytes_of_pkgs: k = a package's Installed-Size; summed for the report, no decision|builder/slim.sh|k="$(dpkg-query -W -f='${Installed-Size}' "$p" 2>/dev/null || echo 0)"
 I|bytes_of_pkgs: t = the running sum for the report, no decision|builder/slim.sh|t=$((t + ${k:-0}))
 S|none: value use (the package bytes for the report), reviewed|builder/slim.sh|printf '%d' $((t * 1024))
-I|slim's non-desktop end (exit 0, nothing slimmed) after G slim.sh:73 (OPEN: non-desktop no-op gate); provision.sh dies on nonzero only|builder/slim.sh|exit 0
-I|OPEN: holder not proven: say tees to the log, so the slim report is non-empty and publish's -s check passes; build.sh:161 installs the list on desktop under errexit|builder/slim.sh|[ -r "$LIST" ] || { say "no slim list at $LIST — nothing to do"; exit 0; }
+I|slim's non-desktop end (exit 0, nothing slimmed) after G slim.sh:74 (test tests/slim.sh: a lite run changes nothing); provision.sh dies on nonzero only|builder/slim.sh|exit 0
+I|test tests/slim.sh: desktop without a list exits 0 with the "no slim list" log line (the report stays non-empty for publish's -s check); build.sh:161 installs the list on desktop under errexit|builder/slim.sh|[ -r "$LIST" ] || { say "no slim list at $LIST — nothing to do"; exit 0; }
 S|none: the slim report header to stdout + the slim log, reviewed|builder/slim.sh|printf '%-46s %-9s %s\n' "entry" "status" "detail" | tee -a "$LOG"
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): reads the slim list line by line (variant action targets)|builder/slim.sh|while read -r variant action targets; do
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): reads the slim list line by line (variant action targets)|builder/slim.sh|while read -r variant action targets; do
 I|none: value use, reviewed|builder/slim.sh|case "$variant" in ''|'#'*) continue ;; esac
-I|OPEN: list-entry variant filter; no test runs slim.sh|builder/slim.sh|[ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continue
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): an unknown action is skipped with a warning; warnings reach build.sh:391 annotations|builder/slim.sh|[ "$action" = "purge" ] || { warn "unknown action '$action' in $LIST — ignored"; continue; }
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): group = the package group of a list line, comment stripped and trimmed|builder/slim.sh|group="${targets%%#*}"; group="$(printf '%s' "$group" | xargs)"
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): skips a list line with no packages|builder/slim.sh|[ -n "$group" ] || continue
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): st = a package's dpkg status; read by G slim.sh:100|builder/slim.sh|st="$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null || true)"
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): collects packages not installed; the group is then skipped as STALE with a warning (nothing purged)|builder/slim.sh|[ "$st" = "installed" ] || missing="$missing $p"
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): a stale group is skipped with a warning (nothing purged)|builder/slim.sh|if [ -n "$missing" ]; then
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): skips a stale group (nothing purged)|builder/slim.sh|continue
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): sim_out, sim_rc = the purge simulation; read by :112 (skip on failure) and :118-119|builder/slim.sh|if sim_out="$(apt-get -s purge $group </dev/null 2>&1)"; then sim_rc=0; else sim_rc=$?; fi
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): a failed simulation skips the group with a warning (ships intact)|builder/slim.sh|if [ "$sim_rc" -ne 0 ]; then
+I|test tests/slim.sh: a lite entry reaching apt-get, or a desktop/both entry missing, turns it red|builder/slim.sh|[ "$variant" = "desktop" ] || [ "$variant" = "both" ] || continue
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): an unknown action is skipped with a warning; warnings reach build.sh:391 annotations|builder/slim.sh|[ "$action" = "purge" ] || { warn "unknown action '$action' in $LIST — ignored"; continue; }
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): group = the package group of a list line, comment stripped and trimmed|builder/slim.sh|group="${targets%%#*}"; group="$(printf '%s' "$group" | xargs)"
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): skips a list line with no packages|builder/slim.sh|[ -n "$group" ] || continue
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): st = a package's dpkg status; read by G slim.sh:101|builder/slim.sh|st="$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null || true)"
+G|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): collects packages not installed; the group is then skipped as STALE with a warning (nothing purged)|builder/slim.sh|[ "$st" = "installed" ] || missing="$missing $p"
+G|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): a stale group is skipped with a warning (nothing purged)|builder/slim.sh|if [ -n "$missing" ]; then
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): skips a stale group (nothing purged)|builder/slim.sh|continue
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): sim_out, sim_rc = the purge simulation; read by :113 (skip on failure) and :119-120|builder/slim.sh|if sim_out="$(apt-get -s purge $group </dev/null 2>&1)"; then sim_rc=0; else sim_rc=$?; fi
+G|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): a failed simulation skips the group with a warning (ships intact)|builder/slim.sh|if [ "$sim_rc" -ne 0 ]; then
 S|none: the failed simulation output into the slim log, reviewed|builder/slim.sh|printf '%s\n' "$sim_out" >> "$LOG"
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): skips a group whose purge simulation failed (nothing purged)|builder/slim.sh|continue
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): sim = packages the simulation would remove; read by :122 (skip on collateral)|builder/slim.sh|sim="$(printf '%s\n' "$sim_out"  | awk '/^(Purg|Remv) /{print $2}' | sort -u | tr '\n' ' ')"
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): inst = packages the simulation would install; read by :127 (skip if any)|builder/slim.sh|inst="$(printf '%s\n' "$sim_out" | awk '/^Inst /{print $2}'        | sort -u | tr '\n' ' ')"
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): want = the group's packages sorted; read by :122|builder/slim.sh|want="$(printf '%s\n' $group | sort -u | tr '\n' ' ')"
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): a group with collateral removals is skipped with a warning (ships intact)|builder/slim.sh|if [ "$sim" != "$want" ]; then
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): skips a group whose purge simulation failed (nothing purged)|builder/slim.sh|continue
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): sim = packages the simulation would remove; read by :123 (skip on collateral)|builder/slim.sh|sim="$(printf '%s\n' "$sim_out"  | awk '/^(Purg|Remv) /{print $2}' | sort -u | tr '\n' ' ')"
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): inst = packages the simulation would install; read by :128 (skip if any)|builder/slim.sh|inst="$(printf '%s\n' "$sim_out" | awk '/^Inst /{print $2}'        | sort -u | tr '\n' ' ')"
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): want = the group's packages sorted; read by :123|builder/slim.sh|want="$(printf '%s\n' $group | sort -u | tr '\n' ' ')"
+G|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): a group with collateral removals is skipped with a warning (ships intact)|builder/slim.sh|if [ "$sim" != "$want" ]; then
 X|none: a report row (collateral SKIPPED), value use, reviewed|builder/slim.sh|row "purge $group" "SKIPPED" "collateral: ${sim:-<none>}"
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): skips a group whose purge would remove other packages (nothing purged)|builder/slim.sh|continue
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): a group whose purge would install packages is skipped with a warning (ships intact)|builder/slim.sh|if [ -n "$inst" ]; then
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): skips a group whose purge would install packages (nothing purged)|builder/slim.sh|continue
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): freed = the group's installed bytes, credited after a good purge|builder/slim.sh|freed="$(bytes_of_pkgs $group)"
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): a failed purge is fatal (exit 1, build dies) past the mutation boundary|builder/slim.sh|if DEBIAN_FRONTEND=noninteractive apt-get -y purge $group </dev/null >>"$LOG" 2>&1; then
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): prune_group takes label + anchors, the rest is the deleter command|builder/slim.sh|local label="$1" anchors="$2"; shift 2
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): collects missing keep-anchors; a group with any ships unpruned with a warning|builder/slim.sh|for a in $anchors; do [ -e "$a" ] || missing="$missing $a"; done
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): prune_group skips a group whose keep-anchor is missing, with a warning (nothing deleted)|builder/slim.sh|if [ -n "$missing" ]; then
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): prune_group returns after a stale group (nothing deleted)|builder/slim.sh|return 0
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): freed = the deleter's freed bytes; a nonzero deleter is fatal (build dies)|builder/slim.sh|freed="$("$@")" || { row "$label" "FAILED" "deletion returned non-zero"
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): dies: pruning removed a keep-anchor (fatal, build dies)|builder/slim.sh|[ -e "$a" ] || fatal "$label: pruning removed a keep-anchor it promised to keep: $a"
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): skips a group whose purge would remove other packages (nothing purged)|builder/slim.sh|continue
+G|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): a group whose purge would install packages is skipped with a warning (ships intact)|builder/slim.sh|if [ -n "$inst" ]; then
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): skips a group whose purge would install packages (nothing purged)|builder/slim.sh|continue
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): freed = the group's installed bytes, credited after a good purge|builder/slim.sh|freed="$(bytes_of_pkgs $group)"
+G|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): a failed purge is fatal (exit 1, build dies) past the mutation boundary|builder/slim.sh|if DEBIAN_FRONTEND=noninteractive apt-get -y purge $group </dev/null >>"$LOG" 2>&1; then
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): prune_group takes label + anchors, the rest is the deleter command|builder/slim.sh|local label="$1" anchors="$2"; shift 2
+G|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): collects missing keep-anchors; a group with any ships unpruned with a warning|builder/slim.sh|for a in $anchors; do [ -e "$a" ] || missing="$missing $a"; done
+G|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): prune_group skips a group whose keep-anchor is missing, with a warning (nothing deleted)|builder/slim.sh|if [ -n "$missing" ]; then
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): prune_group returns after a stale group (nothing deleted)|builder/slim.sh|return 0
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): freed = the deleter's freed bytes; a nonzero deleter is fatal (build dies)|builder/slim.sh|freed="$("$@")" || { row "$label" "FAILED" "deletion returned non-zero"
+G|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): dies: pruning removed a keep-anchor (fatal, build dies)|builder/slim.sh|[ -e "$a" ] || fatal "$label: pruning removed a keep-anchor it promised to keep: $a"
 X|none: a report row (applied, freed), value use, reviewed|builder/slim.sh|row "$label" "applied" "$(human "${freed:-0}") freed (raw)"
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): victims = locale dirs outside de/en/locale.alias, the deleter's targets|builder/slim.sh|victims="$(find /usr/share/locale -mindepth 1 -maxdepth 1                     ! -name 'de*' ! -name 'en*' ! -name 'locale.alias' -print)"
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): the locale deleter returns 0 bytes when nothing is to delete|builder/slim.sh|[ -n "$victims" ] || { printf '0'; return 0; }
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): freed = the locale bytes; a failure returns 1 (prune_group fatal)|builder/slim.sh|freed="$(bytes_of $victims)" || return 1
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): deletes the locale victims, a failure returns 1 (prune_group fatal)|builder/slim.sh|rm -rf $victims || return 1
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): victims = chromium locale paks; keeps exactly de.pak + en-US.pak (slim.sh:206), the deleter's targets|builder/slim.sh|victims="$(find /usr/lib/chromium/locales -mindepth 1 -maxdepth 1 -name '*.pak'                     ! -name 'de.pak' ! -name 'en-US.pak' -print)"
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): the Chromium locale deleter returns 0 bytes when nothing is to delete|builder/slim.sh|[ -n "$victims" ] || { printf '0'; return 0; }
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): freed = the Chromium locale bytes; a failure returns 1 (prune_group fatal)|builder/slim.sh|freed="$(bytes_of $victims)" || return 1
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): deletes the pak victims, a failure returns 1 (prune_group fatal)|builder/slim.sh|rm -f $victims || return 1
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): referenced = the wallpapers /etc points at; read by :230-238 and :255-256; ci-assert.sh:310 checks them on the image|builder/slim.sh|referenced="$(grep -rhsoE "$WP_DIR/[A-Za-z0-9_.-]+\.(jpg|jpeg|png)" /etc 2>/dev/null                   | sed "s|$WP_DIR/||" | sort -u)"
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): no referenced wallpaper: the group ships unpruned with a warning|builder/slim.sh|if [ -z "$referenced" ]; then
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): wallpapers returns when /etc references no wallpaper (the group ships unpruned)|builder/slim.sh|return 0
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): collects referenced wallpapers outside WP_KEEP; any = the group ships unpruned|builder/slim.sh|case " $WP_KEEP " in *" $ref "*) ;; *) outside="$outside $ref" ;; esac
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): a referenced wallpaper outside WP_KEEP: the group ships unpruned with a warning|builder/slim.sh|if [ -n "$outside" ]; then
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): wallpapers returns when /etc references a wallpaper outside the keep set (the group ships unpruned)|builder/slim.sh|return 0
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): keep_expr = find exclusions for the WP_KEEP names|builder/slim.sh|for ref in $WP_KEEP; do keep_expr+=( ! -name "$ref" ); done
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): victims = wallpapers outside the keep set, the deleter's targets|builder/slim.sh|victims="$(find "$WP_DIR" -mindepth 1 -maxdepth 1 -type f "${keep_expr[@]}" -print)"
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): no victims: nothing to delete|builder/slim.sh|if [ -z "$victims" ]; then
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): wallpapers returns when nothing is to remove (0 freed)|builder/slim.sh|return 0
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): freed = the wallpaper victims' bytes, credited after the checks|builder/slim.sh|freed="$(bytes_of $victims)"
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): dies: wallpaper deletion failed past the mutation boundary (fatal)|builder/slim.sh|rm -f $victims || fatal "wallpapers: deletion failed after it had begun — the image is in an indeterminate state"
-I|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): dies: pruning removed a referenced wallpaper (fatal); ci-assert.sh:310 re-checks on the image|builder/slim.sh|[ -f "$WP_DIR/$ref" ] || fatal "wallpapers: pruning removed a referenced wallpaper: $ref"
-G|slim desktop body (after G slim.sh:73, OPEN: no test runs slim.sh): WP_DIR absent: the wallpaper group ships unpruned with a warning|builder/slim.sh|if [ -d "$WP_DIR" ]; then
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): victims = locale dirs outside de/en/locale.alias, the deleter's targets|builder/slim.sh|victims="$(find "$R/usr/share/locale" -mindepth 1 -maxdepth 1                     ! -name 'de*' ! -name 'en*' ! -name 'locale.alias' -print)"
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): the locale deleter returns 0 bytes when nothing is to delete|builder/slim.sh|[ -n "$victims" ] || { printf '0'; return 0; }
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): freed = the locale bytes; a failure returns 1 (prune_group fatal)|builder/slim.sh|freed="$(bytes_of $victims)" || return 1
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): deletes the locale victims, a failure returns 1 (prune_group fatal)|builder/slim.sh|rm -rf $victims || return 1
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): victims = chromium locale paks; keeps exactly de.pak + en-US.pak (slim.sh:207), the deleter's targets|builder/slim.sh|victims="$(find "$R/usr/lib/chromium/locales" -mindepth 1 -maxdepth 1 -name '*.pak'                     ! -name 'de.pak' ! -name 'en-US.pak' -print)"
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): the Chromium locale deleter returns 0 bytes when nothing is to delete|builder/slim.sh|[ -n "$victims" ] || { printf '0'; return 0; }
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): freed = the Chromium locale bytes; a failure returns 1 (prune_group fatal)|builder/slim.sh|freed="$(bytes_of $victims)" || return 1
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): deletes the pak victims, a failure returns 1 (prune_group fatal)|builder/slim.sh|rm -f $victims || return 1
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): referenced = the wallpapers /etc points at; read by :231-239 and :256-257; ci-assert.sh:310 checks them on the image|builder/slim.sh|referenced="$(grep -rhsoE "$WP_DIR/[A-Za-z0-9_.-]+\.(jpg|jpeg|png)" "$R/etc" 2>/dev/null                   | sed "s|$WP_DIR/||" | sort -u)"
+G|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): no referenced wallpaper: the group ships unpruned with a warning|builder/slim.sh|if [ -z "$referenced" ]; then
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): wallpapers returns when /etc references no wallpaper (the group ships unpruned)|builder/slim.sh|return 0
+G|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): collects referenced wallpapers outside WP_KEEP; any = the group ships unpruned|builder/slim.sh|case " $WP_KEEP " in *" $ref "*) ;; *) outside="$outside $ref" ;; esac
+G|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): a referenced wallpaper outside WP_KEEP: the group ships unpruned with a warning|builder/slim.sh|if [ -n "$outside" ]; then
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): wallpapers returns when /etc references a wallpaper outside the keep set (the group ships unpruned)|builder/slim.sh|return 0
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): keep_expr = find exclusions for the WP_KEEP names|builder/slim.sh|for ref in $WP_KEEP; do keep_expr+=( ! -name "$ref" ); done
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): victims = wallpapers outside the keep set, the deleter's targets|builder/slim.sh|victims="$(find "$R$WP_DIR" -mindepth 1 -maxdepth 1 -type f "${keep_expr[@]}" -print)"
+G|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): no victims: nothing to delete|builder/slim.sh|if [ -z "$victims" ]; then
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): wallpapers returns when nothing is to remove (0 freed)|builder/slim.sh|return 0
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): freed = the wallpaper victims' bytes, credited after the checks|builder/slim.sh|freed="$(bytes_of $victims)"
+G|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): dies: wallpaper deletion failed past the mutation boundary (fatal)|builder/slim.sh|rm -f $victims || fatal "wallpapers: deletion failed after it had begun — the image is in an indeterminate state"
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): dies: pruning removed a referenced wallpaper (fatal); ci-assert.sh:310 re-checks on the image|builder/slim.sh|[ -f "$R$WP_DIR/$ref" ] || fatal "wallpapers: pruning removed a referenced wallpaper: $ref"
+I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): WP_DIR absent: the wallpaper group ships unpruned with a warning|builder/slim.sh|if [ -d "$R$WP_DIR" ]; then
 I|slim's normal end (exit 0) after the desktop body; provision.sh dies on nonzero only|builder/slim.sh|exit 0
 X|test tests/parser.sh: boot dir from image.env (config read from BOOT_DIR)|overlay/usr/local/sbin/lhpc-firstboot|BOOTCFG="${BOOT_DIR:-/boot/firmware}/lhpc-config.txt"
 G|test tests/resume.sh: AP handback only for WIFI_MODE=ap, not in CI|overlay/usr/local/sbin/lhpc-firstboot|if [ "${WIFI_MODE:-}" = "ap" ] && [ "$CI" != "1" ]; then

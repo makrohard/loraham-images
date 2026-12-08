@@ -28,7 +28,7 @@
 0|builder/lib.sh|+|# [ "$VARIANT" = lite ]
 # v19 mutants V1-V4 V6-V14 + controls K1-K3
 1|overlay/usr/local/sbin/lhpc-firstboot|+|[ "$VARIANT" = lite ] && :
-1|tests/data/variant-gates.txt|-|G|OPEN: non-desktop no-op gate; no test runs slim.sh|builder/slim.sh|if [ "$VARIANT" != "desktop" ]; then
+1|tests/data/variant-gates.txt|-|G|test tests/slim.sh: a lite run that calls apt/dpkg or changes a file turns it red|builder/slim.sh|if [ "$VARIANT" != "desktop" ]; then
 1|builder/build.sh|+|[ "${WIFI_MODE:-}" = off ] && :
 1|builder/check-composition.py|+|if variant != "lite":\n    pass
 1|overlay/usr/local/sbin/lhpc-firstboot|+|[ "$EXPOSE" = ap ] && :

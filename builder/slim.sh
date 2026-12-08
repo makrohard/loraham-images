@@ -25,7 +25,8 @@ set -o errexit -o nounset -o pipefail
 
 VARIANT="${1:?usage: slim.sh <lite|desktop>}"
 LIST="${LHPC_SLIM_LIST:-/usr/local/share/lhpc-slim.list}"
-LOG=/var/log/lhpc-slim.log
+R="${LHPC_SLIM_ROOT:-}"   # tests only: a scratch root in front of every file access; empty in the build
+LOG="$R/var/log/lhpc-slim.log"
 : > "$LOG"
 
 ts()   { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
@@ -182,7 +183,7 @@ prune_group() {          # $1 label   $2 anchors (space list)   $3.. deleter (pr
 # shellcheck disable=SC2317   # invoked indirectly by prune_group "$@"
 del_locales() {
     local victims freed
-    victims="$(find /usr/share/locale -mindepth 1 -maxdepth 1 \
+    victims="$(find "$R/usr/share/locale" -mindepth 1 -maxdepth 1 \
                     ! -name 'de*' ! -name 'en*' ! -name 'locale.alias' -print)"
     [ -n "$victims" ] || { printf '0'; return 0; }
     # Explicit propagation, NOT errexit: this function is called through a `||` status test, where
@@ -195,14 +196,14 @@ del_locales() {
     printf '%s' "$freed"
 }
 prune_group "locales (keep de*, en*)" \
-            "/usr/share/locale/de /usr/share/locale/en /usr/share/locale/locale.alias" \
+            "$R/usr/share/locale/de $R/usr/share/locale/en $R/usr/share/locale/locale.alias" \
             del_locales
 
 # 2b. Chromium's UI translations — keep German and English.
 # shellcheck disable=SC2317   # invoked indirectly by prune_group "$@"
 del_chromium_locales() {
     local victims freed
-    victims="$(find /usr/lib/chromium/locales -mindepth 1 -maxdepth 1 -name '*.pak' \
+    victims="$(find "$R/usr/lib/chromium/locales" -mindepth 1 -maxdepth 1 -name '*.pak' \
                     ! -name 'de.pak' ! -name 'en-US.pak' -print)"
     [ -n "$victims" ] || { printf '0'; return 0; }
     # Explicit propagation, same reason as del_locales.
@@ -213,7 +214,7 @@ del_chromium_locales() {
     printf '%s' "$freed"
 }
 prune_group "chromium UI translations (keep de, en-US)" \
-            "/usr/lib/chromium/locales/de.pak /usr/lib/chromium/locales/en-US.pak" \
+            "$R/usr/lib/chromium/locales/de.pak $R/usr/lib/chromium/locales/en-US.pak" \
             del_chromium_locales
 
 # 2c. Wallpapers — the keep set is READ FROM /etc, never assumed. Existence of the four known
@@ -225,7 +226,7 @@ WP_KEEP="fjord.jpg sunrise.jpg RPiSystem.png RPiSystem_dark.png"
 # shellcheck disable=SC2317   # called below once the directory check passes
 wallpapers() {
     local referenced ref outside=""
-    referenced="$(grep -rhsoE "$WP_DIR/[A-Za-z0-9_.-]+\.(jpg|jpeg|png)" /etc 2>/dev/null \
+    referenced="$(grep -rhsoE "$WP_DIR/[A-Za-z0-9_.-]+\.(jpg|jpeg|png)" "$R/etc" 2>/dev/null \
                   | sed "s|$WP_DIR/||" | sort -u)"
     if [ -z "$referenced" ]; then
         row "wallpapers (keep referenced)" "STALE" "no /etc reference found — layout changed?"
@@ -242,7 +243,7 @@ wallpapers() {
     fi
     local victims freed keep_expr=()
     for ref in $WP_KEEP; do keep_expr+=( ! -name "$ref" ); done
-    victims="$(find "$WP_DIR" -mindepth 1 -maxdepth 1 -type f "${keep_expr[@]}" -print)"
+    victims="$(find "$R$WP_DIR" -mindepth 1 -maxdepth 1 -type f "${keep_expr[@]}" -print)"
     if [ -z "$victims" ]; then
         row "wallpapers (keep referenced)" "applied" "0 freed (raw) — nothing to remove"
         return 0
@@ -253,12 +254,12 @@ wallpapers() {
     rm -f $victims || fatal "wallpapers: deletion failed after it had begun — the image is in an indeterminate state"
     # Same promise as prune_group's post-prune re-read: what /etc points at must have survived.
     for ref in $referenced; do
-        [ -f "$WP_DIR/$ref" ] || fatal "wallpapers: pruning removed a referenced wallpaper: $ref"
+        [ -f "$R$WP_DIR/$ref" ] || fatal "wallpapers: pruning removed a referenced wallpaper: $ref"
     done
     credit "$freed"
     row "wallpapers (keep referenced)" "applied" "$(human "$freed") freed (raw)"
 }
-if [ -d "$WP_DIR" ]; then
+if [ -d "$R$WP_DIR" ]; then
     wallpapers
 else
     row "wallpapers (keep referenced)" "STALE" "$WP_DIR absent"

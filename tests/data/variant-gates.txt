@@ -64,8 +64,8 @@ G|test tests/platform.sh: platform_load ROOT_PART per platform (pi 2, pc 1)|buil
 G|OPEN: pc skip dies at seal (cloud_init_off, net_default_on); Pi entering not caught|builder/build.sh|if [ "${PLATFORM:-pi}" = pc ]; then
 G|OPEN: pc entering dies in ci-assert P3; lite entering or desktop skip not caught|builder/build.sh|if [ "$VARIANT" = "desktop" ]; then
 S|none: value use, reviewed|builder/build.sh|sed -e "s#@AP_SSID@#${AP_SSID_BASE:-lhpc}-<device-suffix>#g"       -e "s#@AP_PSK@#${AP_PSK:-lorahampi}#g"       -e "s#@AP_ADDR@#${AP_ADDR:-10.42.0.1}#g"       -e "s#@CONSOLE_PORT@#${CONSOLE_PORT:-8443}#g"       -e "s#@OPERATOR_USER@#${OPERATOR_USER}#g"       -e "s#@OPERATOR_PASSWORD@#${OPERATOR_PASSWORD}#g"       -e "s#@WIFI_COUNTRY@#${WIFI_COUNTRY:-DE}#g"       -e "s#@TIMEZONE@#${TIMEZONE:-Europe/Berlin}#g"       -e "s#@KEYBOARD@#${KEYBOARD:-gb}#g"       "$_doc"
-G|OPEN: no test runs the drop-in branch; static.sh checks only the env values|builder/build.sh|if [ "${WIFI_POWERSAVE_DISABLE:-0}" = "1" ]; then
-G|OPEN: desktop w/o slim dies at publish (slim report); lite relies on slim.sh no-op|builder/build.sh|if [ "$VARIANT" = "desktop" ]; then
+G|test tests/build-blocks.sh: the drop-in missing on lite (env 1) or present on desktop or pc-headless turns it red|builder/build.sh|if [ "${WIFI_POWERSAVE_DISABLE:-0}" = "1" ]; then
+G|test tests/build-blocks.sh: the slim script and list missing on desktop, or staged on lite or pc-headless, turn it red|builder/build.sh|if [ "$VARIANT" = "desktop" ]; then
 G|dies: seal wait_online_ok (pi must be masked, pc unmasked); seal-asserts tests it|builder/build.sh|if [ "${PLATFORM:-pi}" = pi ]; then
 S|none: value use, reviewed|builder/build.sh|log "final compressed size: $sz bytes ($(numfmt --to=iec "$sz")) — cap $CAP ($(numfmt --to=iec "$CAP"))"
 S|none: value use (GROW_MB sizes the build-time growth; :? dies if unset), reviewed|builder/build.sh|truncate -s "+${GROW_MB}M" "$IMG"
@@ -79,10 +79,10 @@ S|read back by builder/ci-assert.sh:85 (P3 pc: mdview.desktop absent); effect of
 G|the build dies; test tests/static.sh: every variant has its own first-steps text, no Lite fallback|builder/build.sh|[ -f "$_doc" ] || die "no docs/first-steps.$VARIANT.src.md: every variant has its own first-steps text"
 S|none: path only (BOOT_DIR from platform_load), reviewed; the text is the human's README, no reader in tree|builder/build.sh|render_doc > "$ROOT$BOOT_DIR/README.txt"
 S|none: path only, reviewed; the MOTD text is read by a human, no reader in tree|builder/build.sh|render_doc > "$ROOT/etc/motd"
-S|effect of G build.sh:140 (WIFI_POWERSAVE_DISABLE): the conf.d dir only; OPEN on that G row (no test runs the branch)|builder/build.sh|install -d -m0755 "$ROOT/etc/NetworkManager/conf.d"
-S|effect of G build.sh:140 (WIFI_POWERSAVE_DISABLE): the drop-in; OPEN on that G row (no test runs the branch)|builder/build.sh|cat > "$ROOT/etc/NetworkManager/conf.d/wifi-nopowersave.conf" <<'EOF'␤# loraham-images: keep the Zero 2 W Wi-Fi AP alive under sustained load.␤# Undo: remove this file and `systemctl restart NetworkManager`.␤[connection]␤wifi.powersave = 2␤EOF
-S|OPEN: holder not proven: disarm removes lhpc-slim on every variant (build.sh:240; seal.sh:293-300 asserts it gone), so P3 cannot see a pc entering|builder/build.sh|install -m0755 "$_here/slim.sh"            "$ROOT/usr/local/sbin/lhpc-slim"
-S|effect of G build.sh:159 (desktop): the list lhpc-slim reads; own catch: install -D under errexit (build.sh:9) dies only when the source list is missing; no publish catch (slim.sh:78 exits 0 with a report)|builder/build.sh|install -D -m0644 "$_here/slim-packages.list" "$ROOT/usr/local/share/lhpc-slim.list"
+S|effect of G build.sh:146 (WIFI_POWERSAVE_DISABLE): the conf.d dir only; test tests/build-blocks.sh runs the branch|builder/build.sh|install -d -m0755 "$ROOT/etc/NetworkManager/conf.d"
+S|effect of G build.sh:146 (WIFI_POWERSAVE_DISABLE): the drop-in; test tests/build-blocks.sh checks its wifi.powersave = 2 line|builder/build.sh|cat > "$ROOT/etc/NetworkManager/conf.d/wifi-nopowersave.conf" <<'EOF'␤# loraham-images: keep the Zero 2 W Wi-Fi AP alive under sustained load.␤# Undo: remove this file and `systemctl restart NetworkManager`.␤[connection]␤wifi.powersave = 2␤EOF
+S|test tests/build-blocks.sh: lhpc-slim staged on lite or pc-headless turns it red; disarm removes it on every variant (build.sh:246; seal.sh:301 asserts it gone)|builder/build.sh|install -m0755 "$_here/slim.sh"            "$ROOT/usr/local/sbin/lhpc-slim"
+S|effect of G build.sh:165 (desktop): the list lhpc-slim reads; test tests/build-blocks.sh checks it staged on desktop only; install -D under errexit (build.sh:9) dies only when the source list is missing|builder/build.sh|install -D -m0644 "$_here/slim-packages.list" "$ROOT/usr/local/share/lhpc-slim.list"
 S|read back by .github/workflows/build-images.yml:207-214 (logs-<variant> artifact upload)|builder/build.sh|mkdir -p "$OUT/logs-$VARIANT"
 S|read back by .github/workflows/build-images.yml:207-214 (logs artifact); path only, reviewed|builder/build.sh|cp -a "$ROOT/var/log/lhpc-provision.log" "$OUT/logs-$VARIANT/" 2>/dev/null || true
 S|read back by .github/workflows/build-images.yml:226 (composition json uploaded per variant)|builder/build.sh|cp -a "$ROOT/var/log/lhpc-composition.json" "$OUT/logs-$VARIANT/" 2>/dev/null || true
@@ -99,7 +99,7 @@ S|read back by :372 (sha256sum -c) and .github/workflows/build-images.yml (relea
 S|dies: the sidecar does not verify the image it names (the build log's assert OK line); tests/static.sh: build.sh verifies its own sidecar|builder/build.sh|( cd "$OUT" && sha256sum -c "$name.sha256" ) || die "$name.sha256 does not verify"
 S|read back by .github/workflows/build-images.yml:224 (<variant>.size uploaded); path only, reviewed|builder/build.sh|echo "$sz" > "$OUT/$VARIANT.size"
 S|read back by .github/workflows/build-images.yml:223 (uploaded) and the publish jobs :255, :385 (the image's name); test tests/tag-matrix.sh: the build uploads its image by the name it wrote to <variant>.asset|builder/build.sh|echo "$name" > "$OUT/$VARIANT.asset"
-G|OPEN: desktop skipping the slim-report check publishes silently; no test|builder/build.sh|if [ -s "$SLIM_REPORT" ]; then
+G|test tests/build-blocks.sh: a non-empty report without the final-size line, or a missing report that gets one, turns it red|builder/build.sh|if [ -s "$SLIM_REPORT" ]; then
 I|none: value use, reviewed|builder/build.sh|head_room=$(( CAP - sz ))
 S|none: value use (numbers appended to the slim report), reviewed; read by a human in slim-report-<variant>.txt|builder/build.sh|printf 'final %s: %s bytes — cap %s bytes, headroom %s bytes\n'            "$(basename "$FINAL")" "$sz" "$CAP" "$head_room"
 S|read back by .github/workflows/build-images.yml:271-274 (desktop slim report into the release)|builder/build.sh|} >> "$SLIM_REPORT"

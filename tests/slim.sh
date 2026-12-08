@@ -94,6 +94,10 @@ WF=.github/workflows/build-images.yml
 n="$(grep -xE -A1 '[[:space:]]*if \[ "\$v" = desktop \]; then' "$WF" \
      | grep -cF '[ -s "dl/logs-desktop/lhpc-slim.log" ]')" || [ $? = 1 ]
 t "2 publish steps run the desktop -s slim-report check (found $n)" [ "$n" = 2 ]
+# shellcheck disable=SC2016
+n="$(grep -xE -A2 '[[:space:]]*if \[ "\$v" = desktop \]; then' "$WF" \
+     | grep -cF '|| { echo "::error::desktop image is missing its slim report"; exit 1; }')" || [ $? = 1 ]
+t "2 publish steps stop when the desktop slim report is missing (found $n)" [ "$n" = 2 ]
 
 [ "$fails" -eq 0 ] || { echo "slim tests FAILED"; exit 1; }
 echo "slim tests passed"

@@ -1,0 +1,14 @@
+# ok lines of ci-assert.sh that Gate A2 (builder/gate-a2.sh expect_ok) requires in the assert log:
+# <variant> <firstboot|cold|both> <ok text>. Only the variant-gated checks: a PASS without them
+# would mean the check was skipped for that variant.
+lite both /healthz answers (10.42.0.1)
+desktop both /healthz answers (127.0.0.1)
+pc-headless both /healthz answers (127.0.0.1)
+pc-headless both pc P1-P7: no AP profile or rule, no desktop packages or files, console loopback-only without an AP address, no nmcli
+desktop both labwc session/greeter/user keymaps applied
+desktop both console CA trusted in the operator's NSS store
+lite cold AP profile autoconnect + 10.42.0.1 owned
+desktop both desktop composition intact (chromium, lightdm, labwc, wayvnc)
+desktop both default browser is Chromium (x-www-browser)
+desktop both every wallpaper referenced from /etc exists
+desktop both slimming purge targets recorded

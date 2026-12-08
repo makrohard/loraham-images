@@ -145,6 +145,22 @@ boot_and_read(){ # $1 mode
   detach_image      # strict: another boot of the same copy follows
   log "gate ($mode) result: $res"
   [ "$res" = "PASS" ] || die "Gate A2 ($mode) failed: $res"
+  expect_ok "$mode" "$OUT/logs-$VARIANT/assert-$mode.log"
+}
+
+# A PASS alone does not show that the variant-gated checks of ci-assert.sh ran: every ok line that
+# gate-a2-expect.txt lists for this variant and boot must be in the assert log, as a whole line.
+expect_ok(){ # $1 boot (firstboot|cold) ; $2 assert log
+  local boot="$1" alog="$2" want_v want_boot want_text missing=0
+  [ -r "$alog" ] || die "Gate A2 ($boot): no assert log at $alog"
+  while read -r want_v want_boot want_text; do
+    case "$want_v" in ''|'#'*) continue ;; esac
+    [ "$want_v" = "$VARIANT" ] || continue
+    [ "$want_boot" = both ] || [ "$want_boot" = "$boot" ] || continue
+    grep -qxF "  ok: $want_text" "$alog" || { log "Gate A2 ($boot): missing ok line: $want_text"; missing=1; }
+  done < "$_here/gate-a2-expect.txt"
+  [ "$missing" = 0 ] || die "Gate A2 ($boot): the assert log lacks expected ok lines (above)"
+  log "Gate A2 ($boot): every expected ok line is in the assert log"
 }
 
 boot_and_read firstboot

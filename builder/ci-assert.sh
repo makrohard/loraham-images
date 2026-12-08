@@ -121,7 +121,7 @@ if [ "${VARIANT:-lite}" = "lite" ]; then ADDR="10.42.0.1"; else ADDR="127.0.0.1"
 HZ="https://$ADDR:$PORT/healthz"
 for _ in $(seq 1 30); do curl -fsSk --max-time 5 "$HZ" | grep -q '"status"' && break; sleep 2; done
 curl -fsSk --max-time 5 "$HZ" | grep -q '"status"' || fail "/healthz did not answer at $HZ"
-ok "/healthz answers"
+ok "/healthz answers ($ADDR)"
 curl -fsSk --max-time 5 "https://$ADDR:$PORT/" | grep -qiE '<html|lhpc|console' || fail "web GUI did not load at $ADDR"
 ok "web GUI loads"
 

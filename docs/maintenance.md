@@ -27,7 +27,8 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   and can be inspected, no Wi-Fi panel polkit rule, no desktop-only packages or files (a path or
   package it cannot check fails too), no AP address in the console certificate, the console on
   loopback only; on a desktop image also: the desktop composition (chromium, chromium-common, lightdm, labwc,
-  wayvnc) and Chromium as the default browser (`x-www-browser`)
+  wayvnc) and Chromium as the default browser (`x-www-browser`); every `ok` line that
+  `builder/gate-a2-expect.txt` lists for the variant and boot must be in the assert log
 - pc boot test (`builder/pc/boot-test.sh`, pc-headless only, after Gate A2; a pc build refuses to start
   without a writable `/dev/kvm`): a sparse copy of the final raw image boots under KVM with OVMF (UEFI),
   with `lhpc-config.txt` (hostname + a random password) on its ESP and the copy grown by 2 GiB with the

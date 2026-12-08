@@ -154,7 +154,7 @@ S|none: the summary line to stdout (the provision log), reviewed|builder/check-c
 I|report = the composition json (variant, rows, problems); written to REPORT, copied to the logs artifact by provision.sh:288-289|builder/check-composition.py|report = {"variant": variant, "expected_lhpc_commit": expected_lhpc, "components": rows, "problems": bad}
 S|read back by .github/workflows/build-images.yml:226 (composition json uploaded per variant); provision.sh:292 dies on rc 1|builder/check-composition.py|json.dump(report, fh, indent=2, sort_keys=True)
 I|main's verdict: 1 on any problem; read back by builder/provision.sh:292 (dies)|builder/check-composition.py|return 1 if bad else 0
-G|OPEN: a pc image skipping P1-P7 passes silently; Pi entering fails|builder/ci-assert.sh|if [ "${PLATFORM:-pi}" = pc ]; then
+G|Gate A2 expect_ok (builder/gate-a2-expect.txt) needs the pc P1-P7 ok line in a pc-headless log, so skipping the block fails the build; Pi entering fails|builder/ci-assert.sh|if [ "${PLATFORM:-pi}" = pc ]; then
 G|dies: pc path present or not inspectable (P1 P3 P6)|builder/ci-assert.sh|if [ ! -d "${p:-/}" ] || [ -x "${p:-/}" ]; then echo absent; else echo unknown; fi; }
 G|dies: pc file present or not inspectable (P1 P3)|builder/ci-assert.sh|need_absent(){ case $(path_state "$2") in absent) ;; present) row_bad "$1" "$3 present" ;;
 G|dies: pc desktop-only package installed or not queryable (P2)|builder/ci-assert.sh|case $rc in
@@ -169,11 +169,11 @@ G|dies: pc NetworkManager profile directory has an entry or cannot be inspected 
 G|dies: pc NetworkManager profile directory has an entry or cannot be inspected (P6)|builder/ci-assert.sh|elif [ -n "$names" ]; then row_bad P6 "NetworkManager profile dir entries in $d: ${names//$'\n'/ }"; fi ;;
 G|dies: pc no console certificate read (P4)|builder/ci-assert.sh|[ -n "$san" ] || row_bad P4 "no console certificate read on 127.0.0.1:$PORT"
 G|dies: pc nothing listens on the console port (P5)|builder/ci-assert.sh|[ -n "$listen" ] || row_bad P5 "nothing listens on :$PORT"
-G|OPEN: lite probing 127.0.0.1 instead of the AP address is not shown to fail|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then ADDR="10.42.0.1"; else ADDR="127.0.0.1"; fi
+G|Gate A2 expect_ok (builder/gate-a2-expect.txt) needs "/healthz answers (<address>)" with 10.42.0.1 on lite and 127.0.0.1 on desktop and pc-headless|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then ADDR="10.42.0.1"; else ADDR="127.0.0.1"; fi
 G|dies: sshd listen state disagreeing with SSH_ENABLE fails either side|builder/ci-assert.sh|if [ "${SSH_ENABLE:-off}" = "on" ]; then
-G|OPEN: desktop skipping the labwc/CA block passes silently; lite entering fails|builder/ci-assert.sh|if [ "${VARIANT:-}" = desktop ]; then
-G|OPEN: lite skipping the cold-boot AP check passes silently; desktop entering fails|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then
-G|OPEN: desktop skipping the composition/wallpaper block passes silently|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "desktop" ]; then
+G|Gate A2 expect_ok (builder/gate-a2-expect.txt) needs the keymap and CA ok lines in a desktop log, so skipping the block fails; lite entering fails|builder/ci-assert.sh|if [ "${VARIANT:-}" = desktop ]; then
+G|Gate A2 expect_ok (builder/gate-a2-expect.txt) needs the AP ok line in a lite cold log, so skipping it fails; desktop entering fails|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then
+G|Gate A2 expect_ok (builder/gate-a2-expect.txt) needs the composition, browser, wallpaper and slim ok lines in a desktop log, so skipping the block fails|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "desktop" ]; then
 G|none: value use, reviewed|builder/ci-assert.sh|if [ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ]; then
 I|none: the installed lhpc path as a computed command word, no variant decision|builder/ci-assert.sh|as_op "$LHPC" status > /tmp/st.txt 2>&1 || true
 I|none: the installed lhpc path as a computed command word, no variant decision|builder/ci-assert.sh|out="$(as_op "$LHPC" stack start daemon --yes 2>&1 || true)"
@@ -261,6 +261,7 @@ I|checks no failed unit beyond the noise list; fail() writes FAIL to RESULT, rea
 S|read back by builder/gate-a2.sh:139-145 (PASS in RESULT = the gate passes)|builder/ci-assert.sh|echo "PASS"; echo "PASS" > "$RESULT"
 I|an assertion: the or-branch fail writes FAIL to the gate result and gate-a2.sh:146 dies when the web session key is missing or wrong|builder/ci-assert.sh|[ -s "$SESSION_KEY" ] && [ "$(stat -c %s "$SESSION_KEY")" -ge 48 ]   && [ "$(stat -c %a "$SESSION_KEY")" = 600 ] && [ "$(stat -c %U "$SESSION_KEY")" = "$OP" ]   || fail "web session key missing after first boot (or not 0600 / >= 48 bytes / owned by $OP): $SESSION_KEY"
 I|an assertion: the or-branch fail writes FAIL to the gate result and gate-a2.sh:146 dies when Chromium is not the default browser (desktop)|builder/ci-assert.sh|[ "$(update-alternatives --query x-www-browser 2>/dev/null | sed -n 's/^Value: //p')" = /usr/bin/chromium ]     || fail "Desktop: the default browser (x-www-browser) is not Chromium"
+L|expect data of Gate A2 (builder/gate-a2.sh expect_ok): a pc-headless line; desktop is only a word of its ok text; test tests/gate-a2-expect.sh requires it in a pc-headless log|builder/gate-a2-expect.txt|pc-headless both pc P1-P7: no AP profile or rule, no desktop packages or files, console loopback-only without an AP address, no nmcli
 X|dies: SEALED/VARIANT :? usage|builder/gate-a2.sh|SEALED="${1:?sealed image}"; VARIANT="${2:?variant}"
 S|none: path only (WORK and the logs-<variant> dir), reviewed|builder/gate-a2.sh|mkdir -p "$WORK" "$OUT/logs-$VARIANT"
 S|none: value use (require_free budget from the sealed size), reviewed; dies early if the disk is short|builder/gate-a2.sh|require_free "$(dirname "$COPY")" $(( sealed_bytes + 2 * 1024*1024*1024 ))
@@ -271,6 +272,13 @@ S|test tests/platform.sh: platform_load ROOT_PART per platform (pi 2, pc 1); the
 S|test tests/platform.sh: platform_load ROOT_PART per platform (pi 2, pc 1); the throwaway copy only|builder/gate-a2.sh|attach_loop "$COPY"; fsck_checked "${LOOPDEV}p${ROOT_PART}"; resize2fs "${LOOPDEV}p${ROOT_PART}"; detach_image
 S|read back by .github/workflows/build-images.yml:207-214 (logs-<variant> artifact); path only, reviewed|builder/gate-a2.sh|cp -a "$ROOT/var/log/lhpc-firstboot.log" "$OUT/logs-$VARIANT/firstboot-$mode.log" 2>/dev/null || true
 S|read back by .github/workflows/build-images.yml:207-214 (logs-<variant> artifact); path only, reviewed|builder/gate-a2.sh|cp -a "$ROOT/var/log/lhpc-ci-assert.log" "$OUT/logs-$VARIANT/assert-$mode.log" 2>/dev/null || true
+G|test tests/gate-a2-expect.sh: a missing assert log fails|builder/gate-a2.sh|[ -r "$alog" ] || die "Gate A2 ($boot): no assert log at $alog"
+I|expect_ok reads gate-a2-expect.txt line by line (variant boot text); test tests/gate-a2-expect.sh runs it on the real file|builder/gate-a2.sh|while read -r want_v want_boot want_text; do
+I|skips an empty or comment line of that file, no variant value|builder/gate-a2.sh|case "$want_v" in ''|'#'*) continue ;; esac
+I|test tests/gate-a2-expect.sh: keeps only this variant's lines; a lite log checked as desktop fails|builder/gate-a2.sh|[ "$want_v" = "$VARIANT" ] || continue
+I|test tests/gate-a2-expect.sh: keeps only this boot's lines (or both); the lite cold-only line is not asked at first boot|builder/gate-a2.sh|[ "$want_boot" = both ] || [ "$want_boot" = "$boot" ] || continue
+G|test tests/gate-a2-expect.sh: each expected line left out of the log is refused by name|builder/gate-a2.sh|grep -qxF "  ok: $want_text" "$alog" || { log "Gate A2 ($boot): missing ok line: $want_text"; missing=1; }
+G|test tests/gate-a2-expect.sh: a log missing any expected line fails the gate|builder/gate-a2.sh|[ "$missing" = 0 ] || die "Gate A2 ($boot): the assert log lacks expected ok lines (above)"
 X|test tests/platform.sh: platform_load values per PLATFORM env and argument|builder/lib.sh|local p="${1:-${PLATFORM:-pi}}"
 G|test tests/platform.sh: platform_load values per platform, unknown dies|builder/lib.sh|case "$p" in
 G|test tests/platform.sh: platform_load pi values (want_pi)|builder/lib.sh|pi) ARCH=arm64 UNAME_M=aarch64 ROOT_PART=2 BOOT_PART=1 BOOT_DIR=/boot/firmware BOOT_FILE=cmdline.txt CAP=2147483648 PTABLE=mbr ;;

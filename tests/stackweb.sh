@@ -40,6 +40,7 @@ for c in "lite|--mode lan --cidr 10.42.0.0/24 --access-mode no-auth" "desktop|--
 done
 echo "== firstboot: a refused stack proxy stops first boot =="
 for PROXY_MODE in ap local; do
+  # shellcheck disable=SC2317  # lhpc is called by step_stackweb
   out="$(lhpc(){ return 1; }; PROXY_STACKS=meshcom@r1 step_stackweb)" && rc=0 || rc=$?
   { [ "$rc" = 1 ] && grep -qxF '  fail: webserver proxy meshcom@r1 failed' <<<"$out"; } \
     || { echo "  PROXY_MODE=$PROXY_MODE: a refused proxy did not stop first boot (rc $rc): $out"; exit 1; }

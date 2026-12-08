@@ -128,7 +128,8 @@ boot_and_read(){ # $1 mode
   # image; raspios is MBR). Keep it mounted so we read the result and logs directly afterwards.
   mount_copy
   printf '%s\n' "$mode" > "$ROOT/etc/lhpc-gate-mode"
-  rm -f "$ROOT/var/lib/lhpc/gate-a2.result"
+  # ci-assert.sh appends to its log: clear it so assert-$mode.log holds only this boot's run
+  rm -f "$ROOT/var/lib/lhpc/gate-a2.result" "$ROOT/var/log/lhpc-ci-assert.log"
   group_begin "Gate A2: boot ($mode) under --private-network"
   set +e
   # --capability=all: same reason as the provisioning boot in build.sh — the guest runs a full

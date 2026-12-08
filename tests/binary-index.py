@@ -217,6 +217,7 @@ targets_case("the repo's Pi pair is aarch64", "lite desktop", None, [PI])
 targets_case("the repo's PC image is amd64", "pc-headless", None, [PC])
 targets_case("a Pi and a PC variant name both types", "lite pc-headless", None, [PI, PC])
 targets_case("no PLATFORM line is pi", "x", {"x": "A=1\n"}, [PI])
+targets_case("an empty PLATFORM is pi", "x", {"x": "PLATFORM=\n"}, [PI])
 targets_case("the last PLATFORM line counts", "x", {"x": "PLATFORM=pi\nPLATFORM=pc\n"}, [PC])
 targets_case("a PLATFORM with no target is refused", "x", {"x": "PLATFORM=riscv\n"},
              "sets PLATFORM='riscv', which has no binary target")

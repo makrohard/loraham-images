@@ -504,7 +504,7 @@ I|bytes_of_pkgs: k = a package's Installed-Size; summed for the report, no decis
 I|bytes_of_pkgs: t = the running sum for the report, no decision|builder/slim.sh|t=$((t + ${k:-0}))
 S|none: value use (the package bytes for the report), reviewed|builder/slim.sh|printf '%d' $((t * 1024))
 I|slim's non-desktop end (exit 0, nothing slimmed) after G slim.sh:74 (test tests/slim.sh: a lite run changes nothing); provision.sh dies on nonzero only|builder/slim.sh|exit 0
-I|test tests/slim.sh: desktop without a list exits 0 with the "no slim list" log line (the report stays non-empty for publish's -s check); build.sh:161 installs the list on desktop under errexit|builder/slim.sh|[ -r "$LIST" ] || { say "no slim list at $LIST — nothing to do"; exit 0; }
+I|test tests/slim.sh: desktop without a list exits 0 with the "no slim list" log line (the report stays non-empty for publish's -s check); build.sh:167 installs the list on desktop under errexit|builder/slim.sh|[ -r "$LIST" ] || { say "no slim list at $LIST — nothing to do"; exit 0; }
 S|none: the slim report header to stdout + the slim log, reviewed|builder/slim.sh|printf '%-46s %-9s %s\n' "entry" "status" "detail" | tee -a "$LOG"
 I|slim desktop body (after G slim.sh:74, test tests/slim.sh runs it): reads the slim list line by line (variant action targets)|builder/slim.sh|while read -r variant action targets; do
 I|none: value use, reviewed|builder/slim.sh|case "$variant" in ''|'#'*) continue ;; esac

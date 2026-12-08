@@ -212,6 +212,7 @@ echo "  ok"
 bash tests/resume.sh || exit 1
 
 bash tests/recovery-ap.sh || exit 1
+bash tests/recovery.sh || exit 1
 
 bash tests/stackweb.sh || exit 1
 

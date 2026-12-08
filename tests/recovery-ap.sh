@@ -17,6 +17,7 @@ SRC=overlay/usr/local/sbin/lhpc-recovery-ap
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 fails=0
 expect(){ case "$3" in *"$2"*) echo "  ok: $1";; *) echo "  FAIL: $1 — want '$2' in '$3'"; fails=1;; esac; }
+same(){ if [ "$2" = "$3" ]; then echo "  ok: $1"; else echo "  FAIL: $1 — want '$2', got '$3'"; fails=1; fi; }
 refute(){ case "$3" in *"$2"*) echo "  FAIL: $1 — '$2' should be absent from '$3'"; fails=1;; *) echo "  ok: $1";; esac; }
 
 # Fixed sandbox path: run() executes inside $( ), a subshell, so anything it assigned
@@ -67,7 +68,7 @@ echo "== recovery AP: persisted-profile handling =="
 #    REPAIRED, not trusted. Trusting it meant activating an unusable profile forever.
 out="$(run "lhpc-recovery-ap")"
 expect "leftover recovery profile is recreated and activated" "recovery AP up:"  "$out"
-expect "store holds exactly the recovery profile"             "lhpc-recovery-ap" "$(store)"
+same   "store holds exactly the recovery profile, configured"   "lhpc-recovery-ap:ok " "$(store)"
 
 # 2. A stale lhpc-ap (firstboot created it, then failed before it worked) must NOT suppress the
 #    fallback — existence is not evidence the real AP is usable, and firstboot replaces ours anyway.

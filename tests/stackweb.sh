@@ -38,6 +38,13 @@ for c in "lite|--mode lan --cidr 10.42.0.0/24 --access-mode no-auth" "desktop|--
   [ "$v" = lite ] || [[ "$calls" != *no-auth* ]] || { echo "  $v: a no-auth proxy off the AP image"; exit 1; }
   echo "  ok: $v proxies meshcom@r1 with $want"
 done
+echo "== firstboot: a refused stack proxy stops first boot =="
+for PROXY_MODE in ap local; do
+  out="$(lhpc(){ return 1; }; PROXY_STACKS=meshcom@r1 step_stackweb)" && rc=0 || rc=$?
+  { [ "$rc" = 1 ] && grep -qxF '  fail: webserver proxy meshcom@r1 failed' <<<"$out"; } \
+    || { echo "  PROXY_MODE=$PROXY_MODE: a refused proxy did not stop first boot (rc $rc): $out"; exit 1; }
+  echo "  ok: PROXY_MODE=$PROXY_MODE: a refused proxy stops first boot"
+done
 echo "== docs: 0.14.0 commands name the instance (<stack>@<rid>) =="
 # A bare stack in `lhpc stack start|stop`, `lhpc webserver proxy` is refused by LHPC 0.14.0.
 bad="$(grep -nE 'lhpc (stack (start|stop)|webserver proxy) (meshcom|meshtastic|meshcore|graywolf|reticulum)( |$|`)' \

@@ -2,7 +2,8 @@
 
 Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](docs/maintenance.md).
 
-## Unreleased
+## v0.15.3
+- Rebuild on `loraham-pi-control` **v0.15.3** (`147c47a`); see that repo's changelog.
 
 - **Breaking:** images are named `lhpc-pi-headless-<version>.img.xz`, `lhpc-pi-desktop-…` and `lhpc-pc-headless-…`
   (+ `.sha256`); scripts using the old `loraham-lhpc-*` names take the new ones or link the latest release page.

@@ -569,7 +569,7 @@ G|OPEN: step_expose lite+ap gate run by no test; pc held only by ci-assert P5|ov
 G|test tests/stackweb.sh: configured page proxied per variant PROXY_MODE|overlay/usr/local/sbin/lhpc-firstboot|case "$PROXY_MODE" in
 G|test tests/stackweb.sh: lite (ap) proxies --mode lan no-auth|overlay/usr/local/sbin/lhpc-firstboot|ap)
 G|test tests/stackweb.sh: desktop, pc-headless (local) proxy --mode local|overlay/usr/local/sbin/lhpc-firstboot|local)
-G|dies: firewall configure failure fails firstboot|overlay/usr/local/sbin/lhpc-firstboot|lhpc firewall --mode secure-default "${ap_args[@]}" --ssh-ports 22 --allow-endpoints ""     || fail "firewall configure failed"
+G|dies: firewall configure failure fails firstboot|overlay/usr/local/sbin/lhpc-firstboot|lhpc firewall --mode secure-default "${ap_args[@]}" --allow-endpoints ""     || fail "firewall configure failed"
 G|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|case "${PROXY_MODE:-none}" in
 G|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|ap)    say "firewall applied (secure-default; SSH global; stack UIs via proxy on the AP only)" ;;
 G|none: value use, reviewed|overlay/usr/local/sbin/lhpc-firstboot|local) say "firewall applied (secure-default; SSH global; stack UIs via loopback proxies only)" ;;

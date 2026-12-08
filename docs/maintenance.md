@@ -66,8 +66,9 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   config key or value, and every value or effect that depends on one (given to a program outside
   the scan, written to a file, a pipe or a child environment, or run only in a branch or after an
   early success exit that depends on one), being a reviewed row naming its holder, or `OPEN` for a
-  known gap (`tests/variant-gates.py` against `tests/data/variant-gates.txt`; a statement the scan
-  does not follow there fails the scan unless its statement is a reviewed row; the script's own diagnostic log,
+  known gap, their number fixed so that a new gap fails the check (`tests/variant-gates.py` against
+  `tests/data/variant-gates.txt`; a statement the scan does not follow there fails the scan unless its
+  statement is a reviewed row; the script's own diagnostic log,
   `exec > >(tee -a FILE)` (with or without `2>&1`), is not followed (no line reads it back for a decision); any
   other `exec` that redirects output to a file or a pipe, and a line whose output is taken that runs files it does
   not name, stop the scan)

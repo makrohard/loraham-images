@@ -115,6 +115,7 @@ script uses one today; a script that needs one is a review question, not scan co
 tests/data/variant-gates.txt: one row per line `KIND|holder|file|text` (R4; the holder = the check or
 review that holds the branch). A new, changed or removed row turns this red until the list follows, after a review.
 Equal rows name their own holders, or one holder starting with `each: `; a copied holder turns this red too.
+The number of `OPEN:` holders (known gaps) must be OPEN_ROWS; a new gap turns this red.
 --print writes `KIND|file:line|text` (P rows included); --self-test runs tests/data/variant-gates-mutants.txt.
 EXIT: 0 = the tree matches the list, 1 = it does not, 2 = a stop or a parse failure.
 """
@@ -141,6 +142,7 @@ HERE = pathlib.Path(__file__).resolve().parents[1]
 SCAN = ("builder", "overlay", ".github/workflows")
 LIST = "tests/data/variant-gates.txt"
 MUTANTS = "tests/data/variant-gates-mutants.txt"
+OPEN_ROWS = 16  # rows whose holder starts with `OPEN:` (known gaps); a closed gap lowers it, a new gap fails
 ARM_SETS = re.compile(r"^\s*([\w|-]+)\)\s+((?:[A-Z_][A-Z0-9_]*=\S+\s+)+);;")
 IDENT = re.compile(r"[A-Za-z_]\w*\Z")
 KEYTOK = re.compile(r"(?<![\w$])[A-Z_][A-Z0-9_]*(?!\w)")
@@ -2254,9 +2256,14 @@ def check(root, quiet=False):
     tree = Counter((k, rel, t) for k, rel, _, t in rows if k != "P")
     listed = Counter((k, rel, t) for k, _, rel, t in data)
     copied = sorted(r for r, n in Counter(data).items() if n > 1 and not r[1].startswith("each: "))
-    if tree == listed and not copied:
+    gaps = [r for r in data if r[1].removeprefix("each: ").startswith("OPEN:")]
+    if tree == listed and not copied and len(gaps) == OPEN_ROWS:
         say(f"  ok: {sum(tree.values())} rows, each reviewed")
         return 0
+    if len(gaps) != OPEN_ROWS:
+        say(f"  FAIL: {len(gaps)} rows are OPEN, OPEN_ROWS is {OPEN_ROWS} (hold a new gap; lower OPEN_ROWS for a closed one):")
+        for k, h, rel, t in gaps:
+            say(f"    = {k}|{h}|{rel}|{t}")
     if copied:
         say("  FAIL: equal rows share one holder (give each its own, or start it with `each: ` if true for every one):")
         for k, h, rel, t in copied:

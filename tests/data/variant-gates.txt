@@ -71,11 +71,11 @@ S|none: value use, reviewed|builder/build.sh|log "final compressed size: $sz byt
 S|none: value use (GROW_MB sizes the build-time growth; :? dies if unset), reviewed|builder/build.sh|truncate -s "+${GROW_MB}M" "$IMG"
 S|test tests/platform.sh: platform_load ROOT_PART per platform (pi 2, pc 1)|builder/build.sh|resize2fs "${LOOPDEV}p${ROOT_PART}"
 I|none: value use, reviewed|builder/build.sh|gsz="$(blockdev --getsize64 "${LOOPDEV}p${ROOT_PART}")"
-S|read back by builder/lib.sh:262 (seal cloud_init_off dies if missing); effect of G build.sh:79 (pc)|builder/build.sh|mkdir -p "$ROOT/etc/cloud" && : > "$ROOT/etc/cloud/cloud-init.disabled"
-S|read back by builder/lib.sh:284-286 (seal net_default_on: file, mode 0600, dhcp4); effect of G build.sh:79 (pc)|builder/build.sh|install -D -m 0600 "$_here/pc/90-lhpc-default.yaml" "$ROOT/etc/netplan/90-lhpc-default.yaml"
-S|read back by builder/lib.sh:300 (seal wait_online_ok pi/pc); effect of G build.sh:79 (pc)|builder/build.sh|install -D -m 0644 "$_here/pc/wait-online-any.conf"     "$ROOT/etc/systemd/system/systemd-networkd-wait-online.service.d/lhpc-any.conf"
-S|read back by builder/ci-assert.sh:85 (P3 pc: mdview absent); effect of G build.sh:110 (desktop)|builder/build.sh|install -D -m0755 -o root -g root "$_repo/assets/desktop/mdview" "$ROOT/usr/local/bin/mdview"
-S|read back by builder/ci-assert.sh:85 (P3 pc: mdview.desktop absent); effect of G build.sh:110 (desktop)|builder/build.sh|install -D -m0644 -o root -g root "$_repo/assets/desktop/mdview.desktop"           "$ROOT/usr/share/applications/mdview.desktop"
+S|read back by builder/lib.sh:262 (seal cloud_init_off dies if missing); effect of G build.sh:84 (pc)|builder/build.sh|mkdir -p "$ROOT/etc/cloud" && : > "$ROOT/etc/cloud/cloud-init.disabled"
+S|read back by builder/lib.sh:284-286 (seal net_default_on: file, mode 0600, dhcp4); effect of G build.sh:84 (pc)|builder/build.sh|install -D -m 0600 "$_here/pc/90-lhpc-default.yaml" "$ROOT/etc/netplan/90-lhpc-default.yaml"
+S|read back by builder/lib.sh:300 (seal wait_online_ok pi/pc); effect of G build.sh:84 (pc)|builder/build.sh|install -D -m 0644 "$_here/pc/wait-online-any.conf"     "$ROOT/etc/systemd/system/systemd-networkd-wait-online.service.d/lhpc-any.conf"
+S|read back by builder/ci-assert.sh:85 (P3 pc: mdview absent); effect of G build.sh:116 (desktop)|builder/build.sh|install -D -m0755 -o root -g root "$_repo/assets/desktop/mdview" "$ROOT/usr/local/bin/mdview"
+S|read back by builder/ci-assert.sh:85 (P3 pc: mdview.desktop absent); effect of G build.sh:116 (desktop)|builder/build.sh|install -D -m0644 -o root -g root "$_repo/assets/desktop/mdview.desktop"           "$ROOT/usr/share/applications/mdview.desktop"
 G|the build dies; test tests/static.sh: every variant has its own first-steps text, no Lite fallback|builder/build.sh|[ -f "$_doc" ] || die "no docs/first-steps.$VARIANT.src.md: every variant has its own first-steps text"
 S|none: path only (BOOT_DIR from platform_load), reviewed; the text is the human's README, no reader in tree|builder/build.sh|render_doc > "$ROOT$BOOT_DIR/README.txt"
 S|none: path only, reviewed; the MOTD text is read by a human, no reader in tree|builder/build.sh|render_doc > "$ROOT/etc/motd"
@@ -88,7 +88,7 @@ S|read back by .github/workflows/build-images.yml:207-214 (logs artifact); path 
 S|read back by .github/workflows/build-images.yml:226 (composition json uploaded per variant)|builder/build.sh|cp -a "$ROOT/var/log/lhpc-composition.json" "$OUT/logs-$VARIANT/" 2>/dev/null || true
 S|read back by .github/workflows/build-images.yml:266-267 (packages/components logs into the release)|builder/build.sh|cp -a "$ROOT/var/log/"*.log "$OUT/logs-$VARIANT/" 2>/dev/null || true
 S|read back by .github/workflows/build-images.yml:225 + :265 (provenance-<variant>.json, publish checks lhpc_commit)|builder/build.sh|cp -a "$ROOT/etc/lhpc-image.json" "$OUT/logs-$VARIANT/" 2>/dev/null || true
-S|effect of G build.sh:296 (pi): read back by builder/lib.sh:294-299 (seal wait_online_ok: pi masked, pc unmasked)|builder/build.sh|ln -sf /dev/null "$ROOT/etc/systemd/system/systemd-networkd-wait-online.service"
+S|effect of G build.sh:302 (pi): read back by builder/lib.sh:294-299 (seal wait_online_ok: pi masked, pc unmasked)|builder/build.sh|ln -sf /dev/null "$ROOT/etc/systemd/system/systemd-networkd-wait-online.service"
 S|none: path only (IMG), reviewed; shrink.sh's own rows hold its platform branches|builder/build.sh|"$_here/shrink.sh" "$IMG"
 S|none: value use, reviewed; gate-a2.sh is scanned, its rows hold the per-variant boot (VARIANT :? there)|builder/build.sh|"$_here/gate-a2.sh" "$IMG" "$VARIANT"
 I|ver = the controller version in this image's own provenance; the build dies without one, and a bad value dies at :366 (test tests/image-names.py: version 'unknown' is refused)|builder/build.sh|ver="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["lhpc_version"])' "$OUT/logs-$VARIANT/lhpc-image.json")"   || die "no lhpc_version in $OUT/logs-$VARIANT/lhpc-image.json"

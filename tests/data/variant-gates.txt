@@ -375,7 +375,7 @@ I|test tests/platform.sh: pc_binaries_held pc dies on source/missing, pi not che
 I|pc_binaries_held: line = the component report row of a pc binary; read by :344-345; test tests/platform.sh: pc_binaries_held|builder/lib.sh|line="$({ awk -v id="$id" '$1 == id' "$log" || true; } | head -1)"
 G|test tests/platform.sh: pc_binaries_held pc dies on missing|builder/lib.sh|[ -n "$line" ] || die "pc: $id is missing from $log"
 G|test tests/platform.sh: pc_binaries_held pc dies on source build (built_from + pin fields)|builder/lib.sh|[[ "$line " =~ \ built_from=[0-9a-f]{12}\  && "$line " =~ \ pin=[^\ ]+\  ]]       || die "pc: $id is not installed from a prebuilt binary: $line"
-I|assert_guest_arch: arch = the guest's dpkg architecture; read by G lib.sh:361 (dies unless ARCH)|builder/lib.sh|arch="$(chroot "$root" dpkg --print-architecture 2>/dev/null || true)"
+I|assert_guest_arch: arch = the guest's dpkg architecture; read by G lib.sh:390 (dies unless ARCH)|builder/lib.sh|arch="$(chroot "$root" dpkg --print-architecture 2>/dev/null || true)"
 S|read back by builder/lib.sh:224 (dies when secrets.toml is still there)|builder/lib.sh|rm -f "$t"
 G|dies: builder/lib.sh:225 when config/secrets/ is left non-empty|builder/lib.sh|[ -d "$d" ] && find "$d" -mindepth 1 -delete
 G|dies: the or-branch die when secrets.toml is still present|builder/lib.sh|[ ! -e "$t" ] || die "seal failed: device secrets still present: $t"

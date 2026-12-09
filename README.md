@@ -38,7 +38,7 @@ daemon they share. The applications fall into two families, and the difference m
 
 ## Install
 
-- **Raspberry Pi** (Lite or Desktop): [Raspberry Pi image](docs/install-pi-image.md)
+- **Raspberry Pi** (headless or Desktop): [Raspberry Pi image](docs/install-pi-image.md)
 - **PC or virtual machine** (x86-64, headless): [PC image](docs/install-pc-image.md)
 
 ## Licenses & attribution

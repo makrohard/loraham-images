@@ -10,7 +10,7 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
 - headless variants (lite, pc-headless): GUI package count == 0 in the sealed rootfs
 - `auto-install` reported no failed/blocked stack (GUI/optional skips allowed)
 - provisioning marker `/var/lib/lhpc/.provisioned` + `/etc/lhpc-image.json` populated
-- **AP DHCP/NAT deps present** (`dnsmasq-base` + nftables/iptables) — else Lite hands out no address
+- **AP DHCP/NAT deps present** (`dnsmasq-base` + nftables/iptables) — else the headless Pi image hands out no address
 - seal: no private-key PEM block anywhere, and every key-named file (`*.key`, `id_*`, `.p12`, …) still
   carries the bytes its package shipped (dpkg's checksums); no pip cache; fio, rpcbind and saned not enabled, wayvnc
   on loopback; Debian's `nftables.service` not enabled; LHPC PKI/device secrets (`config/secrets/` contents,
@@ -100,7 +100,7 @@ image whose version is not the tag's.
 
 The Desktop image is slimmed at build time so it keeps room under that cap: optional applications
 are purged (`builder/slim-packages.list`) and unused message catalogues, Chromium UI translations
-and wallpapers are removed (`builder/slim.sh`, Desktop only — Lite is untouched). Both files are
+and wallpapers are removed (`builder/slim.sh`, Desktop only — headless images are untouched). Both files are
 staged into the guest for the build and deleted again at disarm: **nothing of it ships**, no dpkg
 rule and no apt pin, so a deployed box keeps normal upgrade behaviour and may legitimately regain
 some of it on a later `apt full-upgrade`.
@@ -168,7 +168,7 @@ had already succeeded. `.firstboot-done` is written before the finalizing marker
 power loss after that point is harmless. Each transition is `sync`ed — the transaction spans
 the FAT boot config and the ext4 markers, and unsynced writes can persist out of order in
 either direction — and the redaction is verified by reading the file back rather than
-trusting `sed`'s exit status. On Lite the finalizer also hands the radio back (delete
+trusting `sed`'s exit status. On the headless Pi image the finalizer also hands the radio back (delete
 `lhpc-recovery-ap`, activate `lhpc-ap`) before declaring completion, because
 `lhpc-recovery-ap` runs first and only stands down when `.firstboot-done` already exists.
 
@@ -177,7 +177,7 @@ recipe is a trap. `lhpc-firstboot.service` disables itself on success and carrie
 `ConditionPathExists=!/var/lib/lhpc/.firstboot-done`, so deleting state files alone does nothing.
 If you force it anyway: completion has already rewritten `PASSWORD=`/`AP_PSK=` in
 `lhpc-config.txt` to `REDACTED` (the parser now refuses that value rather than setting your
-password to the literal word); Lite recreates its AP unconditionally, resetting an operator key
+password to the literal word); the headless Pi image recreates its AP unconditionally, resetting an operator key
 set later with `nmcli`; and a missing `device_pki.done` reissues both CAs, invalidating every
 client certificate already in a browser. Change settings on a live box with the ordinary tools —
 `lhpc config`, `lhpc webserver …`, `passwd`, `nmcli` — not by replaying first boot.
@@ -238,7 +238,7 @@ are installed explicitly root-owned, so they were never affected.
 
 ## Routine release
 - Re-run the workflow (dispatch or tag `v*`); artifacts + logs upload. A HAND-MADE `v*` tag
-  publishes per variant **independently** (Lite can release while Desktop is still red/oversized).
+  publishes per variant **independently** (the headless image can release while Desktop is still red/oversized).
 - **An automated release is all or nothing.** A tag whose annotation starts with `auto-release:`
   must also carry a `lhpc-commit: <40 hex>` line — the controller release it stands for — or the
   run fails at `precheck` rather than falling back to hand-made behaviour. The build then refuses
@@ -284,7 +284,7 @@ are installed explicitly root-owned, so they were never affected.
   list by hand, since the release bot checks the versioned names only.
 - **Composition is checked inside the image**, not inferred here: `builder/check-composition.py`
   runs against the lhpc the image installed and asks LHPC's own code both questions — which
-  components may legitimately be absent (`gui_unavailable_components`, so a Lite image may lack
+  components may legitimately be absent (`gui_unavailable_components`, so a headless image may lack
   Sideband and the Voice GTK variant and nothing else) and whether each installed component
   really is its pinned commit (the source-registry and binary-receipt verifiers). The readable
   `components-*.txt` stays as evidence beside it; it is not the check.
@@ -342,7 +342,7 @@ are installed explicitly root-owned, so they were never affected.
 - **The Pi pair only.** A refresh builds controller `main` with no release gate verdict, so it
   never carries a PC image; the install pages send PC users to the newest release that lists one.
 - **Both variants or none.** The dated release can become GitHub's `latest`, and the install pages
-  send people to `/releases/latest`, so a Lite-only refresh would advertise a Desktop image that is not
+  send people to `/releases/latest`, so a headless-only refresh would advertise a Desktop image that is not
   there — and its signature would differ from the previous two-image one purely because Desktop
   was missing, i.e. a failed build would read as "something changed". `publish-tag` keeps its
   per-variant independence for hand-made tags; the refresh does not get it.

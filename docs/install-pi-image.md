@@ -16,8 +16,8 @@
     - [7.2 · Expose — the stack UIs, then the console](#72--expose--the-stack-uis-then-the-console)
     - [7.3 · Activate — on the box, over SSH](#73--activate--on-the-box-over-ssh)
   - [8 · Change the two shipped defaults](#8--change-the-two-shipped-defaults)
-  - [9 · Reconnect (Lite)](#9--reconnect-lite)
-  - [10 · Join your home Wi-Fi (Lite)](#10--join-your-home-wi-fi-lite)
+  - [9 · Reconnect (headless)](#9--reconnect-headless)
+  - [10 · Join your home Wi-Fi (headless)](#10--join-your-home-wi-fi-headless)
   - [11 · Update](#11--update)
   - [12 · On the air](#12--on-the-air)
 - [GPS (optional)](#gps-optional)
@@ -27,7 +27,7 @@
 ## Install
 
 Browser first: every step shows the click path, and the same thing as commands is in a collapsed
-**CLI** block. **Lite** (headless — makes its own Wi-Fi) and **Desktop** (screen — joins your
+**CLI** block. **Headless** (no screen — makes its own Wi-Fi) and **Desktop** (screen — joins your
 network) differ only where marked.
 
 You need: a Pi (e.g. Zero 2 W), an SD card, a phone or laptop — and your **radio board attached**
@@ -39,7 +39,7 @@ A PC or a virtual machine instead: [PC (x86, headless)](install-pc-image.md).
 
 | Image | Use it for |
 |-------|-----------|
-| **lite** | a headless Pi (e.g. Pi Zero 2 W). It makes **its own Wi-Fi** so you configure it from a phone. |
+| **headless** | a Pi without a screen (e.g. Pi Zero 2 W). It makes **its own Wi-Fi** so you configure it from a phone. |
 | **desktop** | a Pi with a screen. It joins **your** Wi-Fi/Ethernet and boots to a desktop. |
 
 Grab `lhpc-pi-headless-<version>.img.xz` **or** `lhpc-pi-desktop-<version>.img.xz` (the version is
@@ -85,7 +85,7 @@ the secrets do not sit on the boot partition afterwards — and a later boot tha
 
 `PASSWORD` and `AP_PSK` here turn step 8 into a quick check, and `CALL` pre-fills your callsign —
 the **bare base call**, no SSID and no `/P` (per-stack variants come later).
-`AP_PSK` applies to **Lite** only — Desktop joins your network instead of making one. Everything
+`AP_PSK` applies to **headless** only — Desktop joins your network instead of making one. Everything
 else applies to both.
 
 If first boot fails partway, fix the file and reboot — the Pi notices the change and re-runs the
@@ -100,14 +100,14 @@ four xkb layout names, first is primary (e.g. `us`, or `de,us` for German with E
 
 ### 3 · Get in
 
-- **Lite:** join the Wi-Fi **`lhpc-XXXX`** (key **`lorahampi`**) from a phone or laptop.
+- **Headless:** join the Wi-Fi **`lhpc-XXXX`** (key **`lorahampi`**) from a phone or laptop.
 - **Desktop:** the Pi logs in to its desktop by itself as **`lhpc`**; the password **`lhpc`** is what
   `sudo` and SSH ask for. Join your network (Wi-Fi menu or Ethernet).
 
 Both of those are the public factory defaults — you change them in
 [step 8](#8--change-the-two-shipped-defaults). Do it before the box goes anywhere.
 
-**Lite note:** your device will warn **"no internet"** on this Wi-Fi — expected, the Pi's AP has
+**Headless note:** your device will warn **"no internet"** on this Wi-Fi — expected, the Pi's AP has
 no upstream; stay connected anyway. And whenever the box reboots or loses its network its AP
 comes back — but your phone/laptop does not always rejoin it by itself. If the console stops
 answering, re-select the `lhpc-XXXX` Wi-Fi on your device first. (Step 10 is the exception: while
@@ -115,7 +115,7 @@ the box is joined to your Wi-Fi its AP stays down.)
 
 <details><summary><em>Everything first boot sets up</em></summary>
 
-| | Lite (headless) | Desktop (screen) |
+| | Headless | Desktop (screen) |
 |---|---|---|
 | login | `lhpc` / `lhpc` | `lhpc` / `lhpc` |
 | hostname | `lhpc-XXXX` | `lhpc-XXXX` |
@@ -147,14 +147,14 @@ uses the factory key), `ssh lhpc@10.42.0.1`, and read `/var/log/lhpc-firstboot.l
 
 ### 4 · Open the WebGUI
 
-- **Lite:** **`https://10.42.0.1:8443`** — from the phone/laptop on the AP.
+- **Headless:** **`https://10.42.0.1:8443`** — from the phone/laptop on the AP.
 - **Desktop:** **`https://127.0.0.1:8443`** — in the browser on the Pi.
 
-**Lite:** accept the certificate warning — the box signs its own. Installing its CA in your browser
+**Headless:** accept the certificate warning — the box signs its own. Installing its CA in your browser
 removes the warning for good: [step 7.1](#71--authentication--issue-and-install-your-certificate), points 2–3.
 **Desktop:** normally no warning — first boot imports the box's CA into the pre-installed
 browser's store (best-effort; another browser keeps its own and will still warn).
-No password either way: the console is reachable only from the AP (Lite) or the Pi itself (Desktop).
+No password either way: the console is reachable only from the AP (headless) or the Pi itself (Desktop).
 
 ### 5 · Hardware + callsign
 
@@ -245,18 +245,18 @@ cat ~/loraham-pi-control/state/graywolf/graywolf-admin.txt
 ```
 </details>
 
-<details><summary><em>MeshCom's HMAC · what Lite leaves out</em></summary>
+<details><summary><em>MeshCom's HMAC · what the headless image leaves out</em></summary>
 
 The image installs MeshCom from the **binary** channel, and that published firmware is built with an
 **empty** HMAC password — so the HMAC actions are refused until you reinstall MeshCom from source.
 
-On **Lite** the two parts that need a desktop are deliberately not built — LoRaHAM Voice's GTK app
+On a **headless** Pi the two parts that need a desktop are deliberately not built — LoRaHAM Voice's GTK app
 and Reticulum's Sideband. They report `not-applicable`; that is not an error. Desktop has both.
 </details>
 
 ### 7 · Make the web GUIs reachable from other hosts
 
-**Headless boxes need this; boxes with a screen may not.** On **Lite** there is no display, so a
+**Headless boxes need this; boxes with a screen may not.** On a **headless** Pi there is no display, so a
 browser on another machine is the only way in — and out of the box the UIs sit open on the AP with
 no password, which is exactly what this step closes. On **Desktop** you can skip it entirely and
 keep working in the browser on the Pi: staying local is a perfectly good answer, and nothing
@@ -272,7 +272,7 @@ your machine **before** you switch the policy, or you lock yourself out.
 today's date (`lhpc doctor` shows the verdict the certificate step uses: `clock: verified` or
 `clock: NOT verified`); if it does not, set it with
 `sudo date -u -s 'YYYY-MM-DD HH:MM' && sudo fake-hwclock save`. While it says
-`System clock synchronized: no` (no network time or GPS yet, as on a Lite box's own AP), tick
+`System clock synchronized: no` (no network time or GPS yet, as on a headless box's own AP), tick
 **Accept unverified clock** when you issue the certificate.
 
 - **Apps → LoRaHAM Pi Control → Webserver and mTLS proxy → Certificates → Client certificate → Issue client cert**<br>
@@ -309,12 +309,12 @@ your own certificate — that one asks for the passphrase you copied.
      possible.
   3. **Access mode** → `local-open-remote-auth` — open on the Pi itself, certificate from
      anywhere else.
-  4. **Allowed CIDRs** → on Lite `10.42.0.0/24` **and** `192.168.1.0/24`, see below; on Desktop
+  4. **Allowed CIDRs** → on a headless Pi `10.42.0.0/24` **and** `192.168.1.0/24`, see below; on Desktop
      and PC your network alone. Required for `lan` and `public`.
   5. **Confirm** → `enable-remote` — or `enable-remote-danger` for the riskier cases: a public
      listener, no authentication at all, or plain HTTP.
 
-  On **Lite** name both, every time — the field REPLACES what was there. `10.42.0.0/24` is the
+  On a **headless** Pi name both, every time — the field REPLACES what was there. `10.42.0.0/24` is the
   headless box's own AP, the only way in once it has left your Wi-Fi; `192.168.1.0/24` (use your
   own) is the network you join in step 10. **Desktop** and the **PC** make no AP, so your network
   alone is right.
@@ -430,7 +430,7 @@ scp lhpc@10.42.0.1:loraham-pi-control/config/tls/server-ca/ca.crt .
 <details><summary><em>Reach the console from another network (LAN)</em></summary>
 
 With the certificate installed, allowing another network is a handful of commands on the Pi — on
-**Lite** the Network panel does this for you when you join your Wi-Fi (step 10), and it is the
+a **headless** Pi the Network panel does this for you when you join your Wi-Fi (step 10), and it is the
 safer route, because it ADDS the new network and keeps everything already allowed:
 
 ```bash
@@ -467,7 +467,7 @@ Both are public and identical on every image, and SSH answers on every network t
 ```bash
 ssh lhpc@10.42.0.1                                                 # password: lhpc
 passwd                                                             # new user password
-sudo nmcli connection modify lhpc-ap wifi-sec.psk 'your-new-key'   # Lite only: new AP key, 8+ chars
+sudo nmcli connection modify lhpc-ap wifi-sec.psk 'your-new-key'   # headless only: new AP key, 8+ chars
 sudo nmcli connection up lhpc-ap                                   # drops your connection — expected
 ```
 
@@ -475,11 +475,11 @@ sudo nmcli connection up lhpc-ap                                   # drops your 
 
 - **Desktop:** open the **Terminal** app instead of `ssh`, and skip the two `nmcli` lines.
 
-### 9 · Reconnect *(Lite)*
+### 9 · Reconnect *(headless)*
 
 Join `lhpc-XXXX` again with the **new** key. Did step 7? The console now asks for your certificate.
 
-### 10 · Join your home Wi-Fi *(Lite)*
+### 10 · Join your home Wi-Fi *(headless)*
 
 - **Apps → LoRaHAM Pi Control → Network**<br>
   **type** your network's name (there is no scanning while the Pi's own AP is up, normal and not a
@@ -503,7 +503,7 @@ as the safety net and the box retries the preferred network every 10 minutes.
 
 Now the box has internet.
 
-- **Lite:** only from this point — its own AP has none, so updating earlier could not work.
+- **Headless:** only from this point — its own AP has none, so updating earlier could not work.
 
 ```bash
 ssh lhpc@lhpc-XXXX.local
@@ -584,7 +584,7 @@ fix" is a warning, not a failure.
 - **Meshtastic peers no longer reach the box after a re-flash** — the fresh card gives the node a
   new key under the same node number, and peers keep the old one: remove the node once on each peer;
   it relearns the new key from the box's next node-info.
-- **Web GUI won't open** — *Lite:* you must be joined to the AP, and use `https://10.42.0.1:8443`.
+- **Web GUI won't open** — *Headless:* you must be joined to the AP, and use `https://10.42.0.1:8443`.
   *Desktop:* it is local-only, so open `https://127.0.0.1:8443` **on the Pi**. Accept the
   self-signed warning.
 - **Moved the box onto your home Wi-Fi?** `10.42.0.1` and the AP-scoped GUI go away; **SSH stays
@@ -607,7 +607,7 @@ values only in `lhpc-config.txt` before first boot (**step 2**) or by hand after
 
 - user **`lhpc`** / password **`lhpc`**
 - AP **`lhpc-XXXX`** / key **`lorahampi`**
-- recovery AP **`lhpc-recovery-XXXX`** / key **`lorahampi`** (Lite only; factory key, always)
+- recovery AP **`lhpc-recovery-XXXX`** / key **`lorahampi`** (headless only; factory key, always)
 - Wi-Fi country **`DE`** · timezone **`Europe/Berlin`** · keyboard **`de,us`** (German; `Alt+Shift` for English)
 - `XXXX` is a per-device suffix
 

@@ -13,7 +13,7 @@
 
 ## Install
 
-**`pc-headless`** carries the same LHPC and stacks as Lite (the two desktop-only parts skipped) on
+**`pc-headless`** carries the same LHPC and stacks as the headless Pi image (the two desktop-only parts skipped) on
 **Debian 13 for x86-64**: UEFI boot, wired Ethernet with DHCP, no Wi-Fi access point, no desktop.
 It replaces steps 1–4 of the [Raspberry Pi image](install-pi-image.md#install); after it, carry
 on at [step 5](install-pi-image.md#5--hardware--callsign). Step 8's AP key and steps 9–10 do not

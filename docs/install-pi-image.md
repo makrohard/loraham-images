@@ -1,5 +1,7 @@
 # Raspberry Pi image
 
+**Download:** all image files are on the [releases page](https://github.com/makrohard/loraham-images/releases).
+
 ## Contents
 
 - [Install](#install)

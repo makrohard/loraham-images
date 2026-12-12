@@ -3,6 +3,8 @@
 # step_callsign cut out by sed (the tests/stackweb.sh way), and the line that runs step_sshd taken
 # whole by grep -xF. ssh-keygen, systemctl, lhpc and run_step are stubs that record each call.
 # The operator's labwc keyboard writer runs on a tmp HOME; step_keyboard is cut out and read as text.
+# step_firewall is cut out too and runs with the real fw-render.py next to a fake LHPC renderer: root
+# applies only what it rendered from the candidate, never the script the operator's lhpc printed.
 # Expected calls come from this file, never from the script.
 set -o errexit -o nounset -o pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
@@ -86,6 +88,64 @@ kb="$(sed -n '/^step_keyboard(){/,/^}/p' "$FB" | grep -v '^ *#')"
                   ok "the operator file is written through as_op";;
                 *) bad "the operator file is not written through as_op";; esac
 }
+
+echo "== firstboot: the firewall step runs only what root rendered, never what the operator's lhpc printed =="
+eval "$(sed -n '/^step_firewall(){/,/^}/p' "$FB")"
+if declare -F step_firewall >/dev/null; then
+  FWT="$(mktemp -d)"; trap 'rm -rf "${TMP:-}" "$FWT"' EXIT
+  # The real fw-render.py next to a FAKE lhpc_fw: render_apply_script notes that root rendered
+  # ($RENDERED) and returns a script that writes the candidate it got to $OUT.
+  mkdir -p "$FWT/lib/lhpc_fw"; cp overlay/usr/local/lib/lhpc-firstboot/fw-render.py "$FWT/lib/"
+  : > "$FWT/lib/lhpc_fw/__init__.py"
+  cat > "$FWT/lib/lhpc_fw/firewall.py" <<'PY'
+import os
+def validate_candidate(cand):
+    return ["bad"] if isinstance(cand, dict) and "bad" in cand else []
+def render_apply_script(cj):
+    open(os.environ["RENDERED"], "w").close()
+    return "printf '%s\\n' '" + cj + "' > \"$OUT\"\n"
+PY
+  # shellcheck disable=SC2034  # read by the eval'd step_firewall
+  FW_RENDER="$FWT/lib/fw-render.py"
+  # lhpc's printed script in the real shape (helper heredoc, then the candidate heredoc, not in the
+  # canonical form) plus one line outside any heredoc that only root running this file would run.
+  # shellcheck disable=SC2016  # the printed lines are literal text
+  printed(){ # $1 = candidate JSON, or "" for no candidate block
+    printf '%s\n' '#!/usr/bin/env bash' "cat > /dev/null <<'LHPC_EOF_HELPER'" 'print("helper")' LHPC_EOF_HELPER
+    [ -z "$1" ] || printf '%s\n' "cat > /dev/null <<'LHPC_EOF_CANDIDATE'" "$1" LHPC_EOF_CANDIDATE
+    printf '%s\n' 'touch "$MARK"'
+  }
+  export OUT="$FWT/out" MARK="$FWT/mark" RENDERED="$FWT/rendered"
+  # fw CI CANDIDATE: a fresh run of the real step_firewall (no file left from an earlier case);
+  # prints "<rc> <fail line>".
+  fw(){
+    rm -f "$OUT" "$MARK" "$RENDERED"; printed "$2" > "$FWT/printed"
+    local rc=0
+    # shellcheck disable=SC2034  # read by the eval'd step_firewall
+    ( CI="$1" FIREWALL=on PROXY_MODE=none WIFI_MODE=""
+      lhpc(){ if [ "$*" = "firewall --script" ]; then cat "$FWT/printed"; fi; }
+      step_firewall ) > "$FWT/log" 2>&1 || rc=$?
+    echo "$rc $(grep -m1 '^fail:' "$FWT/log")"
+  }
+  GOOD='{"schema": 2,  "allow": [1,2], "a": "x"}'
+  same "a valid candidate: first boot goes on" "0 " "$(fw 0 "$GOOD")"
+  same "root applies its own rendering of the canonical candidate" '{"a": "x", "allow": [1, 2], "schema": 2}' \
+    "$(cat "$OUT" 2>/dev/null)"
+  # Anchor: $OUT above was written in this same run, so the step did run.
+  if [ ! -e "$MARK" ]; then ok "the operator's lines outside the candidate never run as root"
+  else bad "root ran the operator's printed script"; fi
+  same "an invalid candidate stops first boot" "1 fail: firewall render failed" "$(fw 0 '{"bad": 1}')"
+  if [ ! -e "$OUT" ] && [ ! -e "$MARK" ]; then ok "an invalid candidate applies nothing"
+  else bad "an invalid candidate applied something"; fi
+  same "no candidate block stops first boot" "1 fail: firewall render failed" "$(fw 0 "")"
+  if [ ! -e "$MARK" ]; then ok "no candidate block runs nothing"; else bad "no candidate block ran the printed script"; fi
+  same "CI: a valid candidate renders and first boot goes on" "0 " "$(fw 1 "$GOOD")"
+  if [ -e "$RENDERED" ] && [ ! -e "$OUT" ]; then ok "CI: root rendered the script and applied nothing"
+  else bad "CI: root did not render the script, or it applied it"; fi
+  same "CI: no candidate block stops first boot" "1 fail: firewall render failed" "$(fw 1 "")"
+else
+  bad "step_firewall not in $FB"
+fi
 
 [ "$fails" -eq 0 ] || { echo "firstboot settings tests FAILED"; exit 1; }
 echo "firstboot settings tests passed"

@@ -36,6 +36,14 @@ if [ ! -f /var/lib/lhpc/.firstboot-done ]; then
 fi
 ok "firstboot completed (state=$(systemctl is-system-running 2>/dev/null || echo '?'))"
 
+# First boot renders the firewall apply script as root with this code (step_firewall); it must be
+# root's alone, or the operator account could change what root runs.
+FWDIR=/usr/local/lib/lhpc-firstboot
+[ -f "$FWDIR/lhpc_fw/firewall.py" ] || fail "first-boot firewall renderer: $FWDIR/lhpc_fw/firewall.py missing"
+fwbad="$(find "$FWDIR" \( ! -user 0 -o ! -group 0 -o -perm /022 \) -printf '%p ')"
+[ -z "$fwbad" ] || fail "first-boot firewall renderer not root-only: $fwbad"
+ok "first-boot firewall renderer is root-owned, not group/other-writable"
+
 # user manager + web units
 for _ in $(seq 1 30); do [ -S "$XRD/bus" ] && break; sleep 1; done
 [ -S "$XRD/bus" ] || fail "operator user bus absent"

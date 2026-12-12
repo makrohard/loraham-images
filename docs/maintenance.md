@@ -21,8 +21,10 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
 - Gate A2 (throwaway copy, `--private-network`): out-of-box journey — user units, `/healthz`, web
   GUI loads, recovery sshd on all interfaces wherever `SSH_ENABLE=on` (every variant today),
   no stack web-UI page proxied (console listener only; pages are set per radio after Hardware setup), daemon start refused, fresh device PKI + web session key,
-  swap fixture, firstboot idempotent — plus the **cold-reboot** gate + host-netns-unchanged; on a pc
-  image also: the three NetworkManager profile directories (/etc/NetworkManager/system-connections,
+  swap fixture, firstboot idempotent, first boot's firewall apply script rendered by root-owned code
+  (`bash -n` checked; that code root:root, not group/other-writable) — plus the **cold-reboot** gate +
+  host-netns-unchanged; on a pc image also: the three NetworkManager profile directories
+  (/etc/NetworkManager/system-connections,
   /usr/lib/NetworkManager/system-connections, /run/NetworkManager/system-connections) hold no entry
   and can be inspected, no Wi-Fi panel polkit rule, no desktop-only packages or files (a path or
   package it cannot check fails too), no AP address in the console certificate, the console on
@@ -157,6 +159,11 @@ all — so judge the result by that final line, not by the per-entry numbers.
 rather than repeating work. The resolved `lhpc-config.txt` overrides are fingerprinted: when they
 change, the markers are dropped and the whole sequence re-runs, so an operator's correction to
 `PASSWORD`/`HOSTNAME`/etc. takes effect instead of being silently skipped.
+
+The firewall step runs no code the operator account can change. `lhpc` runs as the operator, so root
+takes only the candidate (the rules, JSON) from `lhpc firewall --script`, checks it and renders the apply
+script itself with `/usr/local/lib/lhpc-firstboot/fw-render.py` and LHPC's own firewall code, which the
+build copies root-owned from the verified LHPC commit. Gate A2 checks both (list above).
 
 Completion is a guarded transaction. Redaction of `PASSWORD=`/`AP_PSK=` must happen *before*
 `.firstboot-done` — otherwise an interruption between them leaves those credentials in plaintext

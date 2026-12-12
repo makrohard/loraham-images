@@ -394,6 +394,7 @@ G|none: value use, reviewed|builder/provision.sh|userdel -rf pi 2>/dev/null || s
 G|OPEN: pc without the flag dies in ci-assert P1; lite/desktop wrong flag not caught|builder/provision.sh|[ "$VARIANT" = "lite" ] || NETFLAG="--no-network-controls"
 G|none: value use, reviewed|builder/provision.sh|[ "$dry_rc" -eq 0 ] || cat /var/log/bootstrap-dryrun.log
 S|test tests/static.sh: BOOTSTRAP_GUI per variant env (lite, desktop, pc-headless)|builder/provision.sh|bash "$BOOT" --spi-mode soft-cs --operator-user "$OPERATOR_USER" --no-swapfile $BOOTSTRAP_GUI $NETFLAG
+S|none: the same LHPC firewall code for every image; Gate A2 dies when it is missing or not root-only (ci-assert.sh first-boot firewall renderer) and renders with it, reviewed|builder/provision.sh|install -o root -g root -m 0644 "$INSTALLED_ROOT/lhpc/core/$f" "$FWLIB/$f"     || die "cannot copy lhpc/core/$f for the first-boot firewall renderer"
 G|OPEN: desktop skip dies in ci-assert CA check, pc in P2; lite entering not caught|builder/provision.sh|if [ "$VARIANT" = "desktop" ]; then
 G|none: value use, reviewed|builder/provision.sh|if [ ! -f "$WALL" ]; then
 G|none: value use, reviewed|builder/provision.sh|elif [ ! -f "$WP" ]; then
@@ -719,7 +720,8 @@ S|test tests/stackweb.sh: a refused proxy with PROXY_MODE=ap must stop first boo
 S|test tests/stackweb.sh: a refused proxy with PROXY_MODE=local must stop first boot with this fail|overlay/usr/local/sbin/lhpc-firstboot|lhpc webserver proxy "$s" --mode local || fail "webserver proxy $s failed"
 I|step_firewall: ap_args default --ap off; :496 switches for WIFI_MODE=ap|overlay/usr/local/sbin/lhpc-firstboot|local ap_args=(--ap off)
 I|OPEN: firewall --ap args by WIFI_MODE run by no test|overlay/usr/local/sbin/lhpc-firstboot|[ "${WIFI_MODE:-}" = "ap" ] && ap_args=(--ap on --ap-interface wlan0 --ap-cidr "$AP_CIDR")
-S|step_firewall: firewall --script failed; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:146 dies|overlay/usr/local/sbin/lhpc-firstboot|lhpc firewall --script > "$script" || { rm -f "$script"; fail "firewall --script failed"; }
+S|step_firewall: firewall --script failed; fail exits 1 (staying armed): no .firstboot-done, ci-assert.sh:33-36 fails, gate-a2.sh:146 dies|overlay/usr/local/sbin/lhpc-firstboot|lhpc firewall --script > "$printed" || { rm -f "$printed" "$script"; fail "firewall --script failed"; }
+I|step_firewall: root renders the apply script from the candidate (same for every image); test tests/firstboot-settings.sh (firewall cases); Gate A2 renders it in every build (CI: bash -n)|overlay/usr/local/sbin/lhpc-firstboot|python3 -I -B "$FW_RENDER" < "$printed" > "$script"     || { rm -f "$printed" "$script"; fail "firewall render failed"; }
 I|OPEN: desktop skip dies in ci-assert, pc entering in P3; lite entering not caught|overlay/usr/local/sbin/lhpc-firstboot|[ "$VARIANT" = "desktop" ] || return 0
 I|step_browser_ca: certutil absent skips (return 1, cosmetic, firstboot:641); ci-assert.sh:223 checks the CA on desktop|overlay/usr/local/sbin/lhpc-firstboot|command -v certutil >/dev/null 2>&1 || { say "browser CA trust SKIPPED: certutil absent (libnss3-tools)"; return 1; }
 I|step_browser_ca: CA missing skips (return 1, cosmetic); ci-assert.sh:223 checks the CA on desktop|overlay/usr/local/sbin/lhpc-firstboot|[ -s "$ca" ] || { say "browser CA trust SKIPPED: $ca missing"; return 1; }

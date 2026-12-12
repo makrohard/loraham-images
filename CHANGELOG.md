@@ -3,6 +3,8 @@
 Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](docs/maintenance.md).
 
 ## Unreleased
+- First boot applies the firewall through root-owned code only: it takes just the rules from the
+  operator's `lhpc` output and renders the apply script itself.
 - The image build checks the binary index per CPU type (Pi `aarch64-trixie`, PC `amd64-trixie`): a PC image
   whose amd64 binaries are missing now stops before the build, not an hour into provisioning.
 - mdview renders into a private per-user folder instead of /tmp; first boot writes its config fingerprint

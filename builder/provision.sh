@@ -237,6 +237,21 @@ fi
 LHPC_BIN="/home/$OPERATOR_USER/.local/bin/lhpc"
 [ -x "$LHPC_BIN" ] || LHPC_BIN="lhpc"
 
+# ---- 7a. root-owned firewall renderer for first boot -----------------------
+# lhpc-firstboot renders the firewall apply script as root with fw-render.py (overlay) and this
+# copy of LHPC's own renderer, so root never runs what the operator's lhpc prints. The two files
+# must be exactly the verified commit's (a changed working tree is refused).
+FWLIB=/usr/local/lib/lhpc-firstboot/lhpc_fw
+as_op git -C "$INSTALLED_ROOT" diff --quiet HEAD -- lhpc/core/firewall.py lhpc/core/firewall_helper.py \
+  || die "LHPC firewall code differs from the verified commit $INSTALLED_SHA; not copying it for first boot"
+install -d -o root -g root -m 0755 "$FWLIB"
+for f in firewall.py firewall_helper.py; do
+  install -o root -g root -m 0644 "$INSTALLED_ROOT/lhpc/core/$f" "$FWLIB/$f" \
+    || die "cannot copy lhpc/core/$f for the first-boot firewall renderer"
+done
+install -o root -g root -m 0644 /dev/null "$FWLIB/__init__.py"
+say "first-boot firewall renderer: LHPC firewall code at $INSTALLED_SHA in $FWLIB (root-owned)"
+
 # ---- 7b. headless GUI closure assertion ------------------------------------
 gui_leak_gate
 

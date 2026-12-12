@@ -209,6 +209,7 @@ ov(){ local k="$1" d="$2"; [ -n "${CFG[$k]:-}" ] && printf '%s' "${CFG[$k]}" || 
 : "${VARIANT:?}"; : "${OPERATOR_USER:?}"
 OP="$OPERATOR_USER"; OP_UID="$(id -u "$OP")"; XRD="/run/user/$OP_UID"
 LHPC_BIN="/home/$OP/.local/bin/lhpc"; [ -x "$LHPC_BIN" ] || LHPC_BIN="$(command -v lhpc || echo lhpc)"
+FW_RENDER=/usr/local/lib/lhpc-firstboot/fw-render.py   # root-owned; step_firewall
 
 wait_user_bus(){
   loginctl enable-linger "$OP" >/dev/null 2>&1 || true
@@ -498,7 +499,7 @@ step_firewall(){
   # sshd's own listen ports (0.15.x).
   [ "${FIREWALL:-off}" = "on" ] || { say "FIREWALL != on; skipping"; return 0; }
   if [ "$CI" = "1" ]; then
-    say "CI mode: nftables apply is hardware Gate B — configuring only"
+    say "CI mode: nftables apply is hardware Gate B — configuring + rendering only"
   fi
   # The AP's DHCP/DNS accepts exist only where there is an AP (Lite). A Desktop joins a network
   # instead, and a 10.42.0.0/24 accept there would only ever match someone else's hotspot subnet.
@@ -506,12 +507,19 @@ step_firewall(){
   [ "${WIFI_MODE:-}" = "ap" ] && ap_args=(--ap on --ap-interface wlan0 --ap-cidr "$AP_CIDR")
   lhpc firewall --mode secure-default "${ap_args[@]}" --allow-endpoints "" \
     || fail "firewall configure failed"
-  [ "$CI" = "1" ] && return 0
-  # Ask lhpc to PRINT the applier rather than guessing where it wrote it — the path depends on
-  # the operator's runtime root. lhpc runs as the operator; the applier needs root, which is us.
-  local script; script="$(mktemp)"
-  lhpc firewall --script > "$script" || { rm -f "$script"; fail "firewall --script failed"; }
+  # lhpc runs as the operator, so what it prints is the operator's: root takes only its candidate
+  # (the rules, JSON), checks it and renders the apply script with the root-owned LHPC renderer
+  # copied at build time (fw-render.py). Root never runs a file the operator account can change.
+  local printed script; printed="$(mktemp)"; script="$(mktemp)"
+  lhpc firewall --script > "$printed" || { rm -f "$printed" "$script"; fail "firewall --script failed"; }
+  python3 -I -B "$FW_RENDER" < "$printed" > "$script" \
+    || { rm -f "$printed" "$script"; fail "firewall render failed"; }
+  rm -f "$printed"
   [ -s "$script" ] || { rm -f "$script"; fail "firewall apply script came back empty"; }
+  if [ "$CI" = "1" ]; then   # rendered for real, never applied (nspawn has no nftables)
+    bash -n "$script" || { rm -f "$script"; fail "firewall apply script does not parse"; }
+    rm -f "$script"; return 0
+  fi
   bash "$script" || { rm -f "$script"; fail "firewall apply failed"; }
   rm -f "$script"
   case "${PROXY_MODE:-none}" in

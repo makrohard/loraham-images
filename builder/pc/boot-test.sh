@@ -65,13 +65,13 @@ until op true 2>"$LOGS/boottest-ssh.err"; do
     die "boot test C1: no SSH login as $OPERATOR_USER with the lhpc-config.txt password within ${BOUND}s (logs: $LOGS/boottest-*)"; }
   sleep 5
 done
-rm -f "$LOGS/boottest-ssh.err"
 log "C1 OK: SSH login with the config password after $(( SECONDS - t0 ))s"
-until op test -e /var/lib/lhpc/.firstboot-done; do
+until op test -e /var/lib/lhpc/.firstboot-done 2>"$LOGS/boottest-ssh.err"; do
   [ $(( SECONDS - t0 )) -lt "$BOUND" ] || { guest_logs
     die "boot test C2: /var/lib/lhpc/.firstboot-done missing after ${BOUND}s (logs: $LOGS/boottest-*)"; }
   sleep 5
 done
+rm -f "$LOGS/boottest-ssh.err"
 log "C2 OK: firstboot finished"
 size="$(op df -B1 --output=size / | tail -1 | tr -d ' ')"
 [[ "$size" =~ ^[0-9]+$ ]] && [ "$size" -gt "$raw" ] \

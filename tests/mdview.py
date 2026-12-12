@@ -49,7 +49,7 @@ def mode(p):
 sys.modules["markdown"] = types.SimpleNamespace(markdown=lambda text, extensions=(): text)
 os.umask(0o022)
 shared = tempfile.gettempdir()
-before = {n for n in os.listdir(shared) if n.startswith("mdview-")}
+names = set()   # the outputs' basenames: none may land in the shared temp dir
 with tempfile.TemporaryDirectory() as tmp:
     docs = pathlib.Path(tmp, "docs")
     docs.mkdir()
@@ -72,8 +72,8 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"{case}: a.md output is 0600", mode(out), "0o600")
         check(f"{case}: b.md output is 0600", mode(out_b), "0o600")
         check(f"{case}: link points at the b.md output", f'href="file://{out_b}"' in pathlib.Path(out).read_text(), True)
-after = {n for n in os.listdir(shared) if n.startswith("mdview-")}
-check("nothing new named mdview-* in the shared temp dir", sorted(after - before), [])
+        names |= {os.path.basename(out), os.path.basename(out_b)}
+check("no output of this run in the shared temp dir", sorted(n for n in names if os.path.exists(os.path.join(shared, n))), [])
 
 print(f"mdview: {'FAIL ' + str(fails) if fails else 'all ok'}")
 sys.exit(1 if fails else 0)

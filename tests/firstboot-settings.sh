@@ -123,7 +123,7 @@ PY
   fw(){
     rm -f "$OUT" "$MARK" "$RENDERED"; printed "$2" > "$FWT/printed"
     local rc=0
-    # shellcheck disable=SC2034  # read by the eval'd step_firewall
+    # shellcheck disable=SC2034,SC2317  # the eval'd step_firewall reads these and calls the lhpc stub
     ( CI="$1" FIREWALL=on PROXY_MODE=none WIFI_MODE=""
       lhpc(){ if [ "$*" = "firewall --script" ]; then cat "$FWT/printed"; fi; }
       step_firewall ) > "$FWT/log" 2>&1 || rc=$?

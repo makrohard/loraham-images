@@ -160,10 +160,12 @@ rather than repeating work. The resolved `lhpc-config.txt` overrides are fingerp
 change, the markers are dropped and the whole sequence re-runs, so an operator's correction to
 `PASSWORD`/`HOSTNAME`/etc. takes effect instead of being silently skipped.
 
-The firewall step runs no code the operator account can change. `lhpc` runs as the operator, so root
+Root runs no firewall code the operator account can change. `lhpc` runs as the operator, so root
 takes only the candidate (the rules, JSON) from `lhpc firewall --script`, checks it and renders the apply
 script itself with `/usr/local/lib/lhpc-firstboot/fw-render.py` and LHPC's own firewall code, which the
-build copies root-owned from the verified LHPC commit. Gate A2 checks both (list above).
+build copies root-owned from the installed LHPC commit (a release build checks that commit against
+the release's; provision refuses a working tree that differs in the firewall files). Gate A2 checks
+both (list above).
 
 Completion is a guarded transaction. Redaction of `PASSWORD=`/`AP_PSK=` must happen *before*
 `.firstboot-done` — otherwise an interruption between them leaves those credentials in plaintext

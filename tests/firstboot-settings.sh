@@ -103,6 +103,8 @@ def validate_candidate(cand):
     return ["bad"] if isinstance(cand, dict) and "bad" in cand else []
 def render_apply_script(cj):
     open(os.environ["RENDERED"], "w").close()
+    if '"unparsable"' in cj:
+        return "(\n"
     return "printf '%s\\n' '" + cj + "' > \"$OUT\"\n"
 PY
   # shellcheck disable=SC2034  # read by the eval'd step_firewall
@@ -143,6 +145,8 @@ PY
   if [ -e "$RENDERED" ] && [ ! -e "$OUT" ]; then ok "CI: root rendered the script and applied nothing"
   else bad "CI: root did not render the script, or it applied it"; fi
   same "CI: no candidate block stops first boot" "1 fail: firewall render failed" "$(fw 1 "")"
+  same "CI: a rendered script that does not parse stops first boot" "1 fail: firewall apply script does not parse" \
+    "$(fw 1 '{"unparsable": 1}')"
 else
   bad "step_firewall not in $FB"
 fi

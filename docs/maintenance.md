@@ -38,7 +38,8 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   calls, each stopped after 60 s, killed 5 s later) the operator logs in over SSH with that password and
   `.firstboot-done` exists, and the root file system is bigger than the raw image
   (`lhpc-growroot` grew the GPT and the filesystem); then the box powers off. Serial console:
-  `logs-pc-headless/boottest-serial.log`
+  `logs-pc-headless/boottest-serial.log`; a failed login or first-boot check adds `boottest-ssh.err` (the
+  last SSH error), `boottest-firstboot.log` and `boottest-journal.log` (read from the stopped copy)
 - seal: no build-boot state ships: `/var/log/journal` empty (the persistent journal would keep the
   build boot's), no `/var/lib/systemd/timers/stamp-*`, no `chrony.drift`, no `/etc/vnc/updateid`, no LHPC
   console records (`state/` at its baseline, on desktop with Sideband's `sideband/`: no

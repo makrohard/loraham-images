@@ -6,8 +6,9 @@
 #   C2 firstboot finished under a real boot (.firstboot-done),
 #   C3 the root file system grew past the raw image: the copy grows by 2 GiB with the backup GPT left behind,
 #      so lhpc-growroot's growpart must move it and grow root under a real kernel.
-# Then the box powers off. Serial console -> <log dir>/boottest-serial.log; a failed C1 or C2 adds
-# boottest-ssh.err, boottest-firstboot.log and boottest-journal.log there. The image itself is not touched.
+# Then the box powers off. Serial console -> <log dir>/boottest-serial.log; a failed C1 or C2 adds boottest-ssh.err
+# (the last SSH error, empty when SSH worked) and, when they can be read, boottest-firstboot.log and
+# boottest-journal.log there. The image itself is not touched.
 # Usage: boot-test.sh <raw pc image> [<log dir>]      (root; qemu-system-x86_64, OVMF, sshpass; /dev/kvm)
 set -o errexit -o nounset -o pipefail
 _here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -49,29 +50,32 @@ t0=$SECONDS
 op(){ timeout -k 5 60 sshpass -p "$pw" ssh -n -p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
         -o ConnectTimeout=5 -o LogLevel=ERROR "$OPERATOR_USER@127.0.0.1" "$@"; }
 
-# A failed C1 or C2 keeps what explains it in the logs dir: the last SSH error (boottest-ssh.err) and, read
-# from the stopped copy, the box's own first-boot log and journal. Best effort: it never replaces the failure.
-guest_logs(){ (
-  trap cleanup_image EXIT
-  q="$(cat "$D/qemu.pid" 2>/dev/null)"; [ -n "$q" ] && kill "$q" 2>/dev/null && timeout 10 tail --pid="$q" -f /dev/null
+# A failed C1 or C2 keeps what explains it in the logs dir: the last SSH error (boottest-ssh.err) and, read from
+# the copy once QEMU has exited, the box's own first-boot log and journal. Best effort: each step only warns, the
+# failure and the exit code stay the check's.
+guest_logs(){ cp "$D/ssh.err" "$LOGS/boottest-ssh.err" || warn "boot test: the last SSH error was not kept"
+  ( trap cleanup_image EXIT
+  q="$(cat "$D/qemu.pid")" || exit 1
+  kill "$q" 2>/dev/null; timeout 10 tail --pid="$q" -f /dev/null || exit 1   # never mount a copy QEMU may still write
   attach_loop "$COPY"; MNT_ROOT="$D/root"; mkdir -p "$MNT_ROOT"
-  mount -o ro "${LOOPDEV}p${ROOT_PART}" "$MNT_ROOT"   # the box was stopped, not shut down: ext4 replays its journal
-  install -m 0644 "$MNT_ROOT/var/log/lhpc-firstboot.log" "$LOGS/boottest-firstboot.log"   # readable for the upload
-  journalctl -D "$MNT_ROOT/var/log/journal" --no-pager > "$LOGS/boottest-journal.log"
-) || warn "boot test: the box's first-boot log and journal were not read"; }
+  mount -o ro "${LOOPDEV}p${ROOT_PART}" "$MNT_ROOT" || exit 1   # stopped, not shut down: ext4 replays its journal
+  install -m 0644 "$MNT_ROOT/var/log/lhpc-firstboot.log" "$LOGS/boottest-firstboot.log" \
+    || warn "boot test: no first-boot log read from the box"   # 0644: readable for the upload
+  journalctl -D "$MNT_ROOT/var/log/journal" --no-pager > "$LOGS/boottest-journal.log" \
+    || warn "boot test: the box's journal was not read"
+  ) || warn "boot test: the box's disk was not read (QEMU did not exit, or attach/mount failed)"; }
 
-until op true 2>"$LOGS/boottest-ssh.err"; do
+until op true 2>"$D/ssh.err"; do
   [ $(( SECONDS - t0 )) -lt "$BOUND" ] || { guest_logs
     die "boot test C1: no SSH login as $OPERATOR_USER with the lhpc-config.txt password within ${BOUND}s (logs: $LOGS/boottest-*)"; }
   sleep 5
 done
 log "C1 OK: SSH login with the config password after $(( SECONDS - t0 ))s"
-until op test -e /var/lib/lhpc/.firstboot-done 2>"$LOGS/boottest-ssh.err"; do
+until op test -e /var/lib/lhpc/.firstboot-done 2>"$D/ssh.err"; do
   [ $(( SECONDS - t0 )) -lt "$BOUND" ] || { guest_logs
     die "boot test C2: /var/lib/lhpc/.firstboot-done missing after ${BOUND}s (logs: $LOGS/boottest-*)"; }
   sleep 5
 done
-rm -f "$LOGS/boottest-ssh.err"
 log "C2 OK: firstboot finished"
 size="$(op df -B1 --output=size / | tail -1 | tr -d ' ')"
 [[ "$size" =~ ^[0-9]+$ ]] && [ "$size" -gt "$raw" ] \

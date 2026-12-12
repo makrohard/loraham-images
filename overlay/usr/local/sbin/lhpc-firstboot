@@ -313,11 +313,7 @@ EOF
   # that fixes a fresh box) and HUPs a running labwc.
   [ "$VARIANT" = "desktop" ] || return 0
   local f
-  # Create the operator's config dirs OWNED BY THEM up front: set_env_kv would otherwise mkdir
-  # them as root (we run as root here) and leave the operator unable to write their own settings.
-  install -d -o "$OP" -g "$OP" "/home/$OP/.config" "/home/$OP/.config/labwc"
-  for f in /etc/xdg/labwc/environment /etc/xdg/labwc-greeter/environment \
-           "/home/$OP/.config/labwc/environment"; do
+  for f in /etc/xdg/labwc/environment /etc/xdg/labwc-greeter/environment; do
     set_env_kv "$f" XKB_DEFAULT_MODEL   "pc105"
     set_env_kv "$f" XKB_DEFAULT_LAYOUT  "$layout"
     set_env_kv "$f" XKB_DEFAULT_VARIANT ""
@@ -325,7 +321,19 @@ EOF
     grep -q "^XKB_DEFAULT_LAYOUT=$layout\$" "$f" \
       || fail "keyboard layout not applied to $f"
   done
-  chown -R "$OP:$OP" "/home/$OP/.config/labwc"
+  # The operator's own file is written AS the operator: root never touches /home/$OP here, so a
+  # link the operator planted under ~/.config cannot make root re-own or write another file.
+  # Layout and options go in as arguments, never into the code string.
+  as_op bash -c "set -e; $(declare -f set_env_kv labwc_op_env); labwc_op_env \"\$@\"" _ "$layout" "$opts" \
+    || fail "keyboard layout not applied to /home/$OP/.config/labwc/environment"
+}
+labwc_op_env(){ # $1 layout ; $2 options. Runs as the operator (via as_op): their labwc keyboard keys.
+  local f="$HOME/.config/labwc/environment"
+  set_env_kv "$f" XKB_DEFAULT_MODEL   "pc105"
+  set_env_kv "$f" XKB_DEFAULT_LAYOUT  "$1"
+  set_env_kv "$f" XKB_DEFAULT_VARIANT ""
+  set_env_kv "$f" XKB_DEFAULT_OPTIONS "$2"
+  grep -q "^XKB_DEFAULT_LAYOUT=$1\$" "$f"
 }
 step_hostname(){
   hostnamectl set-hostname "$HOSTNAME_FINAL" 2>/dev/null || echo "$HOSTNAME_FINAL" > /etc/hostname

@@ -2,6 +2,7 @@
 # Run the REAL first-boot SSH and callsign decisions of lhpc-firstboot: step_hostkeys and
 # step_callsign cut out by sed (the tests/stackweb.sh way), and the line that runs step_sshd taken
 # whole by grep -xF. ssh-keygen, systemctl, lhpc and run_step are stubs that record each call.
+# The operator's labwc keyboard writer runs on a tmp HOME; step_keyboard is cut out and read as text.
 # Expected calls come from this file, never from the script.
 set -o errexit -o nounset -o pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
@@ -44,6 +45,35 @@ calls=""; CALL_FINAL=N0ABC step_callsign
 same "the callsign is set" "lhpc config operator --callsign N0ABC"$'\n' "$calls"
 out="$(CALL_FINAL=N0ABC LHPC_RC=1 step_callsign)" && rc=0 || rc=$?
 same "a refused callsign stops first boot" "1 fail: callsign set failed" "$rc $out"
+
+echo "== firstboot: the operator's labwc keyboard file is written as the operator, never by root =="
+for f in set_env_kv labwc_op_env; do eval "$(sed -n "/^$f(){/,/^}/p" "$FB")"; done
+if declare -F set_env_kv labwc_op_env >/dev/null; then
+  TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+  envf="$TMP/home/.config/labwc/environment"
+  HOME="$TMP/home" labwc_op_env de "" || bad "the writer failed on a fresh home"
+  same "a fresh home gets the four keys" \
+    $'XKB_DEFAULT_MODEL=pc105\nXKB_DEFAULT_LAYOUT=de\nXKB_DEFAULT_VARIANT=\nXKB_DEFAULT_OPTIONS=' "$(cat "$envf")"
+  echo "XCURSOR_SIZE=24" >> "$envf"
+  HOME="$TMP/home" labwc_op_env de,us grp:alt_shift_toggle || bad "the re-run failed"
+  same "a re-run converges and keeps the operator's own key" \
+    $'XKB_DEFAULT_MODEL=pc105\nXKB_DEFAULT_LAYOUT=de,us\nXKB_DEFAULT_VARIANT=\nXKB_DEFAULT_OPTIONS=grp:alt_shift_toggle\nXCURSOR_SIZE=24' \
+    "$(cat "$envf")"
+else
+  bad "set_env_kv and labwc_op_env (the operator's labwc writer) not both in $FB"
+fi
+kb="$(sed -n '/^step_keyboard(){/,/^}/p' "$FB" | grep -v '^ *#')"
+# shellcheck disable=SC2016  # $OP, $(...) and $@ are matched as literal text
+{
+  case "$kb" in *"install -d -o"*|*chown*) bad "step_keyboard re-owns a path (install -d -o or chown)";;
+                *) ok "step_keyboard re-owns nothing (no install -d -o, no chown)";; esac
+  rest="${kb//'|| fail "keyboard layout not applied to /home/$OP/.config/labwc/environment"'/}"
+  case "$rest" in *'/home/$OP'*) bad "root writes under /home/\$OP in step_keyboard";;
+                  *) ok "root writes nothing under /home/\$OP (only the failure text names it)";; esac
+  case "$kb" in *'as_op bash -c "set -e; $(declare -f set_env_kv labwc_op_env); labwc_op_env'*)
+                  ok "the operator file is written through as_op";;
+                *) bad "the operator file is not written through as_op";; esac
+}
 
 [ "$fails" -eq 0 ] || { echo "firstboot settings tests FAILED"; exit 1; }
 echo "firstboot settings tests passed"

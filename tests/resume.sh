@@ -24,6 +24,7 @@ awk '/^cfg_hash="none"/{p=1} p{print} /^printf .* "\$STATE\/config.hash"$/{if(p)
 grep -q 'cfg_hash' "$TMP/fp.sh" || { echo "could not extract the fingerprint block"; exit 1; }
 
 STATE="$TMP/state"; mkdir -p "$STATE"
+umask 022   # the service sets no UMask=, so a plain redirect would leave the file 0644
 # $1 = the CFG contents for this boot, as "KEY=VALUE" pairs
 boot(){
   (
@@ -41,6 +42,8 @@ echo "== firstboot resume: a changed lhpc-config.txt re-runs the steps =="
 out="$(boot "PASSWORD=first" "HOSTNAME=shack")"
 touch "$STATE/account.done" "$STATE/hostname.done"
 refute "first boot does not clear anything" "clearing step markers" "$out"
+[ "$(stat -c %a "$STATE/config.hash")" = 600 ] && echo "  ok: config.hash is root-only (0600)" \
+  || { echo "  FAIL: config.hash is $(stat -c %a "$STATE/config.hash"), want 600"; fails=1; }
 
 # boot 2: nothing changed — completed steps must stay done, or every reboot redoes everything
 out="$(boot "PASSWORD=first" "HOSTNAME=shack")"

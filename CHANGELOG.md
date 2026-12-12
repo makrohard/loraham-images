@@ -5,7 +5,8 @@ Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](do
 ## Unreleased
 - The image build checks the binary index per CPU type (Pi `aarch64-trixie`, PC `amd64-trixie`): a PC image
   whose amd64 binaries are missing now stops before the build, not an hour into provisioning.
-- mdview renders into a private per-user folder instead of /tmp.
+- mdview renders into a private per-user folder instead of /tmp; first boot writes its config fingerprint
+  root-only (0600).
 
 ## v0.15.3
 - Rebuild on `loraham-pi-control` **v0.15.3** (`147c47a`); see that repo's changelog.

@@ -201,6 +201,8 @@ if [ -f "$STATE/config.hash" ] && [ "$(cat "$STATE/config.hash")" != "$cfg_hash"
   # no marker, so initialisation still happens.
   find "$STATE" -maxdepth 1 -name '*.done' ! -name 'device_pki.done' -delete
 fi
+# Root-only: the fingerprint is an unsalted hash over every override, PASSWORD and AP_PSK included.
+install -m 600 /dev/null "$STATE/config.hash"
 printf '%s\n' "$cfg_hash" > "$STATE/config.hash"
 ov(){ local k="$1" d="$2"; [ -n "${CFG[$k]:-}" ] && printf '%s' "${CFG[$k]}" || printf '%s' "$d"; }
 

@@ -59,6 +59,18 @@ if declare -F set_env_kv labwc_op_env >/dev/null; then
   same "a re-run converges and keeps the operator's own key" \
     $'XKB_DEFAULT_MODEL=pc105\nXKB_DEFAULT_LAYOUT=de,us\nXKB_DEFAULT_VARIANT=\nXKB_DEFAULT_OPTIONS=grp:alt_shift_toggle\nXCURSOR_SIZE=24' \
     "$(cat "$envf")"
+  # The real two-line call from step_keyboard, with as_op running as this user on a chosen HOME and fail recorded.
+  call="$(sed -n '/^  as_op bash -c/{N;p}' "$FB")"
+  # shellcheck disable=SC2034,SC2317  # the eval'd call reads layout/opts/OP and calls the stubs
+  opcall(){ ( H="$1" layout="$2" opts="$3" OP=op; as_op(){ env HOME="$H" "$@"; }; fail(){ echo "fail: $*"; }
+              eval "$call" ) 2>/dev/null; }
+  same "the as_op call writes the operator's file" "" "$(opcall "$TMP/op" de,us grp:alt_shift_toggle)"
+  same "the as_op call passes layout and options" \
+    $'XKB_DEFAULT_MODEL=pc105\nXKB_DEFAULT_LAYOUT=de,us\nXKB_DEFAULT_VARIANT=\nXKB_DEFAULT_OPTIONS=grp:alt_shift_toggle' \
+    "$(cat "$TMP/op/.config/labwc/environment" 2>/dev/null)"
+  : > "$TMP/notadir"
+  same "an operator file it cannot write stops first boot" \
+    "fail: keyboard layout not applied to /home/op/.config/labwc/environment" "$(opcall "$TMP/notadir/op" de "")"
 else
   bad "set_env_kv and labwc_op_env (the operator's labwc writer) not both in $FB"
 fi
@@ -70,7 +82,7 @@ kb="$(sed -n '/^step_keyboard(){/,/^}/p' "$FB" | grep -v '^ *#')"
   rest="${kb//'|| fail "keyboard layout not applied to /home/$OP/.config/labwc/environment"'/}"
   case "$rest" in *'/home/$OP'*) bad "root writes under /home/\$OP in step_keyboard";;
                   *) ok "root writes nothing under /home/\$OP (only the failure text names it)";; esac
-  case "$kb" in *'as_op bash -c "set -e; $(declare -f set_env_kv labwc_op_env); labwc_op_env'*)
+  case "$kb" in *'as_op bash -c "set -e; $(declare -f set_env_kv labwc_op_env); labwc_op_env \"\$@\"" _ "$layout" "$opts"'*)
                   ok "the operator file is written through as_op";;
                 *) bad "the operator file is not written through as_op";; esac
 }

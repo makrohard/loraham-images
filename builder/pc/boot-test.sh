@@ -7,8 +7,9 @@
 #   C3 the root file system grew past the raw image: the copy grows by 2 GiB with the backup GPT left behind,
 #      so lhpc-growroot's growpart must move it and grow root under a real kernel.
 # Then the box powers off. Serial console -> <log dir>/boottest-serial.log; a failed C1 or C2 adds boottest-ssh.err
-# (the last SSH error, empty when SSH worked) and, when they can be read, boottest-firstboot.log and
-# boottest-journal.log there. The image itself is not touched.
+# (the final SSH attempt's stderr, possibly empty) and, when they can be read, boottest-firstboot.log and
+# boottest-journal.log there. Every log is best effort: a log step only warns and never stops, skips or fails a
+# check (a check's SSH stderr goes to a variable, not to a file). The image itself is not touched.
 # Usage: boot-test.sh <raw pc image> [<log dir>]      (root; qemu-system-x86_64, OVMF, sshpass; /dev/kvm)
 set -o errexit -o nounset -o pipefail
 _here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -23,7 +24,7 @@ platform_load pc
 BOUND=600                                           # seconds to SSH and to .firstboot-done (measured: 17 s)
 PORT="${BOOTTEST_PORT:-2222}"
 COPY="$IMG.boottest"; D="$(mktemp -d "${TMPDIR:-/tmp}/boottest.XXXXXX")"
-mkdir -p "$LOGS"
+mkdir -p "$LOGS" || warn "boot test: no logs dir $LOGS"
 raw=$(stat -c%s "$IMG")
 require_free "$(dirname "$IMG")" $(( raw + 2 * 1024*1024*1024 ))
 # on every exit path: stop qemu and wait for it to exit (a next run reuses the port), detach, remove the copy
@@ -37,12 +38,13 @@ PASSWORD=$pw
 "
 truncate -s +2G "$COPY"  # no gpt_fix: boot test proves growpart
 cp /usr/share/OVMF/OVMF_VARS_4M.fd "$D/vars.fd"
-install -m 0644 /dev/null "$LOGS/boottest-serial.log"  # qemu -daemonize: umask 027
+ser="file:$LOGS/boottest-serial.log"  # made 0644 first: qemu -daemonize creates files with umask 027
+install -m 0644 /dev/null "$LOGS/boottest-serial.log" || { warn "boot test: the serial log cannot be kept"; ser=null; }
 qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 2048 -smp 2 \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
   -drive if=pflash,format=raw,file="$D/vars.fd" -drive file="$COPY",format=raw,if=virtio \
   -netdev user,id=n0,hostfwd=tcp:127.0.0.1:"$PORT"-:22 -device virtio-net-pci,netdev=n0 \
-  -serial file:"$LOGS/boottest-serial.log" -display none -daemonize -pidfile "$D/qemu.pid" \
+  -serial "$ser" -display none -daemonize -pidfile "$D/qemu.pid" \
   || die "boot test: qemu did not start"
 t0=$SECONDS
 # each SSH call is stopped after 60 s (killed 5 s later), so every wait below reaches its bound even when a
@@ -50,10 +52,10 @@ t0=$SECONDS
 op(){ timeout -k 5 60 sshpass -p "$pw" ssh -n -p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
         -o ConnectTimeout=5 -o LogLevel=ERROR "$OPERATOR_USER@127.0.0.1" "$@"; }
 
-# A failed C1 or C2 keeps what explains it in the logs dir: the last SSH error (boottest-ssh.err) and, read from
+# A failed C1 or C2 keeps what explains it in the logs dir: the final SSH attempt's stderr (boottest-ssh.err) and, read from
 # the copy once QEMU has exited, the box's own first-boot log and journal. Best effort: each step only warns, the
 # failure and the exit code stay the check's.
-guest_logs(){ cp "$D/ssh.err" "$LOGS/boottest-ssh.err" || warn "boot test: the last SSH error was not kept"
+guest_logs(){ printf '%s' "$err" > "$LOGS/boottest-ssh.err" || warn "boot test: the last SSH error was not kept"
   ( trap cleanup_image EXIT
   q="$(cat "$D/qemu.pid")" || exit 1
   kill "$q" 2>/dev/null; timeout 10 tail --pid="$q" -f /dev/null || exit 1   # never mount a copy QEMU may still write
@@ -65,13 +67,13 @@ guest_logs(){ cp "$D/ssh.err" "$LOGS/boottest-ssh.err" || warn "boot test: the l
     || warn "boot test: the box's journal was not read"
   ) || warn "boot test: the box's disk was not read (QEMU did not exit, or attach/mount failed)"; }
 
-until op true 2>"$D/ssh.err"; do
+until err="$(op true 2>&1 >/dev/null)"; do
   [ $(( SECONDS - t0 )) -lt "$BOUND" ] || { guest_logs
     die "boot test C1: no SSH login as $OPERATOR_USER with the lhpc-config.txt password within ${BOUND}s (logs: $LOGS/boottest-*)"; }
   sleep 5
 done
 log "C1 OK: SSH login with the config password after $(( SECONDS - t0 ))s"
-until op test -e /var/lib/lhpc/.firstboot-done 2>"$D/ssh.err"; do
+until err="$(op test -e /var/lib/lhpc/.firstboot-done 2>&1 >/dev/null)"; do
   [ $(( SECONDS - t0 )) -lt "$BOUND" ] || { guest_logs
     die "boot test C2: /var/lib/lhpc/.firstboot-done missing after ${BOUND}s (logs: $LOGS/boottest-*)"; }
   sleep 5

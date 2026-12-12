@@ -39,8 +39,9 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   `.firstboot-done` exists, and the root file system is bigger than the raw image
   (`lhpc-growroot` grew the GPT and the filesystem); then the box powers off. Serial console:
   `logs-pc-headless/boottest-serial.log`; a failed login or first-boot check adds `boottest-ssh.err` (the
-  last SSH error, empty when SSH worked) and, when they can be read, `boottest-firstboot.log` and
-  `boottest-journal.log` (read from the copy once QEMU has exited)
+  final SSH attempt's stderr, possibly empty) and, when they can be read, `boottest-firstboot.log` and
+  `boottest-journal.log` (read from the copy once QEMU has exited); every log is best effort and never changes
+  the result
 - seal: no build-boot state ships: `/var/log/journal` empty (the persistent journal would keep the
   build boot's), no `/var/lib/systemd/timers/stamp-*`, no `chrony.drift`, no `/etc/vnc/updateid`, no LHPC
   console records (`state/` at its baseline, on desktop with Sideband's `sideband/`: no

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Minimal markdown viewer: render to HTML in /tmp, open in the default browser.
+"""Minimal markdown viewer: render to HTML in a private folder, open in the default browser.
 Dependency-light - python3-markdown plus a browser that is already installed.
 
 Relative links are handled: a <base> makes images/assets resolve against the
 source directory, and links to other .md files are rendered too (recursively)
 with their hrefs rewritten, so navigation inside a doc set works."""
-import sys, os, re, html, hashlib, tempfile, subprocess, urllib.parse
+import sys, os, re, html, hashlib, subprocess, urllib.parse
 import markdown
 
 CSS = """
@@ -25,7 +25,8 @@ th,td{border:1px solid #ccc;padding:.4rem .6rem;text-align:left}
 blockquote{border-left:3px solid #8886;margin:0;padding-left:1rem;color:#666}
 img{max-width:100%}
 """
-OUTDIR = tempfile.gettempdir()
+# Private per-user folder (never the shared /tmp): the rendered HTML can hold private notes.
+OUTDIR = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache"), "mdview")
 MAXDEPTH = 3
 LINK = re.compile(r'(href=")([^"#?]+\.md)((?:#[^"]*)?)(")', re.I)
 
@@ -62,7 +63,10 @@ def render(src, depth=0, done=None):
            '<title>' + html.escape(os.path.basename(src)) + '</title>'
            '<style>' + CSS + '</style>' + body)
     out = outpath(src)
-    with open(out, "w", encoding="utf-8") as f:
+    os.makedirs(OUTDIR, mode=0o700, exist_ok=True)
+    os.chmod(OUTDIR, 0o700)
+    fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with open(fd, "w", encoding="utf-8") as f:
         f.write(doc)
     return out
 

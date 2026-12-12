@@ -27,6 +27,9 @@ python3 tests/composition-policy.py
 echo "== seal (j): key files must carry the bytes their package shipped =="
 python3 tests/key-files.py
 
+echo "== mdview: renders into a private per-user folder, never world-readable into /tmp =="
+python3 tests/mdview.py
+
 echo "== builder python parses (a syntax error here costs a whole image build) =="
 _pyn=0
 for f in builder/*.py; do

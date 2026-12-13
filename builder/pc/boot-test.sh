@@ -39,7 +39,7 @@ PASSWORD=$pw
 truncate -s +2G "$COPY"  # no gpt_fix: boot test proves growpart
 cp /usr/share/OVMF/OVMF_VARS_4M.fd "$D/vars.fd"
 ser="file:$LOGS/boottest-serial.log"  # made 0644 first: qemu -daemonize creates files with umask 027
-install -m 0644 /dev/null "$LOGS/boottest-serial.log" || { warn "boot test: the serial log cannot be kept"; ser=null; }
+install -T -m 0644 /dev/null "$LOGS/boottest-serial.log" || { warn "boot test: the serial log cannot be kept"; ser=null; }
 qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -m 2048 -smp 2 \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
   -drive if=pflash,format=raw,file="$D/vars.fd" -drive file="$COPY",format=raw,if=virtio \

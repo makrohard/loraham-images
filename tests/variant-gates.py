@@ -1746,7 +1746,7 @@ class Scan:
             if any(id(x) in self.sc for x in c.pipefrom) or \
                     [r for r in c.redirs if r[1] in ("<<", "<<-", "<<<") and (mt or gated)]:
                 return stop("an in-scan function reading a tainted stdin")
-            # Redirected output is an S row. A forwarder also needs a tainted mention or gated region.
+            # wout(c) suffices for an S row. A forwarder otherwise needs a tainted mention or gated region.
             return add("S", c.line) if self.wout(c) or (callee in self.fwd and (mt or gated)) else None
         if p in ("[", "[[", "test"):  # A test not already classified as a G row.
             return stop("a test with a tainted word that is not a G row") if mt else None

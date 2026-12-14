@@ -276,9 +276,6 @@ fi
 # wallpapers. What it must never do is orphan a reference or take a desktop component with it.
 # This is the non-graphical half of that proof, measured on the real sealed image; whether the
 # session actually DRAWS is Gate B, on hardware.
-# Every check here is written so that UPSTREAM moving something cannot fail the build — that is
-# the fail-soft contract, and a gate that inverted it would be worse than no gate. A check fires
-# only when the thing still exists and the piece we promised to keep is the piece that is gone.
 if [ "${VARIANT:-lite}" = "desktop" ]; then
   # The finished Desktop image needs Chromium and wayvnc to replace the removed
   # applications, and lightdm and labwc for the desktop session.

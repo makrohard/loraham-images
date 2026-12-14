@@ -83,7 +83,7 @@ S|none: path only, reviewed; the MOTD text is read by a human, no reader in tree
 S|effect of G build.sh (WIFI_POWERSAVE_DISABLE): the conf.d dir only; test tests/build-blocks.sh runs the branch|builder/build.sh|install -d -m0755 "$ROOT/etc/NetworkManager/conf.d"
 S|effect of G build.sh (WIFI_POWERSAVE_DISABLE): the drop-in; test tests/build-blocks.sh checks its wifi.powersave = 2 line|builder/build.sh|cat > "$ROOT/etc/NetworkManager/conf.d/wifi-nopowersave.conf" <<'EOF'␤# loraham-images: keep the Zero 2 W Wi-Fi AP alive under sustained load.␤# Undo: remove this file and `systemctl restart NetworkManager`.␤[connection]␤wifi.powersave = 2␤EOF
 S|test tests/build-blocks.sh: lhpc-slim staged on lite or pc-headless turns it red; disarm removes it on every variant (build.sh; seal.sh asserts it gone)|builder/build.sh|install -m0755 "$_here/slim.sh"            "$ROOT/usr/local/sbin/lhpc-slim"
-S|effect of G build.sh (desktop): the list lhpc-slim reads; test tests/build-blocks.sh checks it staged on desktop only; install -D under errexit (build.sh) dies only when the source list is missing|builder/build.sh|install -D -m0644 "$_here/slim-packages.list" "$ROOT/usr/local/share/lhpc-slim.list"
+S|effect of G build.sh (desktop): the list lhpc-slim reads; test tests/build-blocks.sh checks it staged on desktop only; build.sh aborts if installing the list fails|builder/build.sh|install -D -m0644 "$_here/slim-packages.list" "$ROOT/usr/local/share/lhpc-slim.list"
 S|read back by .github/workflows/build-images.yml (logs-<variant> artifact upload)|builder/build.sh|mkdir -p "$OUT/logs-$VARIANT"
 S|read back by .github/workflows/build-images.yml (logs artifact); path only, reviewed|builder/build.sh|cp -a "$ROOT/var/log/lhpc-provision.log" "$OUT/logs-$VARIANT/" 2>/dev/null || true
 S|read back by .github/workflows/build-images.yml (composition json uploaded per variant)|builder/build.sh|cp -a "$ROOT/var/log/lhpc-composition.json" "$OUT/logs-$VARIANT/" 2>/dev/null || true
@@ -252,7 +252,7 @@ I|skips an empty line of that list, no variant value|builder/ci-assert.sh|[ -n "
 G|desktop: collects a wallpaper path /etc points at that is missing; read by ci-assert.sh (fails on any)|builder/ci-assert.sh|[ -f "$w" ] || wp_missing="$wp_missing $w"
 S|none: the /etc wallpaper references read on desktop, value use, reviewed; ci-assert.sh fails on a missing one|builder/ci-assert.sh|done < <(grep -rhsoE '/usr/share/rpd-wallpaper/[A-Za-z0-9_.-]+\.(jpg|jpeg|png)' /etc 2>/dev/null | sort -u)
 I|dies: orphaned wallpaper reference in /etc|builder/ci-assert.sh|[ -z "$wp_missing" ] || fail "slimming orphaned a wallpaper reference in /etc:$wp_missing"
-I|raw_failed = systemctl's failed units; read by the known-noise filter and ci-assert.sh|builder/ci-assert.sh|raw_failed="$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}')"
+I|raw_failed = systemctl's failed units; ci-assert.sh filters known noise and fails on remaining units|builder/ci-assert.sh|raw_failed="$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}')"
 S|none: a log line listing the raw failed units, reviewed|builder/ci-assert.sh|echo "  raw failed units: $(echo "$raw_failed" | tr '\n' ' ')"
 G|the known container/hardware noise units are skipped; any other failed unit fails at ci-assert.sh|builder/ci-assert.sh|case "$u" in
 G|the known container/hardware noise units are skipped; any other failed unit fails at ci-assert.sh|builder/ci-assert.sh|apparmor.service|systemd-remount-fs.service|systemd-modules-load.service|    systemd-firstboot.service|fake-hwclock.service|e2scrub_reap.service|    rpi-eeprom-update.service|raspi-firmware.service|raspi-config.service|    rpi-resize*.service|rpi-set-swap*.service|rpi-setup-loop*.service|    systemd-zram-setup@*.service|dev-zram*.swap|*var-swap*.service|    *wait-online*|systemd-networkd*.service|ModemManager.service|userconfig.service)
@@ -347,7 +347,7 @@ G|test tests/detach.sh: strict detach, injected failures stop before sfdisk/trun
 S|test tests/detach.sh: a briefly-lingering device is waited out, not fatal (10 s loop)|builder/lib.sh|for _ in $(seq 1 50); do
 I|detach_image leaves the wait loop once the loop device is gone; test tests/detach.sh: lingering device waited out|builder/lib.sh|losetup "$LOOPDEV" >/dev/null 2>&1 || break
 G|dies: detach, the loop device still attached 10 s after losetup -d|builder/lib.sh|losetup "$LOOPDEV" >/dev/null 2>&1       && die "detach: $LOOPDEV still attached 10s after losetup -d"
-I|base_fetch pi: BASE_URL + BASE_SHA256 from resolve-base.sh for BASE_STREAM; it verifies the sha256, X BASE_STREAM :? dies|builder/lib.sh|read -r BASE_URL BASE_SHA256 < <("${BASH_SOURCE[0]%/*}/resolve-base.sh" "$BASE_STREAM")
+I|base_fetch pi: resolve-base.sh supplies BASE_URL and BASE_SHA256 for BASE_STREAM; base_fetch verifies the download, X BASE_STREAM :? dies|builder/lib.sh|read -r BASE_URL BASE_SHA256 < <("${BASH_SOURCE[0]%/*}/resolve-base.sh" "$BASE_STREAM")
 S|none: value use (downloads the pi base from BASE_URL), reviewed; it dies unless the sha256 matches|builder/lib.sh|curl -fL --retry 3 --retry-delay 5 -o "$dl" "$BASE_URL"
 G|dies: base sha256 verification failed|builder/lib.sh|echo "$BASE_SHA256  $dl" | sha256sum -c - || die "base sha256 verification failed"
 S|none: path only (the verified pi base unpacked to the image), reviewed|builder/lib.sh|xz -dc "$dl" > "$img" ;;
@@ -425,7 +425,7 @@ G|dies: composition check nonzero fails provisioning (lhpc-check-composition row
 S|OPEN: holder not proven: P3 (ci-assert.sh) does not list ini_set's dirs; the same desktop block's python3-markdown + libnss3-tools are refused by P2 (ci-assert.sh)|builder/provision.sh|mkdir -p "$(dirname "$f")"
 G|effect of G provision.sh (desktop): ini_set creates the ini file with its section; same holder as that G row|builder/provision.sh|[ -f "$f" ] || printf '[%s]\n' "$sec" > "$f"
 G|effect of G provision.sh (desktop): ini_set adds a missing section; same holder as that G row|builder/provision.sh|grep -q "^\[$sec\]" "$f" || printf '\n[%s]\n' "$sec" >> "$f"
-I|ka = the ini key with / escaped for a sed address (mimetype keys); used only at provision.sh (it uses $k)|builder/provision.sh|local ka="${k//\//\\/}"
+I|ka = the ini key with / escaped for ini_set's sed address probe; the replacement uses $k|builder/provision.sh|local ka="${k//\//\\/}"
 G|effect of G provision.sh (desktop): ini_set probes the key within its section; same holder as that G row|builder/provision.sh|if sed -n "/^\[$sec\]/,/^\[/{/^$ka=/p}" "$f" | grep -q .; then
 S|effect of G provision.sh (desktop): ini_set replaces the key in its section; same holder as that G row|builder/provision.sh|sed -i "/^\[$sec\]/,/^\[/{s|^$k=.*|$k=$v|}" "$f"
 S|effect of G provision.sh (desktop): ini_set appends the key to its section; same holder as that G row|builder/provision.sh|sed -i "/^\[$sec\]/a $k=$v" "$f"
@@ -518,7 +518,7 @@ I|slim desktop body (after G slim.sh, test tests/slim.sh runs it): st = a packag
 G|slim desktop body (after G slim.sh, test tests/slim.sh runs it): collects packages not installed; the group is then skipped as STALE with a warning (nothing purged)|builder/slim.sh|[ "$st" = "installed" ] || missing="$missing $p"
 G|slim desktop body (after G slim.sh, test tests/slim.sh runs it): a stale group is skipped with a warning (nothing purged)|builder/slim.sh|if [ -n "$missing" ]; then
 I|slim desktop body (after G slim.sh, test tests/slim.sh runs it): skips a stale group (nothing purged)|builder/slim.sh|continue
-I|slim desktop body (after G slim.sh, test tests/slim.sh runs it): sim_out, sim_rc = the purge simulation; read by the same file (skip on failure) and|builder/slim.sh|if sim_out="$(apt-get -s purge $group </dev/null 2>&1)"; then sim_rc=0; else sim_rc=$?; fi
+I|slim desktop body (after G slim.sh, test tests/slim.sh runs it): sim_out, sim_rc = the purge simulation; slim.sh skips on failure and extracts sim and inst on success|builder/slim.sh|if sim_out="$(apt-get -s purge $group </dev/null 2>&1)"; then sim_rc=0; else sim_rc=$?; fi
 G|slim desktop body (after G slim.sh, test tests/slim.sh runs it): a failed simulation skips the group with a warning (ships intact)|builder/slim.sh|if [ "$sim_rc" -ne 0 ]; then
 S|none: the failed simulation output into the slim log, reviewed|builder/slim.sh|printf '%s\n' "$sim_out" >> "$LOG"
 I|slim desktop body (after G slim.sh, test tests/slim.sh runs it): skips a group whose purge simulation failed (nothing purged)|builder/slim.sh|continue

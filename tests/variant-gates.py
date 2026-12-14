@@ -113,7 +113,8 @@ script uses one today; a script that needs one is a review question, not scan co
   quoted or folded `run:` scalar, PyYAML missing, a Python name CPython's symtable binds by a form no BIND clause names.
 
 tests/data/variant-gates.txt: one row per line `KIND|holder|file|text` (R4; the holder = the check or
-review that holds the branch). A new, changed or removed row turns this red until the list follows, after a review.
+review that holds the branch; it names files, functions or code words, never line numbers). A new, changed or
+removed row turns this red until the list follows, after a review.
 Equal rows name their own holders, or one holder starting with `each: `; a copied holder turns this red too.
 The number of `OPEN:` holders (known gaps) must be OPEN_ROWS; a new gap turns this red.
 --print writes `KIND|file:line|text` (P rows included); --self-test runs tests/data/variant-gates-mutants.txt.
@@ -1552,7 +1553,7 @@ class Scan:
                     if any(x in ("-m",) or re.fullmatch(r"-\w*c", x or "") for x in lits) or \
                             (first is not None and self.tail(first) is None):
                         # an ambiguous interpreter line with its stdout taken; in scope it is also a STOP when
-                        # captured (build-images.yml:291 `got=$(python3 -c ..)`: one I row holds both STOPs)
+                        # captured (build-images.yml's `got=$(python3 -c ..)`: one I row holds both STOPs)
                         if self.taken(c):
                             f.stop(c.line, f"{c.pname} with a non-literal script, -c or -m, its output taken")
                         continue
@@ -2233,6 +2234,8 @@ def load_list(root):
             row = ln.split("|", 3)
             if len(row) != 4 or row[0] not in ("G", "L", "X", "S", "I") or not row[1].strip():
                 raise Fatal(f"{LIST}: not a `KIND|holder|file|text` row with a holder: {ln}")
+            if re.search(r":[0-9]", row[1]):
+                raise Fatal(f"{LIST}: a holder names a line number (name the file, a function or a code word): {ln}")
             out.append(tuple(row))
     return out
 

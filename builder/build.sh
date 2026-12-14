@@ -90,7 +90,7 @@ if [ "${PLATFORM:-pi}" = pc ]; then
   log "pc: cloud-init disabled, netplan DHCP default, wait-online --any, SSH password login"
 fi
 
-# overlay (firstboot + growroot programs + units + generated boot README later)
+# overlay: four lhpc-* programs + units, firstboot's fw-render.py, a journald drop-in (boot README later)
 # Preserving runner ownership could give the image operator control of system
 # directories. Preserving modes could overwrite existing directory permissions.
 cp -a --no-preserve=ownership,mode "$_repo/overlay/." "$ROOT/"

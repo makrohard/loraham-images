@@ -57,8 +57,7 @@ fsck_checked "${LOOPDEV}p${ROOT_PART}"
 # Grow ext4 into the enlarged partition. Without this the MARGIN_MB is unallocated PARTITION
 # space and the shipped filesystem stays at its resize2fs -M minimum — i.e. essentially zero
 # writable headroom. That breaks the recovery path, which runs BEFORE lhpc-growroot and has to
-# write ssh host keys and a NetworkManager AP profile on a box whose expansion just failed; the
-# release fs hitting 100% is how firstboot died with ENOSPC once already.
+# write ssh host keys and a NetworkManager AP profile on a box whose expansion just failed.
 resize2fs "${LOOPDEV}p${ROOT_PART}"
 # newly added blocks were never zeroed, so re-zero for the .xz tail, then re-check.
 command -v zerofree >/dev/null 2>&1 && zerofree "${LOOPDEV}p${ROOT_PART}" || warn "zerofree unavailable — skipping"

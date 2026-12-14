@@ -7,7 +7,7 @@
 #   matrix={"include":[{"variant":"lite","runner":"ubuntu-24.04-arm"},...]}
 #   variants=lite desktop            (the variants of this run, for the publish jobs)
 # The first comment line is the form marker the workflow's precheck looks for: a builder without it
-# (every tag cut before this form) builds the Pi pair.
+# builds the Pi pair.
 # Usage: tag-matrix.sh <lite|desktop|pc-headless|both|all> "<withheld names>"
 set -o errexit -o nounset -o pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

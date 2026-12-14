@@ -72,7 +72,7 @@ statement holding `␤` is fatal):
   I reviewed exception: a statement a STOP of SCOPE or of the FAIL-CLOSED POSITIONS stops on, listed with its exact
     text (R4).
   P probe (`command -v`, /sys, /proc, /dev, uname, dpkg --print-architecture, `id`, cpuinfo): printed by --print as
-    a review aid, never compared (machine probes are held by the pc first boot in pc-doc-run, not by this scan).
+    a review aid, never compared (machine probes are held by the pc first boot, not by this scan).
 NOT ROWS: a comment; a statement out of scope; other text files: the two-variant line rule only.
 FAIL-CLOSED POSITIONS (a form outside these lists is a STOP: exit 2 `STOP file:line: form`, unless an I row):
   (0) the command word = the first word after the leading `NAME=v` / `NAME+=v` and redirection words;
@@ -155,7 +155,7 @@ XOPS = {":-", "-", ":+", "+", ":=", "=", ":?", "?"}
 # FORMS: the forms a statement IN SCOPE may hold (formcheck; any other is a STOP), with the handling that follows each
 FORMS = {
     # ${name op ..}: the whole word takes the name's taint and the names in `..` are read (wtaint, vparts);
-    # := = are the binding-expansion STOP (cell B*); census: ${#x} ${x#y} ${x//y/z} ${x:n}
+    # := = are the binding-expansion STOP; census: ${#x} ${x#y} ${x//y/z} ${x:n}
     "op": XOPS | {"", "#len", "#", "//", ":sub"},
     "subscript": {"@"},  # census: ${a[@]} ${#a[@]}: the array's taint (vparts)
     "decl": {"-A"},  # census: declare -A NAME=(): binds NAME (bind, decl)
@@ -1371,7 +1371,7 @@ class Scan:
         self.cur_func = func
         return any(self.tname(f, n) == "D" for n in re.findall(r"(?<![\w])\$?\{?([A-Za-z_]\w*)", text))
 
-    # ---- the closed world: SCOPE, BIND and the channel table (one clause per cell; ids in the comments)
+    # ---- the closed world: SCOPE, BIND and the channel table
     @staticmethod
     def words_of(c):
         return c.words + [a[1] for a in c.assigns] + [r[2] for r in c.redirs] + \
@@ -1543,15 +1543,15 @@ class Scan:
                         f.stop(c.line, "runs files it does not name")
                 ops = c.words[c.cw + 1:]
                 if c.pname == "set" and any(w.lit() in ("-a", "allexport") or re.fullmatch(r"-\w*a\w*", w.lit() or "")
-                                            for w in ops):  # cell P' (set -a anywhere)
+                                            for w in ops):  # set -a anywhere
                     f.stop(c.line, "set -a / allexport")
                 part = c.pname
-                if c.pname in PYS | SHELLS:  # cell M / P4 SCRIPT-TERM: an interpreter's script operand
+                if c.pname in PYS | SHELLS:  # SCRIPT-TERM: an interpreter's script operand
                     lits = [w.lit() for w in ops]
                     first = next((w for w in ops if not (w.lit() or "").startswith("-")), None)
                     if any(x in ("-m",) or re.fullmatch(r"-\w*c", x or "") for x in lits) or \
                             (first is not None and self.tail(first) is None):
-                        # an ambiguous interpreter line with its stdout taken; in scope it is also cell A' when
+                        # an ambiguous interpreter line with its stdout taken; in scope it is also a STOP when
                         # captured (build-images.yml:291 `got=$(python3 -c ..)`: one I row holds both STOPs)
                         if self.taken(c):
                             f.stop(c.line, f"{c.pname} with a non-literal script, -c or -m, its output taken")
@@ -1559,7 +1559,7 @@ class Scan:
                     part = self.tail(first) if first is not None else None
                 if part and self.taken(c):
                     self.captured |= {rel for rel, stem in scripts.items() if stem in part}
-                if c.pname in ("install", "cp", "mv", "ln") and len(ops) >= 2:  # cell O.inst
+                if c.pname in ("install", "cp", "mv", "ln") and len(ops) >= 2:  # install, copy, move or link of a scanned script
                     dest = self.tail(ops[-1]) or ""
                     for w in ops[:-1]:
                         name = self.tail(w) or ""
@@ -1703,56 +1703,56 @@ class Scan:
         p, ops, ws = c.pname, c.words[c.cw + 1:], self.words_of(c)
         callee = c.fwdprog[0] if c.fwdprog else p
         gated, mt = id(c) in self.gated, self.mentions(f, c)
-        # cell F8 (a redirect write: target or content) is a row on every path, so it is decided before any return
+        # a redirect write (target or content) is a row on every path, so it is decided before any return
         if [r for r in self.wfile(c) if gated or self.wtaint(f, r[2], c.func)] or \
                 [r for r in c.redirs if r[3] and self.wtaint(f, Word(r[3]["parts"], r[3]["line"]), c.func)] or \
                 [r for r in c.redirs if r[1] == "<<<" and self.wtaint(f, r[2], c.func)]:
             add("S", c.line)
         texts = self.atexts(c)
         if any(v[2] in (":=", "=") for w in ws for v in vparts(w.parts)) or \
-                any(ARITH_SET.search(t) for t in texts) or p == "let":  # cell B*
+                any(ARITH_SET.search(t) for t in texts) or p == "let":  # an arithmetic assignment
             return stop("a binding expansion or an arithmetic assignment in scope")
-        if self.reads_state(c):  # cell G'
+        if self.reads_state(c):
             return stop("a read of $? $_ PIPESTATUS BASH_* in scope")
-        if c.kind in ("case", "pat"):  # cell G (a case head; a pattern is covered by its head's row)
+        if c.kind in ("case", "pat"):  # a case head; a pattern is covered by its head's row
             return None if c.kind == "pat" or self.g_row(f, c) else stop("a case head in scope that is not a G row")
-        if c.kind == "for":  # cell B (T: BIND taints the var; its body is gated: (b))
-            if not c.forin and c.func and any(k.startswith(f"{c.func}:") for k in self.fd):  # cell B.Po
+        if c.kind == "for":  # BIND taints the var; its body is gated: (b)
+            if not c.forin and c.func and any(k.startswith(f"{c.func}:") for k in self.fd):
                 return stop("`for NAME` over the positionals in a function with a tainted $N")
             return None
-        if c.kind == "arith":  # cell G (an arithmetic condition) / P' (any other arithmetic command)
+        if c.kind == "arith":  # an arithmetic condition, or any other arithmetic command
             return None if self.g_row(f, c) else stop("an arithmetic command in scope")
-        if self.g_row(f, c):  # cell G (the row is added by cmd_rows)
+        if self.g_row(f, c):  # the G row is added by cmd_rows
             return None
-        if c.cond and c.pipefrom and any(id(x) in self.sc for x in c.pipefrom):  # cell P.In St / G.PL
+        if c.cond and c.pipefrom and any(id(x) in self.sc for x in c.pipefrom):
             return add("G", c.line)
-        if any(not self.plain(v) for _, v in c.assigns):  # cell A'
+        if any(not self.plain(v) for _, v in c.assigns):
             return stop("an assignment that is not a plain one in scope")
-        if not c.words:  # cell A (T by BIND), A.En
+        if not c.words:  # assignments only (tainted by BIND)
             return add("S", c.line) if any(n in self.exported for n, _ in c.assigns) else None
-        if self.xok(f, c, self.gated) and (p == "exit" or self.defs_of(f, callee) & self.exitf):  # cell X-ok
+        if self.xok(f, c, self.gated) and (p == "exit" or self.defs_of(f, callee) & self.exitf):
             return stop("a success end in scope (exit 0, bare exit, non-literal exit, an exit-0 callable)")
-        if p == "exit":  # cell X-fail (GH) / X'
+        if p == "exit":
             return stop("an exit in scope that ends only a child or has a non-literal status") \
                 if self.xchild(f, c) or (ops and ops[0].lit() is None) else None
-        if p in MSG and callee == p:  # cell M
+        if p in MSG and callee == p:
             if p == "printf" and ops[:1] and ops[0].lit() == "-v":
                 return stop("printf -v in scope")
             term = not self.taken(c) and all(r[1] in (">&", "1>&") and r[2].lit() == "2" for r in c.redirs) and \
                 (f.rel, c.func) not in self.capf and f.rel not in self.captured
             return None if term else add("S", c.line)
-        if callee in self.funcs:  # cell F3 / F3' (its body is gated: (d))
+        if callee in self.funcs:  # an in-scan function (its body is gated: (d))
             if any(id(x) in self.sc for x in c.pipefrom) or \
-                    [r for r in c.redirs if r[1] in ("<<", "<<-", "<<<") and (mt or gated)]:  # cell P.In'
+                    [r for r in c.redirs if r[1] in ("<<", "<<-", "<<<") and (mt or gated)]:
                 return stop("an in-scan function reading a tainted stdin")
-            # cell F3.O redirected; cell F3.Fw: a "$@" forwarder hands the words to a program outside the scan,
+            # its output redirected, or a "$@" forwarder that hands the words to a program outside the scan,
             # so its call is an S row when it mentions a tainted value or sits in a gated region
             return add("S", c.line) if self.wout(c) or (callee in self.fwd and (mt or gated)) else None
-        if p in ("[", "[[", "test"):  # cell N (test not a G row)
+        if p in ("[", "[[", "test"):  # a test outside a condition is not a G row
             return stop("a test with a tainted word that is not a G row") if mt else None
-        if p in NOBIND:  # cell N
+        if p in NOBIND:
             return None
-        if p in ("local", "declare", "typeset", "readonly", "export"):  # cell A (decl) / A' / P.En (export)
+        if p in ("local", "declare", "typeset", "readonly", "export"):  # declarations and export
             if any((w.lit() or "").startswith("-") and w.lit() not in FORMS["decl"] or (lead_assign(w) and not self.plain(split_assign(w)[1]))
                    or (not lead_assign(w) and w.lit() is None) for w in ops):
                 return stop("a declaration with an option or a value that is not plain in scope")
@@ -1761,12 +1761,12 @@ class Scan:
                                      for w in ops):
                 return add("S", c.line)
             names = {split_assign(w)[0] if lead_assign(w) else w.lit() for w in ops}
-            return add("S", c.line) if names & self.exported else None  # cell A.En: an exported name
-        if p in ("return", "break", "continue"):  # cell C
+            return add("S", c.line) if names & self.exported else None  # an exported name
+        if p in ("return", "break", "continue"):
             return stop("return / break / continue in scope")
-        if p in BUILTIN or p == "select":  # cell P' / B'
+        if p in BUILTIN or p == "select":
             return stop(f"{p} in scope")
-        return add("S", c.line)  # cell P (a program: a tainted word or env prefix (P.En), a tainted stdin, gated)
+        return add("S", c.line)  # a program: a tainted word or env prefix, a tainted stdin, gated
 
     def formcheck(self, c):
         """FORMS: the forms of a statement that FORMS does not hold (result() reports them for statements in scope)."""
@@ -1778,14 +1778,14 @@ class Scan:
                 if v[5] is not None and v[5] not in FORMS["subscript"]:
                     out.append(f"subscript ${{name[{v[5]}]}}")
         out += [f"arithmetic (( {t.strip()} ))" for t in self.atexts(c)
-                if not ARITH_FORM.fullmatch(t) and not ARITH_SET.search(t)]  # an assignment there: cell B*
+                if not ARITH_FORM.fullmatch(t) and not ARITH_SET.search(t)]  # an assignment there
         if c.pname == "[[":
             out += [f"[[ {x} ]]" for x in (w.lit() for w in c.words[c.cw + 1:])
                     if x and re.fullmatch(r"-[a-z]{2}", x) and x not in FORMS["test"]]
         return out
 
     def plain(self, v):
-        """Cell A: literals, $name ${name} ${name op ..} (op :- - :+ + :? ?), an empty array () only."""
+        """Plain values: literals, $name ${name} ${name op ..} (op :- - :+ + :? ?), an empty array () only."""
         return all(p[0] in ("L", "S", "I") or p == ("ARR", []) or (p[0] == "V" and (p[2] == "" or p[2] in XOPS - {":=", "="}) and not p[5])
                    for p in flat(v.parts))
 
@@ -1990,7 +1990,7 @@ class Scan:
                                                                         for n in st.names)):  # names, not Name nodes
                 f.py_sc.add(id(st))
                 f.py_ctx[id(st)] = (defs, mods, infunc, intry)
-                f.local_d |= self.py_binds(st, mods | self.py_loggers(f))  # a logger call is P4, not a receiver
+                f.local_d |= self.py_binds(st, mods | self.py_loggers(f))  # a logger call is not a receiver
                 for e in head:
                     for n in ast.walk(e):
                         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in defs:
@@ -2038,7 +2038,7 @@ class Scan:
             isinstance(a.value, str) or (type(a.value) is int and a.value != 0))))
 
     def py_plain(self, v):
-        """Cell P1: a Name, a constant, an f-string of Names, a literal-key environ read; P3: a Compare / BoolOp."""
+        """A Name, a constant, an f-string of Names, a literal-key environ read, or a Compare / BoolOp."""
         if isinstance(v, (ast.Name, ast.Constant, ast.Compare, ast.BoolOp)):
             return True
         if isinstance(v, ast.JoinedStr):
@@ -2064,54 +2064,54 @@ class Scan:
         def stop(form):
             f.stop(ln, f"Python {form} in scope")
         head = self.py_head(st)
-        top = st.value if isinstance(st, ast.Expr) else None  # the statement's own call: its cell below decides it
+        top = st.value if isinstance(st, ast.Expr) else None  # the statement's own call: its clause below decides it
         if any(isinstance(n, ast.Call) and n is not top and not (isinstance(n.func, ast.Name) and n.func.id in defs)
                and not self.py_plain(n) for e in head for n in ast.walk(e)):
-            add("S", ln)  # cell P5 Fi: a call outside the file anywhere in the head (not an environ read) (G wins)
-        if any(isinstance(n, ast.NamedExpr) for e in head for n in ast.walk(e)):  # cell P1' (NamedExpr)
+            add("S", ln)  # a call outside the file anywhere in the head (not an environ read) (G wins)
+        if any(isinstance(n, ast.NamedExpr) for e in head for n in ast.walk(e)):  # a NamedExpr
             return stop("an assignment expression")
         if isinstance(st, ast.Pass) or (isinstance(st, ast.Expr) and isinstance(st.value, ast.Constant)) or \
                 isinstance(st, (ast.If, ast.While, ast.Assert, ast.Try)) or type(st).__name__ == "TryStar":
-            return None  # cell P-NOBIND, P3 (the test's G row is added by py_rows)
-        if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):  # cell P5 B: binds its name only
+            return None  # the test's G row is added by py_rows
+        if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):  # binds its name only
             # (its body is (d)); a head that runs code at definition time stops
             plain = (ast.Constant, ast.Name, ast.expr_context, ast.arguments, ast.arg, ast.keyword)
             return None if not st.decorator_list and all(isinstance(n, plain) for e in head for n in ast.walk(e)) \
                 else stop("a def or class with a decorator or a computed default, annotation, base or keyword")
-        if isinstance(st, ast.Match):  # cell P3 (match captures)
+        if isinstance(st, ast.Match):  # match captures
             return stop("a match capture") if self.py_binds(st, mods) else None
-        if isinstance(st, (ast.With, ast.AsyncWith)):  # cell P3' (`as`); its head's calls: P5 Fi above
+        if isinstance(st, (ast.With, ast.AsyncWith)):  # `as`; its head's calls: the call clause above
             return stop("a With `as` target") if any(i.optional_vars for i in st.items) else None
-        if isinstance(st, (ast.For, ast.AsyncFor)):  # cell B / B'
+        if isinstance(st, (ast.For, ast.AsyncFor)):
             return None if isinstance(st.target, ast.Name) else stop("a For over a target that is not a Name")
-        if isinstance(st, (ast.Assign, ast.AnnAssign)):  # cell P1 / P1' / P1''
+        if isinstance(st, (ast.Assign, ast.AnnAssign)):
             tg = st.targets if isinstance(st, ast.Assign) else [st.target]
             if not all(isinstance(t, ast.Name) for t in tg):
                 return stop("an assignment to a target that is not a Name")
             return None if st.value is None or self.py_plain(st.value) else stop("an assignment of a computed value")
         call = st.value if isinstance(st, ast.Expr) and isinstance(st.value, ast.Call) else None
-        if call is None:  # cell P1' (AugAssign, global, return ...), C, other statements
+        if call is None:  # AugAssign, global, return ..., other statements
             return stop(f"{type(st).__name__}")
         fn = call.func
         owner = fn.value.id if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) else None
         if (isinstance(fn, ast.Name) and fn.id == "print") or owner == "logging" or owner in self.py_loggers(f):
             filed = any(k.arg == "file" for k in call.keywords) or (owner and re.search(r"FileHandler|filename=",
-                                                                                        f.text))  # cell P4
+                                                                                        f.text))
             return add("S", ln) if filed or f.kind != "py" or f.rel in self.captured else None
         args = self.py_exit(st)
-        if args is not None:  # cell P5 Cf: X-fail (GH) / X-ok / other exits
+        if args is not None:  # an exit call (failing, ok or other)
             return None if self.py_fail(st, infunc, intry) else stop("sys.exit")
-        if isinstance(fn, ast.Attribute) and self.py_root(fn.value) - mods:  # cell P1''' (a receiver)
+        if isinstance(fn, ast.Attribute) and self.py_root(fn.value) - mods:  # a call on a tainted receiver
             return stop("a call on a receiver")
-        if isinstance(fn, ast.Name) and fn.id in defs:  # cell P5 B (its body is gated: (d))
+        if isinstance(fn, ast.Name) and fn.id in defs:  # its body is gated: (d)
             return None
-        # cell P5 Fi: a call outside the file (a tainted argument, positional or keyword such as env=, or in a gated
-        # region); cell P5 En has no clause of its own: os.environ[..] = v is P1' (STOP), os.putenv,
+        # a call outside the file (a tainted argument, positional or keyword such as env=, or in a gated
+        # region); an environ write has no clause of its own: os.environ[..] = v is a STOP, os.putenv,
         # os.environ.update and subprocess env= with a tainted argument are this S row
         return add("S", ln)
 
     def py_loggers(self, f):
-        """Names bound to logging.getLogger(..) in the file (cell P4)."""
+        """Names bound to logging.getLogger(..) in the file."""
         if not hasattr(f, "loggers"):
             f.loggers = {t.id for tree, _ in f.py for n in ast.walk(tree) if isinstance(n, ast.Assign)
                          and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Attribute)

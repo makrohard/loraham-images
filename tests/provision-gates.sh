@@ -64,7 +64,7 @@ inst="$(line_of 'say "install.sh (documented path) as $OPERATOR_USER"')"; lg="$(
   && ok "gui_leak_gate once, after install.sh (lines $inst -> $lg)" || bad "gui_leak_gate call site: install.sh at '$inst', gate at '$lg'"
 
 echo "== desktop browser: the desktop block installs Chromium itself, fatal on failure, before slimming =="
-# The Raspberry Pi OS desktop base no longer ships a browser; the image's own install line is what keeps Chromium.
+# The Raspberry Pi OS desktop base ships no browser; the image's own install line is what keeps Chromium.
 # fixed-string match: these lines hold a trailing backslash and brackets
 line_fixed(){ grep -n -x -F -- "$1" builder/provision.sh | cut -d: -f1; }
 ap="$(line_fixed "  apt-get install -y --no-install-recommends chromium chromium-l10n rpi-chromium-mods upower notification-daemon \\")"

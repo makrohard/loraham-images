@@ -4,10 +4,9 @@
 #
 # Every detach_image() call site is immediately followed by something that rewrites the same
 # backing file — shrink.sh does `sfdisk -N 2` on the partition table and then `truncate`; gate-a2
-# fsck/resize2fs's the copy and boots it. The previous helper ran under `set +e`, ignored a failed
-# umount or `losetup -d`, and cleared MNT_*/LOOPDEV anyway, so a busy unmount let the next
-# attach_loop open a SECOND loop device over a filesystem that was still mounted through the
-# first. That corrupts by timing and surfaces as a bad published image, not as a red build.
+# fsck/resize2fs's the copy and boots it. A busy unmount that does not stop the build lets the
+# next attach_loop open a SECOND loop device over a filesystem still mounted through the first:
+# a timing-dependent corruption that ships as a bad image, not a red build.
 #
 # The real function is extracted from lib.sh (not a copy) and driven with injected failures.
 # shellcheck disable=SC2317,SC2034
@@ -62,7 +61,6 @@ expect "failed losetup -d stops the build"    "DIED: detach: losetup -d failed" 
 expect "surviving loop device stops the build" "DIED: detach: /dev/loop9 still attached" "$(run loop-still-attached)"
 expect "clean detach proceeds"                "REACHED-DESTRUCTIVE"                    "$(run clean)"
 # `losetup -d` is asynchronous, so a device that is still listed for a moment is NORMAL, not busy.
-# Failing on that first probe is what broke the v0.1.6 lite build one second after a resize2fs.
 expect "a briefly-lingering device is waited out, not fatal" \
        "REACHED-DESTRUCTIVE" "$(run loop-clears-late)"
 

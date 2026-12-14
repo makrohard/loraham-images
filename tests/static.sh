@@ -185,9 +185,8 @@ echo "  ok"
 
 echo "== device-suffix derivation is identical in both files =="
 # lhpc-<sfx> (firstboot) and lhpc-recovery-<sfx> must name the SAME device. These two SUFFIX=
-# lines are duplicated verbatim on purpose — a shared library for one line is worse — but they
-# diverged once already (different source, different filter, 5 chars vs 4, uppercase dropped)
-# and that is the string a user reads off a broken box. Compare them instead of trusting care.
+# lines are duplicated verbatim on purpose (a shared library for one line is worse), and that is
+# the string a user reads off a broken box. Compare them instead of trusting care.
 a="$(grep -m1 '^SUFFIX=' overlay/usr/local/sbin/lhpc-firstboot)"
 b="$(grep -m1 '^SUFFIX=' overlay/usr/local/sbin/lhpc-recovery-ap)"
 [ -n "$a" ] && [ "$a" = "$b" ] || { echo "  SUFFIX= derivation differs between firstboot and recovery-ap:"; echo "    firstboot:   $a"; echo "    recovery-ap: $b"; exit 1; }
@@ -196,8 +195,8 @@ echo "  ok: both derive the suffix identically"
 echo "== firstboot: hostname is set BEFORE the device PKI is generated =="
 # LHPC bakes the hostname into its TLS SANs when it first generates its PKI, so a rename
 # afterwards leaves the certificate permanently stale (repairing it needs a destructive CA
-# re-init). The order already holds; this keeps it that way — the two steps are ~15 lines apart
-# in a 600-line file and nothing else expresses the dependency.
+# re-init). This keeps the order: the two steps are ~15 lines apart in a 600-line file and
+# nothing else expresses the dependency.
 _h="$(grep -n '^run_step hostname'   overlay/usr/local/sbin/lhpc-firstboot | cut -d: -f1)"
 _p="$(grep -n '^run_step device_pki' overlay/usr/local/sbin/lhpc-firstboot | cut -d: -f1)"
 { [ -n "$_h" ] && [ -n "$_p" ] && [ "$_h" -lt "$_p" ]; } \
@@ -205,7 +204,7 @@ _p="$(grep -n '^run_step device_pki' overlay/usr/local/sbin/lhpc-firstboot | cut
 echo "  ok: hostname ($_h) precedes device_pki ($_p)"
 
 echo "== firstboot: 'staying armed' is said once, by fail() =="
-# fail() appends "(staying armed)" to every message; a call site that says it too printed it twice.
+# fail() appends "(staying armed)" to every message; a call site that says it too would print it twice.
 grep -q "^fail(){.*(staying armed)" overlay/usr/local/sbin/lhpc-firstboot \
   || { echo "  fail() no longer appends '(staying armed)'"; exit 1; }
 no_match -nE '(^|[^a-z_])fail "[^"]*staying armed' overlay/usr/local/sbin/lhpc-firstboot \
@@ -227,8 +226,8 @@ bash tests/build-blocks.sh || exit 1
 
 echo "== journald: the persistent, capped journal drop-in =="
 # The image keeps the system journal across reboots (Raspberry Pi OS's 40-rpi-volatile-storage.conf
-# makes it volatile; a field test lost its whole day to that). The drop-in must sort after the
-# vendor's 40- file to win, and its settings are the contract: persistent, 128M in all, 16M files.
+# makes it volatile). The drop-in must sort after the vendor's 40- file to win, and its settings
+# are the contract: persistent, 128M in all, 16M files.
 _j=overlay/etc/systemd/journald.conf.d/90-lhpc-persistent.conf
 [ -f "$_j" ] || { echo "  $_j is MISSING"; exit 1; }
 [[ "$(basename "$_j")" > "40-rpi-volatile-storage.conf" ]] \

@@ -13,7 +13,7 @@ MODE="$(cat /etc/lhpc-gate-mode 2>/dev/null || echo firstboot)"
 OP="${OPERATOR_USER:-lhpc}"; UID_OP="$(id -u "$OP" 2>/dev/null || echo 1000)"
 XRD="/run/user/$UID_OP"; PORT="${CONSOLE_PORT:-8443}"
 LHPC="/home/$OP/.local/bin/lhpc"; [ -x "$LHPC" ] || LHPC="$(command -v lhpc || echo lhpc)"
-RUNTIME="/home/$OP/loraham-pi-control"   # assigned HERE, before any use (was used-before-assign)
+RUNTIME="/home/$OP/loraham-pi-control"  # assigned before any use
 as_op(){ runuser -u "$OP" -- env -u INVOCATION_ID HOME="/home/$OP" USER="$OP" LOGNAME="$OP" \
    XDG_RUNTIME_DIR="$XRD" DBUS_SESSION_BUS_ADDRESS="unix:path=$XRD/bus" \
    PATH="/home/$OP/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" "$@"; }
@@ -61,7 +61,7 @@ ok "web + nginx user units active"
 # pc-headless: no Pi-variant state on a pc image. Runs before every variant branch below, so a wrong
 # Pi branch cannot fail first; after the unit waits above, because P4/P5 read the live console.
 # Every row is checked and the block fails once with the list of failed rows, so a kill on the
-# Gate A2 copy shows exactly its own rows (PARTC plan K1-K8).
+# Gate A2 copy shows exactly its own rows.
 if [ "${PLATFORM:-pi}" = pc ]; then
   # path_state P: present | absent | unknown (an ancestor it cannot search, or an ancestor link it cannot
   # resolve: unread is not absent). The only file test of this block (tests/static.sh holds the rest to it).
@@ -117,8 +117,7 @@ if [ "${PLATFORM:-pi}" = pc ]; then
         elif [ -n "$names" ]; then row_bad P6 "NetworkManager profile dir entries in $d: ${names//$'\n'/ }"; fi ;;
     esac
   done
-  # P7 no NetworkManager client: pc reaches a lost box over its wired LAN; with nmcli present the AP rows
-  # and the B1 radio kills must be re-measured
+  # P7 no NetworkManager client: pc reaches a lost box over its wired LAN
   command -v nmcli >/dev/null 2>&1 && row_bad P7 "nmcli present: re-measure the AP rows and the B1 radio kills"
   [ -z "$ROWS" ] || fail "pc rows failed: $ROWS ($WHY)"
   ok "pc P1-P7: no AP profile or rule, no desktop packages or files, console loopback-only without an AP address, no nmcli"
@@ -133,11 +132,11 @@ ok "/healthz answers ($ADDR)"
 curl -fsSk --max-time 5 "https://$ADDR:$PORT/" | grep -qiE '<html|lhpc|console' || fail "web GUI did not load at $ADDR"
 ok "web GUI loads"
 
-# Stack web proxies: a fresh image proxies NO stack page (pages are per radio since LHPC 0.14.0
-# and the image ships no radio list, asserted below). Probe the RENDERED nginx config, not
-# `webserver status`, which never prints a proxy port: every `listen <bind>:<port>` line
-# (lhpc/core/webserver.py) must be the console's own port. step_console's apply promotes the
-# config, so the conf is the evidence of what is both configured AND applied.
+# Stack web proxies: a fresh image proxies NO stack page (pages are per radio and the image ships
+# no radio list, asserted below). Probe the RENDERED nginx config, not `webserver status`, which
+# never prints a proxy port: every `listen <bind>:<port>` line (lhpc/core/webserver.py) must be the
+# console's own port. step_console's apply promotes the config, so the conf is the evidence of what
+# is both configured AND applied.
 [ -z "${PROXY_STACKS:-}" ] || fail "PROXY_STACKS='$PROXY_STACKS' but the image ships no radio list, so no page can be proxied"
 nconf="$RUNTIME/config/nginx/lhpc.conf"
 [ -f "$nconf" ] || fail "rendered nginx config missing: $nconf"
@@ -145,10 +144,8 @@ extra=$(grep -oE "listen +[^ ;]+:[0-9]+" "$nconf" | grep -vE ":$PORT\$" || true)
 [ -z "$extra" ] || fail "stack page proxy rendered on a fresh image: ${extra//$'\n'/ }"
 ok "no stack page proxied (console listener only)"
 
-# SSH policy: driven by SSH_ENABLE, not by variant. Both images now ship recovery SSH on ALL
-# interfaces — a wired/AP recovery path must survive a first-boot failure (an AP-only bind
-# previously locked the operator out). Keep this following the knob so a policy change here
-# cannot leave CI asserting the old posture.
+# SSH policy follows SSH_ENABLE, not the variant. Both images ship recovery SSH on ALL interfaces,
+# so a wired/AP recovery path survives a first-boot failure.
 listeners="$(ss -H -tlnp 'sport = :22' 2>/dev/null | awk '{print $4}')"
 if [ "${SSH_ENABLE:-off}" = "on" ]; then
   echo "$listeners" | grep -qE '(^0\.0\.0\.0:22$|^\*:22$|^\[::\]:22$)' \
@@ -159,7 +156,7 @@ else
   ok "sshd off (SSH_ENABLE!=on)"
 fi
 
-# no hardware + no stack running + daemon start refused. LHPC 0.14 strings: status names the
+# no hardware + no stack running + daemon start refused. The LHPC strings: status names the
 # absent hardware list (lhpc/core/radio_start.py NO_LIST_TEXT); a bare `stack start daemon` with no
 # radio is refused by lhpc/core/instances.py parse_instance; a stack line reads `[id] Name  (state)`
 # (lhpc/core/services.py status, states from lhpc/core/model.py RunState).
@@ -216,9 +213,8 @@ esac
 ok "keyboard toggle matches the layout count"
 if [ "${VARIANT:-}" = desktop ]; then
   # This asserts the CONFIG only — that the three files carry the layout. The typing proof is a
-  # hardware step (press `y`, get `z`), done separately and passed. If you repeat that proof, do it
-  # at a keyboard physically attached to the Pi: over VNC, wayvnc injects through its own virtual
-  # keyboard with its own layout, so a correct configuration looks broken.
+  # hardware step (press `y`, get `z`) at a keyboard attached to the Pi: over VNC, wayvnc injects
+  # through its own virtual keyboard with its own layout, so a correct configuration looks broken.
   for _f in /etc/xdg/labwc/environment /etc/xdg/labwc-greeter/environment "/home/$OP/.config/labwc/environment"; do
     grep -q "^XKB_DEFAULT_LAYOUT=$KB_WANT\$" "$_f" 2>/dev/null \
       || fail "keyboard: $_f does not carry XKB_DEFAULT_LAYOUT=$KB_WANT (desktop session would stay on the base layout)"
@@ -287,10 +283,8 @@ fi
 if [ "${VARIANT:-lite}" = "desktop" ]; then
   # COMPOSITION requirement, not a slimming check: each of these is the reason a purge was safe.
   # chromium is why firefox goes, wayvnc is why realvnc-vnc-server goes, and lightdm and labwc are
-  # the session that the wallpaper below is a background for. If a future base drops one of them,
-  # the corresponding removal stops being safe and someone has to decide what the image is — so
-  # failing here is the point, and it is a product decision rather than upstream drift costing a
-  # saving.
+  # the session that the wallpaper below is a background for. A base without one of them makes the
+  # matching removal unsafe: failing here is the point (a product decision, not upstream drift).
   for p in chromium chromium-common lightdm labwc wayvnc; do
     [ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ] \
       || fail "Desktop composition: $p is not installed, so a slimming purge that relies on it is unsafe"
@@ -302,11 +296,9 @@ if [ "${VARIANT:-lite}" = "desktop" ]; then
   ok "default browser is Chromium (x-www-browser)"
 
   # Deliberately NOT asserted here: that the Chromium and message-catalogue keep sets still exist.
-  # A base that renames or drops de.pak makes slim.sh mark that group STALE and prune nothing, and
-  # the group then ships intact by design. A gate here cannot tell that apart from a prune that
-  # ate its own keep set, and would turn "upstream drift costs savings" into "upstream drift kills
-  # the build". slim.sh re-reads its anchors immediately after pruning instead, which is the only
-  # place that knows whether pruning happened at all.
+  # A base that renames or drops de.pak makes slim.sh mark that group STALE and prune nothing, so the
+  # group ships intact by design; a gate here could not tell that from a prune that ate its own keep
+  # set. slim.sh re-reads its anchors right after pruning instead.
 
   # The assertion the wallpaper keep set exists for: every wallpaper /etc points at is still
   # there. Verified against the image, not against slim.sh's own reasoning about it.

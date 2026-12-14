@@ -120,7 +120,7 @@ done < <(grep -rn --include='*.sh' -E '^[[:space:]]*truncate[[:space:]]' builder
 [ "$n" -gt 0 ] || bad "no truncate found in builder/: the scan itself broke"
 
 echo "== image_env_write: the Pi text is the base's byte for byte; pc adds BOOT_DIR + PLATFORM =="
-# Goldens: tests/golden/README (rendered from the 0420efe heredoc body, never from image_env_write).
+# Goldens: tests/golden/README (never rendered from image_env_write).
 iew(){ # $1 = fixture case, $2 = PLATFORM ('-' = unset) -> writes $iew_file, prints the writer's own output
   rm -rf "$bf_dir/root"; mkdir -p "$bf_dir/root/etc/lhpc"
   # shellcheck disable=SC2046  # one KEY=value word per fixture line, by design

@@ -339,18 +339,17 @@ if [ "$VARIANT" = "desktop" ]; then
   # Chromium CA-trust step. --no-install-recommends: the recommends are not wanted for either.
   apt-get install -y --no-install-recommends python3-markdown libnss3-tools \
     || die "desktop packages (python3-markdown libnss3-tools) failed to install"
-  # The Raspberry Pi OS desktop base no longer pre-installs a browser (browser-choice offers one at first use).
-  # The image keeps Chromium as before: the console, the first-boot CA import and mdview rely on it. upower and
-  # notification-daemon are chromium-common's Recommends that the base no longer brings.
+  # The Raspberry Pi OS desktop base pre-installs no browser (browser-choice offers one at first use).
+  # The image ships Chromium: the console, the first-boot CA import and mdview rely on it. upower and
+  # notification-daemon are chromium-common's Recommends that the base does not bring.
   apt-get install -y --no-install-recommends chromium chromium-l10n rpi-chromium-mods upower notification-daemon \
     || die "desktop browser (chromium chromium-l10n rpi-chromium-mods upower notification-daemon) failed to install"
   command -v update-desktop-database >/dev/null 2>&1 && \
     update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 
   # Launcher clicks otherwise raise an Execute/Open/Cancel chooser on every .desktop file.
-  # `quick_exec` is a LIBFM option, and the operator's own libfm.conf is what the session reads —
-  # a system-wide default under /etc/xdg is silently overridden by it, which is exactly how an
-  # earlier attempt in pcmanfm.conf (a file libfm does not read this key from) achieved nothing.
+  # `quick_exec` is a LIBFM option, and the operator's own libfm.conf is what the session reads: a
+  # system-wide default under /etc/xdg is overridden by it, and pcmanfm.conf does not carry this key.
   # One supported operator account, so the effective config is the only config worth setting.
   ini_set "/home/$OPERATOR_USER/.config/libfm/libfm.conf" config quick_exec 1
 
@@ -460,14 +459,9 @@ mkdir -p /etc /var/lib/lhpc
 LHPC_VER="$(as_op "$LHPC_BIN" --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo unknown)"
 PKG_MANIFEST=/var/lib/lhpc/packages.manifest
 # `dpkg-query -W` lists every package dpkg KNOWS ABOUT, including `rc` — removed, config files
-# kept. apt REMOVES rather than purges when it resolves a conflict, so a package it took out
-# stays in the database and this file reported it as if it were installed. That made published
-# release evidence overstate the image: v0.6.0's list showed BOTH chrony and systemd-timesyncd,
-# which cannot be co-installed at all (both Provides/Conflicts/Replaces time-daemon).
-# Measured 2026-09-15 in a debian:trixie container: installing chrony prints
-# "Removing systemd-timesyncd", leaves it `rc`, and the old format string still listed it.
-# Filter on the installed state. Purged packages were always absent, which is why slimming's own
-# targets looked correct and hid this.
+# kept. apt REMOVES rather than purges when it resolves a conflict (installing chrony leaves
+# systemd-timesyncd `rc`; both provide time-daemon and cannot be co-installed). Filter on the
+# installed state, so the release evidence names only what the image carries.
 dpkg-query -W -f='${db:Status-Abbrev} ${binary:Package} ${Version}\n' \
   | awk '$1=="ii" {print $2, $3}' | sort > "$PKG_MANIFEST"
 [ -s "$PKG_MANIFEST" ] || die "package manifest is empty"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# loraham-images — first boot proxies NO stack page by default. Since LHPC 0.14.0 a page is per
-# radio (`<stack>@<rid>`) and the image ships no radio list, so a stack proxy at first boot is
+# loraham-images — first boot proxies NO stack page by default. A page is per radio
+# (`<stack>@<rid>`) and the image ships no radio list, so a stack proxy at first boot is
 # refused and firstboot never completes. Runs the real step_stackweb with the shipped defaults
 # against an lhpc stub that records every call.
 set -o errexit -o nounset -o pipefail
@@ -47,7 +47,7 @@ for PROXY_MODE in ap local; do
   echo "  ok: PROXY_MODE=$PROXY_MODE: a refused proxy stops first boot"
 done
 echo "== docs: 0.14.0 commands name the instance (<stack>@<rid>) =="
-# A bare stack in `lhpc stack start|stop`, `lhpc webserver proxy` is refused by LHPC 0.14.0.
+# A bare stack in `lhpc stack start|stop`, `lhpc webserver proxy` is refused by LHPC.
 bad="$(grep -nE 'lhpc (stack (start|stop)|webserver proxy) (meshcom|meshtastic|meshcore|graywolf|reticulum)( |$|`)' \
         README.md docs/*.md)" || [ $? = 1 ] || { echo "  grep could not read the docs (a missing or unreadable input)"; exit 1; }
 [ -z "$bad" ] || { echo "  bare stack names:"; printf '%s\n' "$bad" | sed 's/^/    /'; exit 1; }

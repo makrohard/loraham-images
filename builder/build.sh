@@ -93,18 +93,13 @@ fi
 # overlay (firstboot + growroot programs + units + generated boot README later)
 # TWO --no-preserve attributes, for TWO reasons. Do not "restore" either:
 #   ownership — a GitHub-hosted runner checks the repo out as uid/gid 1001, and inside the image
-#     uid 1001 is the OPERATOR (allocated 1001 because the base's `pi` still held 1000 when
-#     provision.sh created it). `cp -a` handed /, /etc, /etc/systemd{,/system}, /usr/local{,/sbin}
-#     — every directory this copy traverses — to the operator account, who could then replace
-#     anything in /etc without sudo. seal.sh asserts the result; see its ownership block.
-#   mode — the same mechanism one attribute over: the source directory's mode is stamped onto the
-#     EXISTING /, /etc and /usr (measured: a 0700 /etc came back 0755). Dropping it leaves every
-#     existing directory alone, which is the point.
+#     uid 1001 is the OPERATOR. Preserved, it would hand /, /etc, /usr/local and every directory
+#     this copy traverses to the operator account. seal.sh asserts the result (its ownership block).
+#   mode — the source directory's mode would be stamped onto the EXISTING /, /etc and /usr.
 cp -a --no-preserve=ownership,mode "$_repo/overlay/." "$ROOT/"
 # ...but dropping mode also means every copied FILE lands 0644 (cp uses 0666 & ~umask, NOT the
-# source mode), so the programs must have their executable bit put back. Derived from the source
-# tree, not a list of names: a fifth program must not ship non-executable. seal.sh asserts the
-# four it knows about, and would fail the build if this ever stopped working.
+# source mode), so the programs get their executable bit back, derived from the source tree, not
+# a list of names. seal.sh asserts it for the four programs it knows.
 while IFS= read -r -d '' _rel; do
   chmod 0755 "$ROOT/$_rel"
 done < <(find "$_repo/overlay" -mindepth 1 -type f -perm -u+x -printf '%P\0')
@@ -142,7 +137,7 @@ render_doc(){
 render_doc > "$ROOT$BOOT_DIR/README.txt"
 render_doc > "$ROOT/etc/motd"
 
-# Wi-Fi power-save disable drop-in (§2.9) — Lite only (container never detects wifi).
+# Wi-Fi power-save disable drop-in — Lite only (container never detects wifi).
 if [ "${WIFI_POWERSAVE_DISABLE:-0}" = "1" ]; then
   install -d -m0755 "$ROOT/etc/NetworkManager/conf.d"
   cat > "$ROOT/etc/NetworkManager/conf.d/wifi-nopowersave.conf" <<'EOF'
@@ -207,9 +202,8 @@ mount_image "$ROOT"
 set +e
 # --capability=all: the guest runs the upstream install path (apt, dpkg maintainer scripts,
 # systemd inside the container) and a non-root user manager that needs bounding-set
-# capabilities it cannot otherwise obtain here (218/CAPABILITIES). Narrowing this was tried
-# and is not worth the fragility: the input is trusted — our own overlay plus a pinned,
-# SHA-verified base — and the container is thrown away at the end of the job.
+# capabilities it cannot otherwise obtain here (218/CAPABILITIES). Not narrowed: the input is
+# trusted (our own overlay plus a pinned, SHA-verified base) and the container is thrown away.
 SYSTEMD_NSPAWN_LOCK=0 timeout 9000 systemd-nspawn --directory="$ROOT" --boot --register=no \
     --capability=all --machine=lhpcbuild --resolv-conf=off --timezone=off </dev/null
 nspawn_rc=$?
@@ -287,9 +281,9 @@ ln -sf ../lhpc-recovery-ap.service "$ROOT/etc/systemd/system/multi-user.target.w
 rm -f "$ROOT/etc/systemd/system/sysinit.target.wants/rpi-resize.service"
 # Debian's nftables.service loads /etc/nftables.conf at boot: `flush ruleset` plus an empty
 # accept-all `table inet filter`. The image's firewall is LHPC's own lhpc-firewall.service, which
-# needs nothing from it (it only orders itself after it), so the stock table did one thing on a
-# fresh box: the dashboard reported "foreign rules present" about rules nobody wrote. The package
-# enables the unit when LHPC's bootstrap installs nftables, so this undoes that on both variants.
+# needs nothing from it, and the stock table only makes the dashboard report "foreign rules
+# present". The package enables the unit when LHPC's bootstrap installs nftables, so this undoes
+# that on both variants.
 if [ -e "$ROOT/usr/lib/systemd/system/nftables.service" ]; then
   systemctl --root="$ROOT" --quiet disable nftables.service || die "could not disable nftables.service"
   log "disabled Debian's nftables.service (lhpc-firewall.service owns the ruleset)"
@@ -326,16 +320,14 @@ fi
 group_end
 
 # ---- cleanup, then seal ----------------------------------------------------
-# Cleanup runs BEFORE seal.sh so that "sealed" means FINAL. It used to run after, which left
-# the private-key scan and every other invariant asserted against a filesystem that then
-# changed. These are all deletions, so nothing unsafe shipped — but the seal should be the last
-# thing that touches the image, or it is not a seal.
+# Cleanup runs BEFORE seal.sh: the seal asserts the final filesystem and is the last thing that
+# touches the image.
 # clear apt caches / logs / history to shrink
 chroot "$ROOT" apt-get clean 2>/dev/null || true
 rm -rf "$ROOT/var/lib/apt/lists/"* "$ROOT/var/cache/apt/archives/"*.deb 2>/dev/null || true
 # pip's download/wheel cache from auto-install (operator) and any root-side pip run. Already
-# compressed wheels, so it costs the .img.xz nearly its full size (173 MB on Desktop v0.9.2)
-# and nothing on the box ever reads it again. seal.sh asserts it is gone.
+# compressed wheels, so it costs the .img.xz nearly its full size, and nothing on the box reads
+# it again. seal.sh asserts it is gone.
 rm -rf "$ROOT/home/$OPERATOR_USER/.cache/pip" "$ROOT/root/.cache/pip"
 find "$ROOT/var/log" -type f -exec truncate -s0 {} + 2>/dev/null || true
 rm -f "$ROOT/root/.bash_history" "$ROOT/home/$OPERATOR_USER/.bash_history" 2>/dev/null || true
@@ -385,9 +377,9 @@ if [ -s "$SLIM_REPORT" ]; then
   } >> "$SLIM_REPORT"
   # Surface the guest's warnings as real run annotations. slim.sh cannot do this itself: inside
   # the nspawn console every line carries a systemd prefix, and the runner only honours a workflow
-  # command at the start of a line, so its own ::warning:: was literal text (measured on run
-  # 34864391240). Here we are on the host and on stdout, where the rule holds. A clean build has
-  # no such lines and this loop runs zero times.
+  # command at the start of a line, so a ::warning:: emitted there stays literal text. Here, on
+  # the host and on stdout, the rule holds and the annotation works. A clean build has no such
+  # lines and this loop runs zero times.
   sed -n 's/^.*slim WARNING: //p' "$SLIM_REPORT" | while IFS= read -r _w; do
     printf '::warning::slim (%s): %s\n' "$VARIANT" "$_w"
   done

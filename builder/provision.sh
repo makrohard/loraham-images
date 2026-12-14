@@ -349,7 +349,7 @@ if [ "$VARIANT" = "desktop" ]; then
 
   # Launcher clicks otherwise raise an Execute/Open/Cancel chooser on every .desktop file.
   # `quick_exec` is a LIBFM option, and the operator's own libfm.conf is what the session reads: a
-  # system-wide default under /etc/xdg is overridden by it, and pcmanfm.conf does not carry this key.
+  # system-wide default under /etc/xdg is overridden by it, and libfm does not read this key from pcmanfm.conf.
   # One supported operator account, so the effective config is the only config worth setting.
   ini_set "/home/$OPERATOR_USER/.config/libfm/libfm.conf" config quick_exec 1
 

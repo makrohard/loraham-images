@@ -320,8 +320,8 @@ fi
 group_end
 
 # ---- cleanup, then seal ----------------------------------------------------
-# Cleanup runs BEFORE seal.sh: the seal asserts the final filesystem and is the last thing that
-# touches the image.
+# Cleanup runs BEFORE seal.sh, so the seal asserts the final file tree; after it only shrink.sh
+# touches the image (unmounted: fsck, zerofree, resize, partition shrink, truncate).
 # clear apt caches / logs / history to shrink
 chroot "$ROOT" apt-get clean 2>/dev/null || true
 rm -rf "$ROOT/var/lib/apt/lists/"* "$ROOT/var/cache/apt/archives/"*.deb 2>/dev/null || true

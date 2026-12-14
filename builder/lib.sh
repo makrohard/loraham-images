@@ -98,13 +98,8 @@ mount_image() {
   log "mounted p${ROOT_PART} -> $root , p${BOOT_PART} -> $MNT_BOOT"
 }
 
-# Detach explicitly (in addition to the EXIT trap) so a phase can re-attach cleanly.
-# STRICT phase-boundary detach. Every call site is followed by something destructive on the
-# SAME backing file: shrink.sh runs sfdisk over the partition table and then truncates the raw
-# image; gate-a2 fsck/resize2fs's it. A busy unmount must stop the build, or a re-attach makes a
-# SECOND loop device rewrite a filesystem still mounted through the first (a timing-dependent
-# corruption that ships as a bad image). So: sync, unmount child before parent, verify neither
-# path is still a mountpoint, verify the loop device is really gone, and only then clear state.
+# A failed detach must stop the build before another loop device can rewrite
+# the same backing file while its filesystem is still mounted.
 # The EXIT trap keeps using cleanup_image(), which stays best-effort on purpose.
 detach_image() {
   sync
@@ -223,14 +218,8 @@ strip_device_secrets() {
   log "assert OK: device secrets absent (config/secrets/ empty, no config/secrets.toml)"
 }
 
-# strip_console_boot_state RUNTIME (every platform): the console starts in the build boot and leaves its
-# own records there: update checks, maintenance tasks, webserver evidence, its socket and locks, and a
-# staged nginx conf that names the stripped certs. Each is per device and written again at first boot,
-# so state/ ships at its baseline set (the case below; desktop adds sideband/, the Sideband stack's state
-# root) with run/ 0700. The top level of state/ is checked name for name, from a listing that must
-# succeed: an unexpected record fails the build instead of shipping. locks/ is checked by name only (its
-# source and job names follow the manifest). The absent check is its own, so a deletion that does
-# nothing dies with its own text.
+# Remove device-specific console state and reject unexpected top-level state entries.
+# Require mode 0700 on state/run if present.
 strip_console_boot_state() {
   local r="$1" p e names
   local strip="state/maintenance.json state/selfupdate.json state/stackupdates.json state/webserver.json

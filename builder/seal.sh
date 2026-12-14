@@ -249,15 +249,8 @@ log "assert OK: Debian's nftables.service not enabled"
 
 # (h) every object the overlay maps into the image is owned by root.
 #
-# DERIVED from the source tree, never a hand-kept list. A GitHub-hosted runner checks the repo out
-# as uid/gid 1001, and inside the image uid 1001 is the OPERATOR, so a plain `cp -a` would hand /,
-# /etc and /usr to the account that ships with a documented public password. build.sh copies with
-# --no-preserve=ownership,mode; this gate keeps it that way and grows with the overlay.
-#
-# Checked WITHOUT dereferencing: `find` does not follow symlinks unless given -L, and `stat` would
-# resolve them — a symlink's own ownership is what we are asserting. %U/%G are the NUMERIC ids
-# (%u/%g would be the names); comparing numbers means a uid with no passwd entry cannot slip
-# through, and no name lookup is involved at all.
+# Require root ownership of every overlay destination, including the root directory.
+# Check numeric IDs without following symlinks.
 if [ -d "$OVERLAY" ]; then
   bad=()
   while IFS= read -r -d '' rel; do

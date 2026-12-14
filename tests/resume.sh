@@ -63,11 +63,8 @@ out="$(boot "PASSWORD=corrected" "HOSTNAME=shack")"
 refute "the corrected config is the new baseline" "clearing step markers" "$out"
 
 # --- the PKI marker must survive a config change ---------------------------------------------
-# `lhpc webserver init` EXITS 1 over an existing PKI (recreating the CAs is destructive), so if a
-# config-change rerun replayed device_pki the box would loop forever. The marker is the predicate
-# for "we already made a PKI": `webserver verify` also validates nginx config, the console unit
-# and the exposure plan, so it fails WITH the PKI present after an attempt that died at
-# expose/console.
+# Preserve device_pki.done across config changes: replaying init --confirm-recreate
+# would replace the established CAs. webserver verify also checks later console setup.
 echo "== device_pki.done survives a config change; other markers do not =="
 rm -f "$STATE"/*.done "$STATE/config.hash"
 boot "PASSWORD=first" >/dev/null

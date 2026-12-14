@@ -91,15 +91,10 @@ if [ "${PLATFORM:-pi}" = pc ]; then
 fi
 
 # overlay (firstboot + growroot programs + units + generated boot README later)
-# TWO --no-preserve attributes, for TWO reasons. Do not "restore" either:
-#   ownership — a GitHub-hosted runner checks the repo out as uid/gid 1001, and inside the image
-#     uid 1001 is the OPERATOR. Preserved, it would hand /, /etc, /usr/local and every directory
-#     this copy traverses to the operator account. seal.sh asserts the result (its ownership block).
-#   mode — the source directory's mode would be stamped onto the EXISTING /, /etc and /usr.
+# Preserving runner ownership could give the image operator control of system
+# directories. Preserving modes could overwrite existing directory permissions.
 cp -a --no-preserve=ownership,mode "$_repo/overlay/." "$ROOT/"
-# ...but dropping mode also means every copied FILE lands 0644 (cp uses 0666 & ~umask, NOT the
-# source mode), so the programs get their executable bit back, derived from the source tree, not
-# a list of names. seal.sh asserts it for the four programs it knows.
+# Restore executable bits from the source tree. seal.sh checks the four known programs.
 while IFS= read -r -d '' _rel; do
   chmod 0755 "$ROOT/$_rel"
 done < <(find "$_repo/overlay" -mindepth 1 -type f -perm -u+x -printf '%P\0')
@@ -200,10 +195,8 @@ group_begin "provision (systemd-nspawn --boot)"
 attach_loop "$IMG"
 mount_image "$ROOT"
 set +e
-# --capability=all: the guest runs the upstream install path (apt, dpkg maintainer scripts,
-# systemd inside the container) and a non-root user manager that needs bounding-set
-# capabilities it cannot otherwise obtain here (218/CAPABILITIES). Not narrowed: the input is
-# trusted (our own overlay plus a pinned, SHA-verified base) and the container is thrown away.
+# Provisioning needs the full capability set for systemd and the user manager.
+# The build trusts its overlay and verifies the downloaded base against its checksum.
 SYSTEMD_NSPAWN_LOCK=0 timeout 9000 systemd-nspawn --directory="$ROOT" --boot --register=no \
     --capability=all --machine=lhpcbuild --resolv-conf=off --timezone=off </dev/null
 nspawn_rc=$?
@@ -282,8 +275,7 @@ rm -f "$ROOT/etc/systemd/system/sysinit.target.wants/rpi-resize.service"
 # Debian's nftables.service loads /etc/nftables.conf at boot: `flush ruleset` plus an empty
 # accept-all `table inet filter`. The image's firewall is LHPC's own lhpc-firewall.service, which
 # needs nothing from it, and the stock table only makes the dashboard report "foreign rules
-# present". The package enables the unit when LHPC's bootstrap installs nftables, so this undoes
-# that on both variants.
+# present". Disable the stock unit on every variant to avoid a redundant firewall table.
 if [ -e "$ROOT/usr/lib/systemd/system/nftables.service" ]; then
   systemctl --root="$ROOT" --quiet disable nftables.service || die "could not disable nftables.service"
   log "disabled Debian's nftables.service (lhpc-firewall.service owns the ruleset)"
@@ -320,8 +312,8 @@ fi
 group_end
 
 # ---- cleanup, then seal ----------------------------------------------------
-# Cleanup runs BEFORE seal.sh, so the seal asserts the final file tree; after it only shrink.sh
-# touches the image (unmounted: fsck, zerofree, resize, partition shrink, truncate).
+# Cleanup precedes sealing so the assertions cover the final file tree.
+# shrink.sh then operates on the unmounted image.
 # clear apt caches / logs / history to shrink
 chroot "$ROOT" apt-get clean 2>/dev/null || true
 rm -rf "$ROOT/var/lib/apt/lists/"* "$ROOT/var/cache/apt/archives/"*.deb 2>/dev/null || true

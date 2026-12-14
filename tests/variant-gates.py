@@ -1714,9 +1714,9 @@ class Scan:
             return stop("a binding expansion or an arithmetic assignment in scope")
         if self.reads_state(c):
             return stop("a read of $? $_ PIPESTATUS BASH_* in scope")
-        if c.kind in ("case", "pat"):  # a case head; a pattern is covered by its head's row
+        if c.kind in ("case", "pat"):  # Patterns are classified separately by cmd_rows.
             return None if c.kind == "pat" or self.g_row(f, c) else stop("a case head in scope that is not a G row")
-        if c.kind == "for":  # BIND taints the var; its body is gated: (b)
+        if c.kind == "for":  # BIND taints the var; its body is gated
             if not c.forin and c.func and any(k.startswith(f"{c.func}:") for k in self.fd):
                 return stop("`for NAME` over the positionals in a function with a tainted $N")
             return None
@@ -1741,14 +1741,13 @@ class Scan:
             term = not self.taken(c) and all(r[1] in (">&", "1>&") and r[2].lit() == "2" for r in c.redirs) and \
                 (f.rel, c.func) not in self.capf and f.rel not in self.captured
             return None if term else add("S", c.line)
-        if callee in self.funcs:  # an in-scan function (its body is gated: (d))
+        if callee in self.funcs:  # an in-scan function (its body is gated)
             if any(id(x) in self.sc for x in c.pipefrom) or \
                     [r for r in c.redirs if r[1] in ("<<", "<<-", "<<<") and (mt or gated)]:
                 return stop("an in-scan function reading a tainted stdin")
-            # its output redirected, or a "$@" forwarder that hands the words to a program outside the scan,
-            # so its call is an S row when it mentions a tainted value or sits in a gated region
+            # Redirected output is an S row. A forwarder also needs a tainted mention or gated region.
             return add("S", c.line) if self.wout(c) or (callee in self.fwd and (mt or gated)) else None
-        if p in ("[", "[[", "test"):  # a test outside a condition is not a G row
+        if p in ("[", "[[", "test"):  # A test not already classified as a G row.
             return stop("a test with a tainted word that is not a G row") if mt else None
         if p in NOBIND:
             return None
@@ -1778,7 +1777,7 @@ class Scan:
                 if v[5] is not None and v[5] not in FORMS["subscript"]:
                     out.append(f"subscript ${{name[{v[5]}]}}")
         out += [f"arithmetic (( {t.strip()} ))" for t in self.atexts(c)
-                if not ARITH_FORM.fullmatch(t) and not ARITH_SET.search(t)]  # an assignment there
+                if not ARITH_FORM.fullmatch(t) and not ARITH_SET.search(t)]  # Assignments are handled separately.
         if c.pname == "[[":
             out += [f"[[ {x} ]]" for x in (w.lit() for w in c.words[c.cw + 1:])
                     if x and re.fullmatch(r"-[a-z]{2}", x) and x not in FORMS["test"]]
@@ -2074,7 +2073,7 @@ class Scan:
                 isinstance(st, (ast.If, ast.While, ast.Assert, ast.Try)) or type(st).__name__ == "TryStar":
             return None  # the test's G row is added by py_rows
         if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):  # binds its name only
-            # (its body is (d)); a head that runs code at definition time stops
+            # a head that runs code at definition time stops
             plain = (ast.Constant, ast.Name, ast.expr_context, ast.arguments, ast.arg, ast.keyword)
             return None if not st.decorator_list and all(isinstance(n, plain) for e in head for n in ast.walk(e)) \
                 else stop("a def or class with a decorator or a computed default, annotation, base or keyword")
@@ -2103,7 +2102,7 @@ class Scan:
             return None if self.py_fail(st, infunc, intry) else stop("sys.exit")
         if isinstance(fn, ast.Attribute) and self.py_root(fn.value) - mods:  # a call on a tainted receiver
             return stop("a call on a receiver")
-        if isinstance(fn, ast.Name) and fn.id in defs:  # its body is gated: (d)
+        if isinstance(fn, ast.Name) and fn.id in defs:  # its body is gated
             return None
         # a call outside the file (a tainted argument, positional or keyword such as env=, or in a gated
         # region); an environ write has no clause of its own: os.environ[..] = v is a STOP, os.putenv,
@@ -2111,7 +2110,7 @@ class Scan:
         return add("S", ln)
 
     def py_loggers(self, f):
-        """Names bound to logging.getLogger(..) in the file."""
+        """Names assigned the result of a .getLogger(...) call."""
         if not hasattr(f, "loggers"):
             f.loggers = {t.id for tree, _ in f.py for n in ast.walk(tree) if isinstance(n, ast.Assign)
                          and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Attribute)

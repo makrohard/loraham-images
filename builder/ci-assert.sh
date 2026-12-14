@@ -13,7 +13,7 @@ MODE="$(cat /etc/lhpc-gate-mode 2>/dev/null || echo firstboot)"
 OP="${OPERATOR_USER:-lhpc}"; UID_OP="$(id -u "$OP" 2>/dev/null || echo 1000)"
 XRD="/run/user/$UID_OP"; PORT="${CONSOLE_PORT:-8443}"
 LHPC="/home/$OP/.local/bin/lhpc"; [ -x "$LHPC" ] || LHPC="$(command -v lhpc || echo lhpc)"
-RUNTIME="/home/$OP/loraham-pi-control"  # assigned before any use
+RUNTIME="/home/$OP/loraham-pi-control"
 as_op(){ runuser -u "$OP" -- env -u INVOCATION_ID HOME="/home/$OP" USER="$OP" LOGNAME="$OP" \
    XDG_RUNTIME_DIR="$XRD" DBUS_SESSION_BUS_ADDRESS="unix:path=$XRD/bus" \
    PATH="/home/$OP/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" "$@"; }
@@ -144,8 +144,7 @@ extra=$(grep -oE "listen +[^ ;]+:[0-9]+" "$nconf" | grep -vE ":$PORT\$" || true)
 [ -z "$extra" ] || fail "stack page proxy rendered on a fresh image: ${extra//$'\n'/ }"
 ok "no stack page proxied (console listener only)"
 
-# SSH policy follows SSH_ENABLE, not the variant. Both images ship recovery SSH on ALL interfaces,
-# so a wired/AP recovery path survives a first-boot failure.
+# SSH policy follows SSH_ENABLE. Recovery SSH needs a wildcard listener.
 listeners="$(ss -H -tlnp 'sport = :22' 2>/dev/null | awk '{print $4}')"
 if [ "${SSH_ENABLE:-off}" = "on" ]; then
   echo "$listeners" | grep -qE '(^0\.0\.0\.0:22$|^\*:22$|^\[::\]:22$)' \
@@ -281,10 +280,8 @@ fi
 # the fail-soft contract, and a gate that inverted it would be worse than no gate. A check fires
 # only when the thing still exists and the piece we promised to keep is the piece that is gone.
 if [ "${VARIANT:-lite}" = "desktop" ]; then
-  # COMPOSITION requirement, not a slimming check: each of these is the reason a purge was safe.
-  # chromium is why firefox goes, wayvnc is why realvnc-vnc-server goes, and lightdm and labwc are
-  # the session that the wallpaper below is a background for. A base without one of them makes the
-  # matching removal unsafe: failing here is the point (a product decision, not upstream drift).
+  # The finished Desktop image needs Chromium and wayvnc to replace the removed
+  # applications, and lightdm and labwc for the desktop session.
   for p in chromium chromium-common lightdm labwc wayvnc; do
     [ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ] \
       || fail "Desktop composition: $p is not installed, so a slimming purge that relies on it is unsafe"

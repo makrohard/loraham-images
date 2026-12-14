@@ -2,13 +2,8 @@
 # Drive the REAL lhpc-recovery-ap against a stubbed nmcli that keeps a profile store, so the
 # persisted-profile cases are exercised rather than reasoned about.
 #
-# Both cases are lockout paths, not hygiene: this script only runs when first boot has NOT
-# completed, and in the growroot-failure state firstboot never runs to repair anything. So a
-# profile left in a bad state, or a fallback wrongly suppressed, is permanent on a Wi-Fi-only box.
-#
-# Assertions read the SCRIPT-UNDER-TEST's own output and the resulting profile STORE — never a
-# log of attempted nmcli commands, which is written before a command runs and cannot show that
-# it worked.
+# Recovery AP activation matters when first boot cannot complete.
+# Check the resulting profile and activation outcome, not merely attempted commands.
 set -o errexit -o nounset -o pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 

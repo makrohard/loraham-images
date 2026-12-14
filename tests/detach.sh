@@ -2,11 +2,8 @@
 # Prove the STRICT phase-boundary detach stops the build instead of walking into a destructive
 # operation on a still-mounted image.
 #
-# Every detach_image() call site is immediately followed by something that rewrites the same
-# backing file — shrink.sh does `sfdisk -N 2` on the partition table and then `truncate`; gate-a2
-# fsck/resize2fs's the copy and boots it. A busy unmount that does not stop the build lets the
-# next attach_loop open a SECOND loop device over a filesystem still mounted through the first:
-# a timing-dependent corruption that ships as a bad image, not a red build.
+# A failed detach must stop the build before another loop device can rewrite
+# the same backing file while its filesystem is still mounted.
 #
 # The real function is extracted from lib.sh (not a copy) and driven with injected failures.
 # shellcheck disable=SC2317,SC2034

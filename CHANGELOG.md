@@ -2,6 +2,10 @@
 
 Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](docs/maintenance.md).
 
+## Unreleased
+
+- mdview runs no script from a document.
+
 ## v0.16.13
 - Rebuild on `loraham-pi-control` **v0.16.13** (`727e18c`); see that repo's changelog.
 - First boot applies the firewall through root-owned code only: it takes just the rules from the

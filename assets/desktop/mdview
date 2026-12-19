@@ -58,7 +58,9 @@ def render(src, depth=0, done=None):
         return m.group(0)
 
     body = LINK.sub(fix, body)
+    # Before any text of the document: its raw HTML may show pictures and links, never run script or embed a page.
     doc = ('<!doctype html><meta charset=utf-8>'
+           '<meta http-equiv="Content-Security-Policy" content="script-src \'none\'; object-src \'none\'; frame-src \'none\'">'
            '<base href="file://' + base + '/">'
            '<title>' + html.escape(os.path.basename(src)) + '</title>'
            '<style>' + CSS + '</style>' + body)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests for assets/desktop/mdview: the rendered HTML goes into a private per-user folder (0700, files 0600),
-never world-readable into the shared temp dir. Runs mdview's own render() with a stub markdown module."""
+never world-readable into the shared temp dir, and no script of a document runs. Runs mdview's own render() with a stub markdown module."""
 from __future__ import annotations
 
 import os
@@ -13,6 +13,7 @@ import types
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = (ROOT / "assets/desktop/mdview").read_text()
 MAIN = "sys.exit(main())"
+CSP = """<meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'; frame-src 'none'">"""
 fails = 0
 
 
@@ -54,7 +55,7 @@ with tempfile.TemporaryDirectory() as tmp:
     docs = pathlib.Path(tmp, "docs")
     docs.mkdir()
     a, b = docs / "a.md", docs / "b.md"
-    a.write_text('<a href="b.md">next</a>')
+    a.write_text('first page <a href="b.md">next</a>')
     b.write_text("second page")
     a.chmod(0o600)
     for case, env, want_dir in (
@@ -72,6 +73,9 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"{case}: a.md output is 0600", mode(out), "0o600")
         check(f"{case}: b.md output is 0600", mode(out_b), "0o600")
         check(f"{case}: link points at the b.md output", f'href="file://{out_b}"' in pathlib.Path(out).read_text(), True)
+        for page, text in ((out, "first page"), (out_b, "second page")):
+            html = pathlib.Path(page).read_text()
+            check(f"{case}: scripts are forbidden before the {text}'s own text", html.count(CSP) == 1 and html.index(CSP) < html.index(text), True)
         names |= {os.path.basename(out), os.path.basename(out_b)}
 check("no output of this run in the shared temp dir", sorted(n for n in names if os.path.exists(os.path.join(shared, n))), [])
 

@@ -42,7 +42,7 @@ expect(){ case "$3" in *"$2"*) echo "  ok: $1";; *) echo "  FAIL: $1 — want '$
 expect "valid config accepted"       "AP_PSK=abcdefgh" "$(run $'HOSTNAME=lab\nPASSWORD=secret1\nAP_PSK=abcdefgh\nWIFI_COUNTRY=de\nCALL=N0CALL')"
 expect "country upper-cased"         "WIFI_COUNTRY=DE" "$(run 'WIFI_COUNTRY=de')"
 expect "inline comment stripped"     "AP_PSK=abcdefgh;" "$(run 'AP_PSK=abcdefgh   # note')"
-expect "misspelled key rejected"     "REJECT: unknown key 'PASSWROD'" "$(run 'PASSWROD=secret')"
+expect "misspelled key rejected"     "REJECT: line 1: unknown key (typo?) — supported: HOSTNAME PASSWORD" "$(run 'PASSWROD=secret')"
 # The global callsign takes the BARE base call: LHPC refuses an SSID/portable suffix there, so a
 # CALL that carries one must be caught in the config file, not by a failed `lhpc config` mid-boot.
 expect "CALL with an SSID rejected"  "REJECT: CALL must be your bare base callsign" "$(run 'CALL=N0CALL-10')"
@@ -59,7 +59,7 @@ expect "timezone traversal rejected" "REJECT: TIMEZONE must be a zone name" "$(r
 expect "absolute timezone rejected"  "REJECT: TIMEZONE must be a zone name" "$(run 'TIMEZONE=/usr/share/zoneinfo/Europe/Berlin')"
 expect "short PSK rejected"          "REJECT: AP_PSK must be 8" "$(run 'AP_PSK=short')"
 expect "bad hostname rejected"       "REJECT: HOSTNAME may contain" "$(run 'HOSTNAME=bad host')"
-expect "malformed line rejected"     "REJECT: malformed line" "$(run 'this is not valid')"
+expect "malformed line rejected"     "REJECT: line 1 is not KEY=VALUE" "$(run 'this is not valid')"
 expect "single layout accepted"      "KEYBOARD=us"     "$(run 'KEYBOARD=us')"
 expect "dual layout accepted"        "KEYBOARD=de,us"  "$(run 'KEYBOARD=de,us')"
 expect "unknown layout rejected"     "REJECT: KEYBOARD layout 'xx' is not a known xkb layout" "$(run 'KEYBOARD=xx')"
@@ -97,8 +97,22 @@ bootdir_run(){ # $1 = lhpc-config.txt text in the fixture boot dir -> a CFG dump
   )
 }
 expect "config read from BOOT_DIR"      "HOSTNAME=lab;" "$(bootdir_run 'HOSTNAME=lab')"
-expect "bad key rejected from BOOT_DIR" "REJECT: lhpc-config.txt invalid: unknown key 'PASSWROD'" "$(bootdir_run 'PASSWROD=x')"
-expect "error file written in BOOT_DIR" "unknown key 'PASSWROD'" "$(cat "$bd/esp/lhpc-config-error.txt" 2>/dev/null)"
+expect "bad key rejected from BOOT_DIR" "REJECT: lhpc-config.txt invalid: line 1: unknown key" "$(bootdir_run 'PASSWROD=x')"
+expect "error file written in BOOT_DIR" "line 1: unknown key" "$(cat "$bd/esp/lhpc-config-error.txt" 2>/dev/null)"
+# A mistyped password line: the error file and the log name the line of the file, never its text.
+echo "== a refused line is named by its number, never quoted =="
+refused(){ # $1 = line 3 of the file, $2 = the reason wanted in the output and in the error file
+  local out; out="$(bootdir_run $'# first line\n\n'"$1")
+$(cat "$bd/esp/lhpc-config-error.txt" 2>/dev/null)"
+  if [ "$(grep -cF -- "$2" <<<"$out")" = 2 ] && ! grep -q hunter <<<"$out"; then echo "  ok: $2 (${1@Q})"
+  else echo "  FAIL: want '$2' twice and no 'hunter' in '$out'"; fails=1; fi
+}
+refused 'PASSWORD hunter22'         'line 3 is not KEY=VALUE'
+refused 'PASSWORD hunter=22'        'line 3: unknown key'
+refused 'hunter=22'                 'line 3: unknown key'
+refused 'PASSWORDhunter=22'         'line 3: unknown key'
+refused $'PASSWORD hunter=2\t2'     'line 3: non-printable value'
+expect "a key given twice" "line 3: duplicate key" "$(bootdir_run $'HOSTNAME=lab\nCALL=N0CALL\nHOSTNAME=lab')"
 # Position: BOOTCFG is set only after image.env is loaded (before it, BOOT_DIR is still unset).
 fb_line(){ grep -n -E -- "$1" "$FB" | head -1 | cut -d: -f1; }
 # shellcheck disable=SC2016  # the patterns match the literal text $IMGENV in firstboot

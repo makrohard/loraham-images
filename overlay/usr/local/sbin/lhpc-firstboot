@@ -54,19 +54,19 @@ cfg_reject(){
 }
 parse_bootcfg(){
   [ -f "$BOOTCFG" ] || return 0
-  local line k v seen="" b _l
-  while IFS= read -r line || [ -n "$line" ]; do
+  local line k v seen="" b _l n=0
+  while IFS= read -r line || [ -n "$line" ]; do n=$((n+1))
     line="${line%$'\r'}"; line="${line#"${line%%[![:space:]]*}"}"
     case "$line" in ''|'#'*) continue;; esac
-    # A non-empty, non-comment line MUST be KEY=VALUE — reject anything else (fail-closed:
-    # a stray/malformed line usually means a mistyped setting the user expected to take effect).
-    case "$line" in *'='*) :;; *) cfg_reject "malformed line (expected KEY=VALUE): $line";; esac
+    # A non-empty, non-comment line MUST be KEY=VALUE — reject anything else (fail-closed: it is usually a
+    # mistyped setting). The line and the key are never quoted, only numbered: they may hold a password.
+    case "$line" in *'='*) :;; *) cfg_reject "line $n is not KEY=VALUE";; esac
     k="${line%%=*}"; v="${line#*=}"; k="${k%"${k##*[![:space:]]}"}"
     case "$v" in *" #"*) v="${v%% #*}" ;; esac          # strip an inline comment (space + #)
     v="${v%"${v##*[![:space:]]}"}"                        # rtrim
-    case " $seen " in *" $k "*) cfg_reject "duplicate key: $k";; esac
+    case " $seen " in *" $k "*) cfg_reject "line $n: duplicate key";; esac
     seen="$seen $k"
-    case "$v" in *[![:print:]]*) cfg_reject "non-printable value for $k";; esac
+    case "$v" in *[![:print:]]*) cfg_reject "line $n: non-printable value";; esac
     case "$k" in
       WIFI_COUNTRY) case "$v" in [A-Za-z][A-Za-z]) CFG["$k"]="${v^^}";; *) cfg_reject "WIFI_COUNTRY must be two letters (e.g. DE, US, GB), got '$v'";; esac ;;
       AP_PSK)
@@ -125,7 +125,7 @@ parse_bootcfg(){
         CFG["$k"]="$v" ;;
       # Any other key is a typo (e.g. PASSWROD) — REFUSE so the user isn't left on the public
       # defaults believing they changed something.
-      *) cfg_reject "unknown key '$k' (typo?) — supported: HOSTNAME PASSWORD AP_SSID AP_PSK WIFI_COUNTRY TIMEZONE KEYBOARD EXPOSE_SCOPE CALL" ;;
+      *) cfg_reject "line $n: unknown key (typo?) — supported: HOSTNAME PASSWORD AP_SSID AP_PSK WIFI_COUNTRY TIMEZONE KEYBOARD EXPOSE_SCOPE CALL" ;;
     esac
   done < "$BOOTCFG"
 }

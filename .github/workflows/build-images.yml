@@ -192,7 +192,7 @@ jobs:
         run: |
           set -x
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL 2>/dev/null || true
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update   # rm: the runner image's source, unused here; its outage failed the update
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*; sudo apt-get update   # rm: the runner image's source, unused here; its outage failed the update
           sudo apt-get install -y --no-install-recommends \
             systemd-container xz-utils e2fsprogs parted zerofree curl ca-certificates \
             rsync fdisk util-linux dosfstools nftables iptables python3 jq \

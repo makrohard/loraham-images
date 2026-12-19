@@ -102,17 +102,18 @@ expect "error file written in BOOT_DIR" "line 1: unknown key" "$(cat "$bd/esp/lh
 # A mistyped password line: the error file and the log name the line of the file, never its text.
 echo "== a refused line is named by its number, never quoted =="
 refused(){ # $1 = line 3 of the file, $2 = the reason wanted in the output and in the error file
-  local out; out="$(bootdir_run $'# first line\n\n'"$1")
-$(cat "$bd/esp/lhpc-config-error.txt" 2>/dev/null)"
-  if [ "$(grep -cF -- "$2" <<<"$out")" = 2 ] && ! grep -q hunter <<<"$out"; then echo "  ok: $2 (${1@Q})"
-  else echo "  FAIL: want '$2' twice and no 'hunter' in '$out'"; fails=1; fi
+  local out err; out="$(bootdir_run $'# first line\n\n'"$1")"
+  err="$(cat "$bd/esp/lhpc-config-error.txt" 2>/dev/null)"
+  if [[ "$out" = *"$2"* && "$err" = *"$2"* && "$out$err" != *hunter* ]]; then echo "  ok: $2 (${1@Q})"
+  else echo "  FAIL: want '$2' in both and no 'hunter' in '$out' and '$err'"; fails=1; fi
 }
 refused 'PASSWORD hunter22'         'line 3 is not KEY=VALUE'
-refused 'PASSWORD hunter=22'        'line 3: unknown key'
-refused 'hunter=22'                 'line 3: unknown key'
-refused 'PASSWORDhunter=22'         'line 3: unknown key'
-refused $'PASSWORD hunter=2\t2'     'line 3: non-printable value'
-expect "a key given twice" "line 3: duplicate key" "$(bootdir_run $'HOSTNAME=lab\nCALL=N0CALL\nHOSTNAME=lab')"
+refused 'PASSWORD hunter=hunter'    'line 3: unknown key'
+refused 'hunter=hunter'             'line 3: unknown key'
+refused 'PASSWORDhunter=hunter'     'line 3: unknown key'
+refused $'PASSWORD hunter=hunter\t2' 'line 3: non-printable value'
+expect "a key given twice" $'line 3: duplicate key\nFix it' "$(bootdir_run $'HOSTNAME=lab\nPASSWORD=hunter1\nPASSWORD=hunter2' >/dev/null
+  cat "$bd/esp/lhpc-config-error.txt" 2>/dev/null)"
 # Position: BOOTCFG is set only after image.env is loaded (before it, BOOT_DIR is still unset).
 fb_line(){ grep -n -E -- "$1" "$FB" | head -1 | cut -d: -f1; }
 # shellcheck disable=SC2016  # the patterns match the literal text $IMGENV in firstboot

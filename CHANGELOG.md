@@ -6,6 +6,7 @@ Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](do
 
 - mdview runs no script from a document. Malformed configuration lines, unknown keys and non-printable values are
   reported by line number without reproducing the offending input.
+- SSH that you switched off stays off after a reboot (the recovery start ends with the first setup).
 
 ## v0.16.13
 - Rebuild on `loraham-pi-control` **v0.16.13** (`727e18c`); see that repo's changelog.

@@ -943,7 +943,7 @@
 &|tests/data/variant-gates.txt|+|G|self-test fixture|builder/signature.py|if v == "1":
 # --- the scripts a line runs: a tree script named as the literal last path part of any word or redirect word
 # of a line whose output is taken (its own redirect, pipe or capture, or its enclosing compound's), or in a literal
-# string of a Python subprocess / os call, is captured (its messages are S rows: the twin lists the 3 log lines of
+# string of a Python subprocess / os call, is captured (its messages are S rows: the twin lists the 4 log lines of
 # lhpc-recovery); the same lines not taken: no row. `exec > >(tee -a FILE)` (with or without `2>&1`) is not
 # followed; any other exec redirecting output to a file or a pipe, and a taken line running files it does not name,
 # stop
@@ -955,6 +955,7 @@
 &|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log(){ echo "lhpc-recovery: $*"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "first setup complete — SSH stays as it is set"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "recovery sshd enabled and starting on all interfaces"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "WARNING: could not enable sshd — recovery path unavailable"
 # a forwarded word; stdin; a pipeline stage before a taken last stage
@@ -965,6 +966,7 @@
 &|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log(){ echo "lhpc-recovery: $*"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "first setup complete — SSH stays as it is set"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "recovery sshd enabled and starting on all interfaces"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "WARNING: could not enable sshd — recovery path unavailable"
 0|builder/provision.sh|+|as_op bash "$_here/lhpc-recovery"
@@ -977,6 +979,7 @@
 &|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log(){ echo "lhpc-recovery: $*"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "first setup complete — SSH stays as it is set"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "recovery sshd enabled and starting on all interfaces"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "WARNING: could not enable sshd — recovery path unavailable"
 0|builder/build.sh|+|bash < "$_here/lhpc-recovery"
@@ -989,6 +992,7 @@
 &|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log(){ echo "lhpc-recovery: $*"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "first setup complete — SSH stays as it is set"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "recovery sshd enabled and starting on all interfaces"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "WARNING: could not enable sshd — recovery path unavailable"
 # a source operand and a command in a compound whose stdout is redirected (group, while: one link for all closers)
@@ -1001,6 +1005,7 @@
 &|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|S|self-test fixture|builder/build.sh|{ . "$_here/lhpc-recovery"; } > /x/o
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log(){ echo "lhpc-recovery: $*"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "first setup complete — SSH stays as it is set"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "recovery sshd enabled and starting on all interfaces"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "WARNING: could not enable sshd — recovery path unavailable"
 0|builder/build.sh|+|{ . "$_here/lhpc-recovery"; }
@@ -1013,6 +1018,7 @@
 &|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log(){ echo "lhpc-recovery: $*"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "first setup complete — SSH stays as it is set"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "recovery sshd enabled and starting on all interfaces"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "WARNING: could not enable sshd — recovery path unavailable"
 0|builder/build.sh|+|{\nbash "$_here/lhpc-recovery"\n}
@@ -1025,6 +1031,7 @@
 &|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log(){ echo "lhpc-recovery: $*"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "first setup complete — SSH stays as it is set"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "recovery sshd enabled and starting on all interfaces"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "WARNING: could not enable sshd — recovery path unavailable"
 0|builder/build.sh|+|while false; do\nbash "$_here/lhpc-recovery"\ndone
@@ -1038,6 +1045,7 @@
 &|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log(){ echo "lhpc-recovery: $*"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "first setup complete — SSH stays as it is set"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "recovery sshd enabled and starting on all interfaces"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "WARNING: could not enable sshd — recovery path unavailable"
 0|builder/build.sh|+|qk5f(){ bash < "$_here/lhpc-recovery"; }\nqk5f
@@ -1051,6 +1059,7 @@
 &|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log(){ echo "lhpc-recovery: $*"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "first setup complete — SSH stays as it is set"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "recovery sshd enabled and starting on all interfaces"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "WARNING: could not enable sshd — recovery path unavailable"
 # the same call naming the script in a keyword argument (a command given only by keyword stops already)
@@ -1061,6 +1070,7 @@
 &|overlay/usr/local/sbin/lhpc-recovery|+|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|G|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|if [ "$VARIANT" = 1 ]; then echo "v $VARIANT"; fi
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log(){ echo "lhpc-recovery: $*"; }
+&|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "first setup complete — SSH stays as it is set"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "recovery sshd enabled and starting on all interfaces"
 &|tests/data/variant-gates.txt|+|S|self-test fixture|overlay/usr/local/sbin/lhpc-recovery|log "WARNING: could not enable sshd — recovery path unavailable"
 # the tee log is not followed: the script after it is not captured

@@ -9,8 +9,8 @@
 # plan's stated success property is the opposite: "never leave the user with neither Web GUI
 # nor recovery".
 #
-# So the minimum needed to GET IN lives here, ordered BEFORE growroot and gated on nothing:
-# host keys plus sshd. It writes a few KB. That only works because shrink.sh now GROWS ext4 into
+# So the minimum needed to GET IN lives here, ordered BEFORE growroot and, until the first setup is done, gated
+# on nothing but SSH_ENABLE: host keys plus sshd. It writes a few KB. That only works because shrink.sh now GROWS ext4 into
 # the MARGIN_MB partition space and fails the build below 48 MiB free — before that fix the
 # margin was unallocated partition space and the shipped filesystem had no real headroom at all. Everything else stays behind the fail-closed
 # gate. Idempotent: firstboot's own ssh-keygen -A is a no-op once these keys exist.
@@ -26,6 +26,12 @@ log(){ echo "lhpc-recovery: $*"; }
 # had no SSH at all. One knob, one meaning, every SSH decision point.
 if [ "${SSH_ENABLE:-off}" != "on" ]; then
   log "SSH_ENABLE!=on — SSH stays off for this image"
+  exit 0
+fi
+
+# The first setup is done: it switched SSH on itself, and a user may have switched it off since.
+if [ -e /var/lib/lhpc/.firstboot-done ]; then
+  log "first setup complete — SSH stays as it is set"
   exit 0
 fi
 

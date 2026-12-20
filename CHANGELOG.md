@@ -2,6 +2,10 @@
 
 Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](docs/maintenance.md).
 
+## Unreleased
+- The component reports of new releases are named like their images: `components-pi-headless.txt` (was
+  `components-lite.txt`) and `components-pi-desktop.txt` (was `components-desktop.txt`).
+
 ## v0.16.14
 - Rebuild on `loraham-pi-control` **v0.16.14** (`b55bbb6`); see that repo's changelog.
 

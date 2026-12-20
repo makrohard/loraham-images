@@ -32,7 +32,7 @@ import re
 import subprocess
 import sys
 
-from image_names import pi_pair
+from image_names import pi_pair, pi_reports
 
 # Written from the tag's own `auto-release:` annotation. It no longer decides what may be
 # deleted — the maintainer's rule is about a release's POSITION in the series, not its author —
@@ -44,14 +44,15 @@ MARKER = "AUTO-RELEASE"
 # retained three nor be selected for deletion, because it is exactly what a retry looks for.
 # The image names carry the release's version (builder/image_names.py).
 EVIDENCE = ("provenance-lite.json", "provenance-desktop.json",
-            "components-lite.txt", "components-desktop.txt",
             "packages-lite.txt", "packages-desktop.txt",
             "SHA256SUMS", "signature.txt")
+# The two component reports: the names a release gets now, or the pair every release up to v0.16.14 keeps.
+COMPONENT_REPORTS = (pi_reports(), ("components-lite.txt", "components-desktop.txt"))
 
 
-def required(tag: str) -> set:
+def required(tag: str, reports: tuple) -> set:
     images = set(pi_pair(tag[1:]))
-    return images | {i + ".sha256" for i in images} | set(EVIDENCE)
+    return images | {i + ".sha256" for i in images} | set(EVIDENCE) | set(reports)
 
 
 def _version(tag: str):
@@ -78,7 +79,7 @@ def prunable_releases(releases: list) -> list:
         ver = _version(tag)
         if ver is None or rel.get("isDraft") or rel.get("draft"):
             continue
-        if not required(tag) <= _assets(rel):
+        if not any(required(tag, reports) <= _assets(rel) for reports in COMPONENT_REPORTS):
             continue
         out.append((ver, tag))
     return sorted(out)

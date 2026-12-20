@@ -3,9 +3,10 @@
 
 IMAGE_NAME is a key of each config/<variant>.env. <version> is the controller version the image carries (N.N.N):
 by the repo's rule an image tag and the controller in it have the same version, so it is the tag minus `v`.
-The `.sha256` sidecar is the image name plus `.sha256`.
+The `.sha256` sidecar is the image name plus `.sha256`; the release's component report is components-<IMAGE_NAME>.txt.
 
-    image_names.py <variant> <version>   -> prints the file name, or exits non-zero
+    image_names.py <variant> <version>      -> prints the file name, or exits non-zero
+    image_names.py --components <variant>   -> prints the component report's name, or exits non-zero
 """
 import re
 import sys
@@ -26,10 +27,19 @@ def stems() -> dict:
     return out
 
 
-def file_name(variant: str, version: str) -> str:
+def stem_of(variant: str) -> str:
     stem = stems().get(variant)
     if not stem:
         raise ValueError(f"variant {variant!r} has no IMAGE_NAME in config/")
+    return stem
+
+
+def components_name(variant: str) -> str:
+    return f"components-{stem_of(variant)}.txt"
+
+
+def file_name(variant: str, version: str) -> str:
+    stem = stem_of(variant)
     if not re.fullmatch(VERSION, version):
         raise ValueError(f"version {version!r} is not N.N.N")
     return f"lhpc-{stem}-{version}.img.xz"
@@ -38,6 +48,11 @@ def file_name(variant: str, version: str) -> str:
 def pi_pair(version: str) -> list:
     """The Pi pair's image names for a version: what every complete release carries (pc-headless may be absent)."""
     return [file_name(variant, version) for variant in ("lite", "desktop")]
+
+
+def pi_reports() -> tuple:
+    """The Pi pair's component report names."""
+    return tuple(components_name(variant) for variant in ("lite", "desktop"))
 
 
 def variant_of(name: str):
@@ -50,8 +65,8 @@ def variant_of(name: str):
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
-        sys.exit("usage: image_names.py <variant> <version>")
+        sys.exit("usage: image_names.py <variant> <version> | --components <variant>")
     try:
-        print(file_name(sys.argv[1], sys.argv[2]))
+        print(components_name(sys.argv[2]) if sys.argv[1] == "--components" else file_name(sys.argv[1], sys.argv[2]))
     except ValueError as e:
         sys.exit(f"image_names.py: {e}")

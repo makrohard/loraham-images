@@ -19,7 +19,7 @@ _spec.loader.exec_module(prune)
 
 
 def full(tag):
-    return sorted(prune.required(tag))
+    return sorted(prune.required(tag, prune.COMPONENT_REPORTS[0]))
 
 
 def rel(tag, *, bot=True, draft=False, assets=None):
@@ -118,13 +118,13 @@ check("an incomplete release neither counts nor is deleted",
                        rel("v0.2.4")], 3), [])
 
 # The image file names carry the release's version (builder/image_names.py), written out here.
-EVIDENCE = ["provenance-lite.json", "provenance-desktop.json", "components-lite.txt",
-            "components-desktop.txt", "packages-lite.txt", "packages-desktop.txt",
+EVIDENCE = ["provenance-lite.json", "provenance-desktop.json", "packages-lite.txt", "packages-desktop.txt",
             "SHA256SUMS", "signature.txt"]
+REPORTS = ["components-pi-headless.txt", "components-pi-desktop.txt"]
 
 
-def asset_set(*images):
-    return list(images) + [i + ".sha256" for i in images] + EVIDENCE
+def asset_set(*images, reports=REPORTS):
+    return list(images) + [i + ".sha256" for i in images] + EVIDENCE + list(reports)
 
 
 NEW_0152 = asset_set("lhpc-pi-headless-0.15.2.img.xz", "lhpc-pi-desktop-0.15.2.img.xz")
@@ -139,8 +139,17 @@ check("a release of another version is complete with its own names",
 check("images named for another version do not complete it",
       prune.prunable_releases([rel("v0.15.2", assets=asset_set(
           "lhpc-pi-headless-0.15.1.img.xz", "lhpc-pi-desktop-0.15.1.img.xz"))]), [])
+# Releases up to v0.16.14 keep the component reports' old names; a release made now has the new ones.
+IMAGES_01614 = ("lhpc-pi-headless-0.16.14.img.xz", "lhpc-pi-desktop-0.16.14.img.xz")
+for case, reports, complete in (
+        ("old component report names", ["components-lite.txt", "components-desktop.txt"], True),
+        ("one old and one new component report name", ["components-lite.txt", "components-pi-desktop.txt"], False),
+        ("only one component report", ["components-pi-headless.txt"], False)):
+    check(f"a release with {case} is {'complete' if complete else 'not complete'}",
+          prune.prunable_releases([rel("v0.16.14", assets=asset_set(*IMAGES_01614, reports=reports))]),
+          [((0, 16, 14), "v0.16.14")] if complete else [])
 check("the completeness contract is the publisher's own asset set",
-      sorted(prune.required("v0.15.2")) == sorted(NEW_0152), True)
+      sorted(prune.required("v0.15.2", prune.COMPONENT_REPORTS[0])) == sorted(NEW_0152), True)
 
 check("nothing to do when there are no more than `keep` marked releases",
       prune.to_delete([rel("v0.1.1"), rel("v0.1.2")], 3), [])

@@ -2,10 +2,14 @@
 """Tests for builder/image_names.py — the release image file names, written out as users see them."""
 from __future__ import annotations
 
+import json
+import os
 import pathlib
 import subprocess
 import sys
 import tempfile
+
+import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "builder"))
@@ -58,6 +62,50 @@ check("the CLI prints the name", (cli.returncode, cli.stdout), (0, NAMES["deskto
 cli = subprocess.run([sys.executable, str(ROOT / "builder" / "image_names.py"), "desktop", "unknown"],
                      capture_output=True, text=True, check=False)
 check("the CLI fails on a bad version", (cli.returncode != 0, cli.stdout), (True, ""))
+
+# Both publish jobs' own steps, run as the runner runs them, on stand-in build outputs and a gh that does nothing.
+REPORTS = {"lite": "components-pi-headless.txt",
+           "desktop": "components-pi-desktop.txt",
+           "pc-headless": "components-pc-headless.txt"}
+JOBS = yaml.safe_load((ROOT / ".github/workflows/build-images.yml").read_text())["jobs"]
+
+
+def publish(job, variants, without=None):
+    """(exit code, output, the component reports in rel/) of the job's step that fills rel/."""
+    step = next(s["run"] for s in JOBS[job]["steps"] if "mkdir -p rel\n" in s.get("run", ""))
+    with tempfile.TemporaryDirectory() as tmp:
+        top = pathlib.Path(tmp)
+        (top / "builder").symlink_to(ROOT / "builder")
+        (top / "bin").mkdir()
+        (top / "bin/gh").write_text("#!/bin/sh\n")
+        (top / "bin/gh").chmod(0o755)
+        for v in variants:
+            image, logs = top / f"dl/image-{v}", top / f"dl/logs-{v}"
+            image.mkdir(parents=True)
+            logs.mkdir()
+            (image / f"{v}.asset").write_text(NAMES[v] + "\n")
+            for name in (NAMES[v], NAMES[v] + ".sha256"):
+                (image / name).write_text("x")
+            (logs / "lhpc-image.json").write_text(json.dumps(dict.fromkeys(
+                ("base_sha256", "lhpc_commit", "package_manifest_sha256", "component_report_sha256",
+                 "image_build_commit"), "x")))
+            for name in ("lhpc-packages.log", "lhpc-versions.log", "lhpc-slim.log"):
+                (logs / name).write_text(f"{name} of {v}")
+        if without:
+            (top / f"dl/logs-{without}/lhpc-versions.log").write_text("")
+        run = subprocess.run(["bash", "-e", "-c", step], cwd=top, capture_output=True, text=True, check=False,
+                             env={**os.environ, "PATH": f"{top}/bin:{os.environ['PATH']}", "TAG": "v0.15.1",
+                                  "MARKED": "false", "EXPECTED_LHPC": "", "VARIANTS": " ".join(variants)})
+        return run.returncode, run.stdout, {p.name: p.read_text() for p in (top / "rel").glob("components-*")}
+
+
+for job, variants in (("publish-tag", ["lite", "desktop", "pc-headless"]), ("publish-refresh", ["lite", "desktop"])):
+    code, _, reports = publish(job, variants)
+    check(f"{job} gives each component report its image's name", (code, reports),
+          (0, {REPORTS[v]: f"lhpc-versions.log of {v}" for v in variants}))
+    code, out, _ = publish(job, variants, without="desktop")
+    check(f"{job} stops on an empty component report",
+          (code, "missing evidence: components-pi-desktop.txt" in out), (1, True))
 if fails:
     sys.exit(1)
 print("  image-names: all cases pass")

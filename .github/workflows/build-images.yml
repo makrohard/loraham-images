@@ -264,7 +264,7 @@ jobs:
             cp "$img" "$img.sha256" rel/ 2>/dev/null || true
             cp "dl/logs-$v/lhpc-image.json" "rel/provenance-$v.json" 2>/dev/null || true
             cp "dl/logs-$v/lhpc-packages.log" "rel/packages-$v.txt" 2>/dev/null || true
-            cp "dl/logs-$v/lhpc-versions.log" "rel/components-$v.txt" 2>/dev/null || true
+            comp=$(python3 builder/image_names.py --components "$v"); cp "dl/logs-$v/lhpc-versions.log" "rel/$comp" 2>/dev/null || true
             # Desktop ships a slimming report. Deliberately NOT `|| true` like its siblings: a
             # missing Desktop image is fine (the loop already skipped it), but a Desktop image
             # published WITHOUT its promised slimming evidence is a defect.
@@ -298,9 +298,9 @@ jobs:
           fi
           for v in $VARIANTS; do
             [ -f "dl/image-$v/$v.asset" ] || continue
-            name=$(cat "dl/image-$v/$v.asset")
+            name=$(cat "dl/image-$v/$v.asset"); comp=$(python3 builder/image_names.py --components "$v")
             [ -f "rel/$name" ] || continue
-            for f in "$name.sha256" "provenance-$v.json" "packages-$v.txt" "components-$v.txt"; do
+            for f in "$name.sha256" "provenance-$v.json" "packages-$v.txt" "$comp"; do
               [ -s "rel/$f" ] || { echo "::error::published $v image is missing evidence: $f"; exit 1; }
             done
           done
@@ -389,7 +389,7 @@ jobs:
             cp "$img" "$img.sha256" rel/
             cp "dl/logs-$v/lhpc-image.json"    "rel/provenance-$v.json"
             cp "dl/logs-$v/lhpc-packages.log"  "rel/packages-$v.txt"
-            cp "dl/logs-$v/lhpc-versions.log"  "rel/components-$v.txt"
+            comp=$(python3 builder/image_names.py --components "$v"); cp "dl/logs-$v/lhpc-versions.log"  "rel/$comp"
             # A refresh is exactly when the Raspberry Pi base moves, which is when a slimming rule
             # goes STALE — so the report matters most here. A refresh publishes both variants or
             # none, so this needs no independence handling.
@@ -402,8 +402,8 @@ jobs:
           for v in $VARIANTS; do
             [ -f "dl/image-$v/$v.asset" ] && [ -f "rel/$(cat "dl/image-$v/$v.asset")" ] \
               || { echo "::error::a refresh publishes every variant of this run or none - $v is missing"; exit 1; }
-            name=$(cat "dl/image-$v/$v.asset")
-            for f in "$name.sha256" "provenance-$v.json" "packages-$v.txt" "components-$v.txt"; do
+            name=$(cat "dl/image-$v/$v.asset"); comp=$(python3 builder/image_names.py --components "$v")
+            for f in "$name.sha256" "provenance-$v.json" "packages-$v.txt" "$comp"; do
               [ -s "rel/$f" ] || { echo "::error::$v is missing evidence: $f"; exit 1; }
             done
           done

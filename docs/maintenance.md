@@ -294,6 +294,9 @@ are installed explicitly root-owned, so they were never affected.
   check), so a builder fix for such a repair goes on a branch off the tag's own builder. A tag up to
   v0.15.0 publishes unversioned image names: repair it with that tag's own builder, and check its asset
   list by hand, since the release bot checks the versioned names only.
+  A tag up to v0.16.14 publishes `components-lite.txt` and `components-desktop.txt`. Start its repair from the
+  tag itself: `gh workflow run build-images.yml --ref vX.Y.Z -f publish_to_tag=vX.Y.Z`. Started from `main`, it
+  adds the new names beside the old ones.
 - **Composition is checked inside the image**, not inferred here: `builder/check-composition.py`
   runs against the lhpc the image installed and asks LHPC's own code both questions — which
   components may legitimately be absent (`gui_unavailable_components`, so a headless image may lack

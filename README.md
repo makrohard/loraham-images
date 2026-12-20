@@ -2,7 +2,7 @@
 
 Ready-to-use **Raspberry Pi OS (Trixie, 64-bit)** images with
 [LHPC](https://github.com/makrohard/loraham-pi-control) preinstalled. Flash it, boot it, and set it up
-from your phone or a browser — no Linux experience needed. A headless **PC image** (Debian 13,
+from your phone or a browser. A headless **PC image** (Debian 13,
 x86-64) carries the same: [PC (x86, headless)](docs/install-pc-image.md).
 
 ## What's in the image

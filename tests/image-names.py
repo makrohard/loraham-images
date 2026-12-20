@@ -70,8 +70,9 @@ REPORTS = {"lite": "components-pi-headless.txt",
 JOBS = yaml.safe_load((ROOT / ".github/workflows/build-images.yml").read_text())["jobs"]
 
 
-def publish(job, variants, without=None):
-    """(exit code, output, the component reports in rel/) of the job's step that fills rel/."""
+def publish(job, variants, empty=None, missing=None):
+    """(exit code, output, the component reports in rel/) of the job's step that fills rel/; `empty` and `missing` name
+    the variant whose build left an empty component report, or none."""
     step = next(s["run"] for s in JOBS[job]["steps"] if "mkdir -p rel\n" in s.get("run", ""))
     with tempfile.TemporaryDirectory() as tmp:
         top = pathlib.Path(tmp)
@@ -91,21 +92,29 @@ def publish(job, variants, without=None):
                  "image_build_commit"), "x")))
             for name in ("lhpc-packages.log", "lhpc-versions.log", "lhpc-slim.log"):
                 (logs / name).write_text(f"{name} of {v}")
-        if without:
-            (top / f"dl/logs-{without}/lhpc-versions.log").write_text("")
+        if empty:
+            (top / f"dl/logs-{empty}/lhpc-versions.log").write_text("")
+        if missing:
+            (top / f"dl/logs-{missing}/lhpc-versions.log").unlink()
         run = subprocess.run(["bash", "-e", "-c", step], cwd=top, capture_output=True, text=True, check=False,
                              env={**os.environ, "PATH": f"{top}/bin:{os.environ['PATH']}", "TAG": "v0.15.1",
                                   "MARKED": "false", "EXPECTED_LHPC": "", "VARIANTS": " ".join(variants)})
-        return run.returncode, run.stdout, {p.name: p.read_text() for p in (top / "rel").glob("components-*")}
+        reports = {p.name: p.read_text() for p in (top / "rel").glob("components-*")}
+        return run.returncode, run.stdout + run.stderr, reports
 
 
-for job, variants in (("publish-tag", ["lite", "desktop", "pc-headless"]), ("publish-refresh", ["lite", "desktop"])):
+# A missing report: publish-tag ignores the failed copy and stops at its evidence check, publish-refresh at the copy.
+for job, variants, stop in (
+        ("publish-tag", ["lite", "desktop", "pc-headless"], "missing evidence: components-pi-desktop.txt"),
+        ("publish-refresh", ["lite", "desktop"], "dl/logs-desktop/lhpc-versions.log")):
     code, _, reports = publish(job, variants)
     check(f"{job} gives each component report its image's name", (code, reports),
           (0, {REPORTS[v]: f"lhpc-versions.log of {v}" for v in variants}))
-    code, out, _ = publish(job, variants, without="desktop")
+    code, out, _ = publish(job, variants, empty="desktop")
     check(f"{job} stops on an empty component report",
           (code, "missing evidence: components-pi-desktop.txt" in out), (1, True))
+    code, out, _ = publish(job, variants, missing="desktop")
+    check(f"{job} stops on a missing component report", (code, stop in out), (1, True))
 if fails:
     sys.exit(1)
 print("  image-names: all cases pass")

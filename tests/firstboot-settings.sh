@@ -94,21 +94,26 @@ eval "$(sed -n '/^step_firewall(){/,/^}/p' "$FB")"
 if declare -F step_firewall >/dev/null; then
   FWT="$(mktemp -d)"; trap 'rm -rf "${TMP:-}" "$FWT"' EXIT
   # The real fw-render.py next to a FAKE lhpc_fw: render_apply_script notes that root rendered
-  # ($RENDERED) and returns a script that writes the candidate it got to $OUT.
+  # ($RENDERED), for which user id, and returns a script that writes the candidate it got to $OUT.
+  # Like LHPC's, it takes the id of the user who runs it when it is given none.
   mkdir -p "$FWT/lib/lhpc_fw"; cp overlay/usr/local/lib/lhpc-firstboot/fw-render.py "$FWT/lib/"
   : > "$FWT/lib/lhpc_fw/__init__.py"
   cat > "$FWT/lib/lhpc_fw/firewall.py" <<'PY'
 import os
 def validate_candidate(cand):
     return ["bad"] if isinstance(cand, dict) and "bad" in cand else []
-def render_apply_script(cj):
-    open(os.environ["RENDERED"], "w").close()
+def render_apply_script(cj, uid=None):
+    uid = os.getuid() if uid is None else uid
+    with open(os.environ["RENDERED"], "w") as f:
+        f.write(f"SocketUser={uid}\n")
     if '"unparsable"' in cj:
         return "(\n"
-    return "printf '%s\\n' '" + cj + "' > \"$OUT\"\n"
+    if '"other_user"' in cj:
+        uid += 1
+    return f"SocketUser={uid}\n" + "printf '%s\\n' '" + cj + "' > \"$OUT\"\n"
 PY
   # shellcheck disable=SC2034  # read by the eval'd step_firewall
-  FW_RENDER="$FWT/lib/fw-render.py"
+  FW_RENDER="$FWT/lib/fw-render.py"; OP_UID=$(( $(id -u) + 4242 ))   # never the user who runs this test
   # lhpc's printed script in the real shape (helper heredoc, then the candidate heredoc, not in the
   # canonical form) plus one line outside any heredoc that only root running this file would run.
   # shellcheck disable=SC2016  # the printed lines are literal text
@@ -124,7 +129,7 @@ PY
     rm -f "$OUT" "$MARK" "$RENDERED"; printed "$2" > "$FWT/printed"
     local rc=0
     # shellcheck disable=SC2034,SC2317  # the eval'd step_firewall reads these and calls the lhpc stub
-    ( CI="$1" FIREWALL=on PROXY_MODE=none WIFI_MODE=""
+    ( CI="$1" FIREWALL=on PROXY_MODE=none WIFI_MODE="" OP=op
       lhpc(){ if [ "$*" = "firewall --script" ]; then cat "$FWT/printed"; fi; }
       step_firewall ) > "$FWT/log" 2>&1 || rc=$?
     echo "$rc $(grep -m1 '^fail:' "$FWT/log")"
@@ -133,6 +138,7 @@ PY
   same "a valid candidate: first boot goes on" "0 " "$(fw 0 "$GOOD")"
   same "root applies its own rendering of the canonical candidate" '{"a": "x", "allow": [1, 2], "schema": 2}' \
     "$(cat "$OUT" 2>/dev/null)"
+  same "the operator, not root, may ask the firewall for changes" "SocketUser=$OP_UID" "$(cat "$RENDERED" 2>/dev/null)"
   # Anchor: $OUT above was written in this same run, so the step did run.
   if [ ! -e "$MARK" ]; then ok "the operator's lines outside the candidate never run as root"
   else bad "root ran the operator's printed script"; fi
@@ -147,6 +153,8 @@ PY
   same "CI: no candidate block stops first boot" "1 fail: firewall render failed" "$(fw 1 "")"
   same "CI: a rendered script that does not parse stops first boot" "1 fail: firewall apply script does not parse" \
     "$(fw 1 '{"unparsable": 1}')"
+  same "CI: a rendered script that lets another user ask stops first boot" \
+    "1 fail: firewall apply script does not let op ask for changes" "$(fw 1 '{"other_user": 1}')"
 else
   bad "step_firewall not in $FB"
 fi

@@ -512,12 +512,14 @@ step_firewall(){
   # copied at build time (fw-render.py). Root never runs a file the operator account can change.
   local printed script; printed="$(mktemp)"; script="$(mktemp)"
   lhpc firewall --script > "$printed" || { rm -f "$printed" "$script"; fail "firewall --script failed"; }
-  python3 -I -B "$FW_RENDER" < "$printed" > "$script" \
+  python3 -I -B "$FW_RENDER" "$OP_UID" < "$printed" > "$script" \
     || { rm -f "$printed" "$script"; fail "firewall render failed"; }
   rm -f "$printed"
   [ -s "$script" ] || { rm -f "$script"; fail "firewall apply script came back empty"; }
   if [ "$CI" = "1" ]; then   # rendered for real, never applied (nspawn has no nftables)
     bash -n "$script" || { rm -f "$script"; fail "firewall apply script does not parse"; }
+    grep -qx "SocketUser=$OP_UID" "$script" \
+      || { rm -f "$script"; fail "firewall apply script does not let $OP ask for changes"; }
     rm -f "$script"; return 0
   fi
   bash "$script" || { rm -f "$script"; fail "firewall apply failed"; }

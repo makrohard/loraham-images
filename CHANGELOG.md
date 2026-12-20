@@ -4,6 +4,7 @@ Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](do
 
 ## Unreleased
 - mdview blocks a document's forms: a fake login page in a document cannot send what you type.
+- A fresh image needs no firewall command: LHPC applies its own firewall changes from the first boot on.
 
 ## v0.16.15
 - Rebuild on `loraham-pi-control` **v0.16.15** (`ba33c5d`); see that repo's changelog.

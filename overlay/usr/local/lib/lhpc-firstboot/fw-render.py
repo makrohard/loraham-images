@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""First boot's firewall renderer, run as root with `python3 -I -B`.
+"""First boot's firewall renderer, run as root with `python3 -I -B`; argument = the operator's user id.
 
 stdin = the apply script the operator's `lhpc firewall --script` printed. It is read as DATA: only its
 candidate block (the firewall rules, JSON) is taken, checked with LHPC's own validator and rendered
 again with LHPC's own `render_apply_script` from the root-owned copy next to this file (lhpc_fw/,
 copied at image build from the verified LHPC commit). Prints the apply script root then runs, so root
-never runs a file the operator account can change. Exit 1 with the reason on stderr on any problem.
+never runs a file the operator account can change. The script lets the user id it is given ask the firewall
+for changes: LHPC runs as the operator, so it is theirs, not root's. Exit 1 with the reason on stderr on any problem.
 """
 import json
 import os
@@ -42,7 +43,7 @@ def main() -> int:
         print("fw-render: " + "; ".join(errors), file=sys.stderr)
         return 1
     # Re-serialised: the only operator text in the script is this one JSON line (no raw newline).
-    sys.stdout.write(fw.render_apply_script(json.dumps(cand, sort_keys=True)))
+    sys.stdout.write(fw.render_apply_script(json.dumps(cand, sort_keys=True), uid=int(sys.argv[1])))
     return 0
 
 

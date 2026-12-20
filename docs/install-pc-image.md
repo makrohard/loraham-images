@@ -151,7 +151,7 @@ lhpc webserver apply
 ```
 
 `expose` asks to replace the server certificate (it adds the box's address): answer `y`. LHPC opens its firewall for
-the console itself.
+the console itself. If the `apply` says "Firewall changes pending", run the commands it shows.
 
 Then open **`https://<address>:8443`** and accept the certificate warning.
 
@@ -225,7 +225,7 @@ Callsign and node names: [step 5](install-pi-image.md#5--hardware--callsign).
 Once a radio is added: **Apps → LoRaHAM Pi Control → Webserver and mTLS proxy → Web Proxies
 All Stacks** — the fields as in [step 7.2](install-pi-image.md#72--expose--the-stack-uis-then-the-console), with
 your `<net>` as the only CIDR → **Apply to all stack web proxies**. LHPC opens its
-firewall for the new ports itself.
+firewall for the new ports itself. If it says "Firewall changes pending", run the commands it shows.
 
 Each page has its own port; one 868 MHz stick (`r1`) gives:
 

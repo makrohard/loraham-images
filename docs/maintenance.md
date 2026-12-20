@@ -22,7 +22,7 @@ A checklist for the repo owner. What CI enforces vs. what is manual, plus the ho
   GUI loads, recovery sshd on all interfaces wherever `SSH_ENABLE=on` (every variant today),
   no stack web-UI page proxied (console listener only; pages are set per radio after Hardware setup), daemon start refused, fresh device PKI + web session key,
   swap fixture, firstboot idempotent, first boot's firewall apply script rendered by root-owned code
-  (`bash -n` checked, and that the operator may ask for changes; that code root:root, not group/other-writable) — plus the **cold-reboot** gate +
+  (`bash -n` checked, and that `SocketUser` names the operator's UID; that code root:root, not group/other-writable) — plus the **cold-reboot** gate +
   host-netns-unchanged; on a pc image also: the three NetworkManager profile directories
   (/etc/NetworkManager/system-connections,
   /usr/lib/NetworkManager/system-connections, /run/NetworkManager/system-connections) hold no entry

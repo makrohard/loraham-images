@@ -180,7 +180,7 @@ Then open **`https://<address>:8443`** and accept the certificate warning.
    scp lhpc@<address>:loraham-pi-control/config/tls/server-ca/ca.crt lhpc-server-ca.crt
    ```
 3. Install both in your browser: the CA as an authority, the `.p12` as your own certificate
-   ([how-tos in step 7](install-pi-image.md#73--activate--on-the-box-over-ssh)).
+   ([how-tos in step 7](install-pi-image.md#73--activate)).
 4. On the box:
    ```bash
    lhpc webserver expose --cidr <net> --access-mode local-open-remote-auth --confirm-phrase enable-remote

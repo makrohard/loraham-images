@@ -14,7 +14,7 @@
   - [7 · Make the web GUIs reachable from other hosts](#7--make-the-web-guis-reachable-from-other-hosts)
     - [7.1 · Authentication — issue and install your certificate](#71--authentication--issue-and-install-your-certificate)
     - [7.2 · Expose — the stack UIs, then the console](#72--expose--the-stack-uis-then-the-console)
-    - [7.3 · Activate — on the box, over SSH](#73--activate--on-the-box-over-ssh)
+    - [7.3 · Activate](#73--activate)
   - [8 · Change the two shipped defaults](#8--change-the-two-shipped-defaults)
   - [9 · Reconnect (headless)](#9--reconnect-headless)
   - [10 · Join your home Wi-Fi (headless)](#10--join-your-home-wi-fi-headless)
@@ -326,26 +326,17 @@ your own certificate — that one asks for the passphrase you copied.
   The same Scheme, Access mode, Allowed CIDRs and Confirm, plus **Bind** `0.0.0.0` so it listens
   beyond loopback. Do the console last: it is the page you are working in.
 
-#### 7.3 · Activate — on the box, over SSH
+#### 7.3 · Activate
 
-The image ships the managed firewall applied, so exposure is gated on it: opening new ports leaves
-the firewall with **pending changes**, and until those are applied the listeners do not come up.
-`ssh lhpc@10.42.0.1`, then:
+Each **Apply** activates its part, and LHPC opens its firewall for the new ports itself. Only if something is missing,
+log in on the box (headless: `ssh lhpc@10.42.0.1`):
 
-1. **Apply the managed firewall.** The console shows the same command:
+- **The Apply says "Firewall changes pending"?** Run the commands it shows.
+- **The console does not come back?**
 
-   ```bash
-   sudo bash ~/loraham-pi-control/config/files/firewall/firewall-apply.sh
-   ```
-2. **Let the Apply finish.** An Apply refused earlier because the firewall was pending is recorded
-   and completes on its own once the firewall is applied; press it again in the panel — or
-   `lhpc webserver apply` here — only if the panel still shows it pending.
-3. **Restart the console only if it does not come back.** Apply normally restarts the front end
-   itself through the managed restart watcher:
-
-   ```bash
-   systemctl --user restart lhpc-nginx lhpc-web
-   ```
+  ```bash
+  systemctl --user restart lhpc-nginx lhpc-web
+  ```
 
 LHPC never touches your own firewall, and a port on your router stays yours —
 [`docs/firewall.md`](https://github.com/makrohard/loraham-pi-control/blob/main/docs/firewall.md).
@@ -416,7 +407,6 @@ lhpc webserver proxy reticulum@r1  --auth local-open-remote-auth --confirm-phras
 # no page, so a page never configured needs them named:
 #   --mode lan --port <port> --scheme https --cidr <range> (repeatable).
 lhpc webserver expose --cidr 10.42.0.0/24 --access-mode local-open-remote-auth --confirm-phrase enable-remote
-sudo bash ~/loraham-pi-control/config/files/firewall/firewall-apply.sh   # gate: exposure needs this
 lhpc webserver apply                                                     # validate + activate
 systemctl --user restart lhpc-nginx lhpc-web                             # only if it does not come back
 ```

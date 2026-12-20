@@ -2,7 +2,8 @@
 
 Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](docs/maintenance.md).
 
-## Unreleased
+## v0.16.14
+- Rebuild on `loraham-pi-control` **v0.16.14** (`b55bbb6`); see that repo's changelog.
 
 - mdview runs no script from a document. Malformed configuration lines, unknown keys and non-printable values are
   reported by line number without reproducing the offending input.

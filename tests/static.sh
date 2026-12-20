@@ -161,6 +161,21 @@ _pcft="$(printf '%s\n' "$_pcb" | sed '/^  path_state(){/,/; }$/d' \
 printf '%s\n' "$_pcb" | grep -q '^  path_state(){' || { echo "  the pc block or its path_state() not found"; exit 1; }
 echo "  ok"
 
+echo "== ci-assert web GUI check: a long page passes, a failed or foreign page does not =="
+# The check's own line under ci-assert's pipefail, with a stub curl. A `curl | grep -q` fails on a page longer than a pipe.
+_gui="$(grep -F "grep -qiE '<html|lhpc|console'" builder/ci-assert.sh)"
+gui(){ # $1 = the stub curl's body -> "loads" or the check's failure text
+  bash -c 'set -o pipefail; ADDR=127.0.0.1; PORT=8443; fail(){ echo "$*"; exit 0; }
+    curl(){ '"$1"'; }
+    '"$_gui"'
+    echo loads' 2>/dev/null
+}
+_no="web GUI did not load at 127.0.0.1"
+[ "$(gui 'echo "<html>"; head -c 1000000 /dev/zero | tr "\0" x')" = loads ] || { echo "  a 1 MB page fails the check"; exit 1; }
+[ "$(gui 'echo "<html>"; return 28')" = "$_no" ] || { echo "  a page curl did not finish passes the check"; exit 1; }
+[ "$(gui 'echo "502 Bad Gateway"')" = "$_no" ] || { echo "  a foreign page passes the check"; exit 1; }
+echo "  ok"
+
 echo "== variant envs: the values the builder reads from config/<variant>.env =="
 # $1 = variant, $2 = key -> the value load_env sets (empty when unset)
 # shellcheck disable=SC2016  # the child shell expands its own variables

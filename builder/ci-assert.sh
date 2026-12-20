@@ -129,7 +129,7 @@ HZ="https://$ADDR:$PORT/healthz"
 for _ in $(seq 1 30); do curl -fsSk --max-time 5 "$HZ" | grep -q '"status"' && break; sleep 2; done
 curl -fsSk --max-time 5 "$HZ" | grep -q '"status"' || fail "/healthz did not answer at $HZ"
 ok "/healthz answers ($ADDR)"
-curl -fsSk --max-time 5 "https://$ADDR:$PORT/" | grep -qiE '<html|lhpc|console' || fail "web GUI did not load at $ADDR"
+page="$(curl -fsSk --max-time 5 "https://$ADDR:$PORT/")" && grep -qiE '<html|lhpc|console' <<<"$page" || fail "web GUI did not load at $ADDR"
 ok "web GUI loads"
 
 # Stack web proxies: a fresh image proxies NO stack page (pages are per radio and the image ships

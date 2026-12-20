@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests for assets/desktop/mdview: the rendered HTML goes into a private per-user folder (0700, files 0600),
-never world-readable into the shared temp dir, and no script of a document runs. Runs mdview's own render() with a stub markdown module."""
+never world-readable into the shared temp dir, no script of a document runs and no form of it is sent. Runs mdview's own render() with a stub markdown module."""
 from __future__ import annotations
 
 import os
@@ -13,7 +13,7 @@ import types
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = (ROOT / "assets/desktop/mdview").read_text()
 MAIN = "sys.exit(main())"
-CSP = """<meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'; frame-src 'none'">"""
+CSP = """<meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'">"""
 fails = 0
 
 
@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"{case}: link points at the b.md output", f'href="file://{out_b}"' in pathlib.Path(out).read_text(), True)
         for page, text in ((out, "first page"), (out_b, "second page")):
             html = pathlib.Path(page).read_text()
-            check(f"{case}: scripts are forbidden before the {text}'s own text", html.count(CSP) == 1 and html.index(CSP) < html.index(text), True)
+            check(f"{case}: scripts and forms are forbidden before the {text}'s own text", html.count(CSP) == 1 and html.index(CSP) < html.index(text), True)
         names |= {os.path.basename(out), os.path.basename(out_b)}
 check("no output of this run in the shared temp dir", sorted(n for n in names if os.path.exists(os.path.join(shared, n))), [])
 

@@ -223,11 +223,17 @@ same "a done step is not run again; a failed step leaves no marker" \
   $'ran a\nmarker a\nfailed step rc 1\nno marker b' "$(calls)"
 
 echo "== lhpc-firstboot: the browser CA step runs on desktop only =="
-# On desktop it gets past its gate to the CA file, which a scratch run does not have: it returns 1 there.
+# The operator's home is a scratch dir holding a CA file (/home/../<scratch>), so on desktop the step gets
+# past its gate and makes the NSS db there; the host's own /home is never read.
+OPH="$TMP/op"; mkdir -p "$OPH/loraham-pi-control/config/tls/server-ca"
+echo ca > "$OPH/loraham-pi-control/config/tls/server-ca/ca.crt"
 for row in desktop:yes lite:no pc-headless:no; do
-  v="${row%%:*}"; run "$v" step_browser_ca 'OP=op; say(){ :; }; certutil(){ rec "certutil $*"; }; as_op(){ rec "as_op $*"; }
+  v="${row%%:*}"; run "$v" step_browser_ca 'OP="..$TMP/op"; say(){ :; }; certutil(){ rec "certutil $*"; }; as_op(){ rec "as_op $*"; }
     block; step_browser_ca || rec "rc $?"'
-  if [ "${row#*:}" = yes ]; then same "$v: past the gate (no CA file here: rc 1)" "rc 1" "$(calls)"
+  if [ "${row#*:}" = yes ]; then
+    same "$v: past the gate, the NSS db made in the operator's home first" \
+      "as_op mkdir -p /home/..$OPH/.local/share/pki/nssdb" "$(calls | head -1)"
+    t "$v: the step returns 0" eval '! grep -q "^rc " "$TMP/calls"'
   else same "$v: returns 0 and calls nothing" "" "$(calls)"; fi
 done
 

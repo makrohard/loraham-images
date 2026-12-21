@@ -9,9 +9,16 @@ ship without the applications it is built for.
 """
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
+import json
+import os
 import pathlib
 import sys
+import tempfile
+import types
+from unittest import mock
 
 _spec = importlib.util.spec_from_file_location(
     "check_composition",
@@ -51,14 +58,6 @@ check("pc-headless is not itself broken by that", broken, "")
 
 # main(): the GUI-built check runs on desktop only. A fake LHPC (one stack, one GUI component whose source
 # matches its pin) stands in for the installed one; only whether the GUI is built changes.
-import contextlib
-import io
-import json
-import os
-import tempfile
-import types
-
-
 def run_main(variant, built):
     ns = types.SimpleNamespace
     comp = ns(id="voice-gtk", requires=[ns(gui=True)], source=ns(path="src/voice", pin_commit="a" * 40))
@@ -85,14 +84,14 @@ def run_main(variant, built):
         core = types.ModuleType("lhpc.core")
         core.binary_receipt = ns()
         core.source_registry = ns(verify_identity=lambda *a: ("rec", ""))
-        sys.modules.update({"lhpc": types.ModuleType("lhpc"), "lhpc.core": core,
-                            "lhpc.core.services": ns(ControllerService=Svc)})
-        cc.subprocess = ns(run=lambda *a, **k: ns(stdout="a" * 40 + "\n"))       # git rev-parse HEAD: the pin
-        cc.REPORT = f"{tmp}/report.json"
-        os.environ["VARIANT"] = variant                              # as provision.sh hands it over
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        fakes = {"lhpc": types.ModuleType("lhpc"), "lhpc.core": core, "lhpc.core.services": ns(ControllerService=Svc)}
+        git = ns(run=lambda *a, **k: ns(stdout="a" * 40 + "\n"))                # git rev-parse HEAD: the pin
+        # Every patch is undone when main() returns: the next case and anything after it see the real ones.
+        with mock.patch.dict(sys.modules, fakes), mock.patch.dict(os.environ, {"VARIANT": variant}), \
+                mock.patch.object(cc, "subprocess", git), mock.patch.object(cc, "REPORT", f"{tmp}/report.json"), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             rc = cc.main()
-        with open(cc.REPORT, encoding="utf-8") as fh:
+        with open(f"{tmp}/report.json", encoding="utf-8") as fh:
             problems = json.load(fh)["problems"]
     return rc, [p for p in problems if "Desktop must build is not built" in p]
 

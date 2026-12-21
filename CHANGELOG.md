@@ -2,7 +2,8 @@
 
 Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](docs/maintenance.md).
 
-## Unreleased
+## v0.17.0
+- Rebuild on `loraham-pi-control` **v0.17.0** (`12927f8`); see that repo's changelog.
 - mdview blocks form submissions from documents, including fake login forms.
 - A fresh image needs no firewall command: LHPC applies its own firewall changes from the first boot on.
 

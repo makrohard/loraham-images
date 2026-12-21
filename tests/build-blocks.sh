@@ -52,12 +52,21 @@ cut_block report    builder/build.sh 'head_room=$(( CAP - sz ))' 22
 # shellcheck disable=SC2016
 cut_block kvm       builder/build.sh '[ -c /dev/kvm ] && [ -w /dev/kvm ] || die' 3
 # shellcheck disable=SC2016
+cut_block pcroot    builder/build.sh 'mkdir -p "$ROOT/etc/cloud" && : > "$ROOT/etc/cloud/cloud-init.disabled"' 8
 cut_block mdview    builder/build.sh 'install -D -m0755 -o root -g root "$_repo/assets/desktop/mdview"' 5
 P=builder/provision.sh
 cut_lines netflag   $P 'NETFLAG=""' 2
 cut_lines compcheck $P 'comp_rc=0' 9
 cut_func  ini_set   $P 20
 cut_block desktop   $P 'say "desktop conveniences: markdown viewer, launchers, CA-trust tooling"' 79
+FB=overlay/usr/local/sbin/lhpc-firstboot
+cut_func  run_step        $FB 7
+cut_func  step_keyboard   $FB 53
+cut_func  step_ap         $FB 23
+cut_func  step_device_pki $FB 21
+cut_func  step_expose     $FB 11
+cut_func  step_browser_ca $FB 34
+cut_block apblock         $FB 'say "step ap";' 8
 # The one seam: the kvm block reads the device named by $KVM, so a case can name one that is there or not.
 # shellcheck disable=SC2016
 sed -i 's#^  \[ -c /dev/kvm \] && \[ -w /dev/kvm \] ||#  [ -c "$KVM" ] \&\& [ -w "$KVM" ] ||#' "$TMP/kvm.sh"
@@ -87,7 +96,8 @@ run(){
     B="$2"
     # shellcheck disable=SC1090,SC2317
     block(){ . "$TMP/$B.sh"; }
-    eval "${3:-block}" ) > "$TMP/run.log" 2>&1 || rc=$?
+    eval "${3:-block}" ) > "$TMP/run.log" 2>&1     # no `||` here: on its left bash ignores errexit in the subshell
+  rc=$?
   set -o errexit
   [ "$rc" -eq 0 ] || { echo "  FAIL: block $2 on $1 exited $rc:"; sed 's/^/    /' "$TMP/run.log"; exit 1; }
 }
@@ -124,6 +134,18 @@ for row in "lite $TMP/none" "desktop $TMP/none" "pc-headless /dev/null" "pc-head
   want=""
   [ "$v $dev" = "pc-headless $TMP/none" ] && want="die pc: /dev/kvm is missing or not writable (the pc boot test needs KVM)"
   same "$v, KVM device ${dev/#$TMP/<tmp>}: ${want:-no stop}" "$want" "$(calls)"
+done
+
+echo "== build.sh: the pc root gets cloud-init off, the netplan default, wait-online --any and SSH password login =="
+PCFILES=(etc/cloud/cloud-init.disabled etc/netplan/90-lhpc-default.yaml
+         etc/systemd/system/systemd-networkd-wait-online.service.d/lhpc-any.conf etc/ssh/sshd_config.d/50-lhpc-password.conf)
+for row in pc-headless:yes lite:no desktop:no; do
+  v="${row%%:*}"; run "$v" pcroot 'log(){ :; }; block'
+  got=""; for f in "${PCFILES[@]}"; do [ ! -e "$TMP/root/$f" ] || got+="$f "; done
+  if [ "${row#*:}" = yes ]; then
+    same "$v: the four files written" "${PCFILES[*]} " "$got"
+    same "$v: the netplan file is 0600" 600 "$(stat -c %a "$TMP/root/etc/netplan/90-lhpc-default.yaml" 2>/dev/null)"
+  else same "$v: none of them" "" "$got"; fi
 done
 
 echo "== build.sh: the markdown viewer and its desktop entry are installed on desktop only =="
@@ -175,6 +197,63 @@ run desktop ini_set "block; mkdir -p '${INI%/*}'
 same "the key is replaced in its section, the other section keeps its own, a missing section is added" \
   $'[Added Associations]\ntext/markdown=old.desktop\n[Default Applications]\ntext/markdown=mdview.desktop\n\n[Extra]\nk=v' \
   "$(cat "$INI" 2>/dev/null)"
+
+FBSTUBS='say(){ :; }; fail(){ rec "fail $*"; }; lhpc(){ rec "lhpc $*"; }'
+echo "== lhpc-firstboot: the console is exposed on the AP only on lite with EXPOSE_SCOPE=ap =="
+EXPOSE_ON="lhpc webserver expose --cidr 10.42.0.0/24 --access-mode no-auth --confirm-phrase enable-remote-danger"
+for row in "lite ap on" "lite none off" "desktop ap off" "pc-headless ap off"; do
+  read -r v ex want <<<"$row"; run "$v" step_expose "$FBSTUBS"'; EXPOSE=$ex AP_CIDR=10.42.0.0/24; block; step_expose'
+  if [ "$want" = on ]; then same "$v, EXPOSE $ex: exposed on the AP" "$EXPOSE_ON" "$(calls)"
+  else same "$v, EXPOSE $ex: loopback only" "lhpc webserver disable-remote" "$(calls)"; fi
+done
+
+echo "== lhpc-firstboot: the access point steps run on lite only =="
+for row in lite:yes desktop:no pc-headless:no; do
+  v="${row%%:*}"; run "$v" apblock 'say(){ :; }; step_ap(){ rec step_ap; }; step_confirm_ap(){ rec step_confirm_ap; }; block'
+  if [ "${row#*:}" = yes ]; then same "$v: step_ap, then step_confirm_ap" $'step_ap\nstep_confirm_ap' "$(calls)"
+  else same "$v: no AP step" "" "$(calls)"; fi
+done
+
+echo "== lhpc-firstboot: run_step skips a step that is done, and marks only a step that succeeded =="
+run lite run_step 'STATE="$TMP/state"; mkdir -p "$STATE"; say(){ :; }; block
+  run_step a rec ran a; run_step a rec ran a again; [ ! -f "$STATE/a.done" ] || rec "marker a"
+  set +o errexit; ( set -o errexit; run_step b false ); rec "failed step rc $?"; set -o errexit
+  [ -e "$STATE/b.done" ] || rec "no marker b"'
+same "a done step is not run again; a failed step leaves no marker" \
+  $'ran a\nmarker a\nfailed step rc 1\nno marker b' "$(calls)"
+
+echo "== lhpc-firstboot: the browser CA step runs on desktop only =="
+# On desktop it gets past its gate to the CA file, which a scratch run does not have: it returns 1 there.
+for row in desktop:yes lite:no pc-headless:no; do
+  v="${row%%:*}"; run "$v" step_browser_ca 'OP=op; say(){ :; }; certutil(){ rec "certutil $*"; }; as_op(){ rec "as_op $*"; }
+    block; step_browser_ca || rec "rc $?"'
+  if [ "${row#*:}" = yes ]; then same "$v: past the gate (no CA file here: rc 1)" "rc 1" "$(calls)"
+  else same "$v: returns 0 and calls nothing" "" "$(calls)"; fi
+done
+
+echo "== lhpc-firstboot: the AP profile is made in AP mode with the AP address =="
+MODIFY="nmcli connection modify lhpc-ap 802-11-wireless.mode ap 802-11-wireless.band bg ipv4.method shared ipv4.addresses 10.42.0.1/24 wifi-sec.key-mgmt wpa-psk wifi-sec.psk pw345678 connection.autoconnect yes"
+run lite step_ap "$FBSTUBS"'; nmcli(){ rec "nmcli $*"; }
+  CI=1 AP_SSID_FINAL=lhpc-ab12 AP_ADDR=10.42.0.1 AP_PREFIX=24 AP_PSK_FINAL=pw345678; block; step_ap'
+t "nmcli connection modify lhpc-ap: mode ap, band bg, shared 10.42.0.1/24, WPA-PSK" grep -qxF "$MODIFY" "$TMP/calls"
+
+echo "== lhpc-firstboot: the console certificate names the AP address on lite only =="
+PKI="lhpc webserver init --confirm-recreate --dns localhost --dns box.local --ip 127.0.0.1"
+for row in "lite $PKI --ip 10.42.0.1" "desktop $PKI" "pc-headless $PKI"; do
+  v="${row%% *}"; run "$v" step_device_pki "$FBSTUBS"'; HOSTNAME_FINAL=box AP_ADDR=10.42.0.1; block; step_device_pki'
+  same "$v: ${row#* }" "${row#* }" "$(calls)"
+done
+
+echo "== lhpc-firstboot: the keyboard step writes the labwc session files on desktop only =="
+# The console part before the gate runs on stubs (no file outside the scratch); the first labwc write ends the run.
+for row in desktop:yes lite:no pc-headless:no; do
+  v="${row%%:*}"; run "$v" step_keyboard "$FBSTUBS"'; KB_FINAL=de OP=op; mktemp(){ echo "$TMP/kb"; }; mv(){ :; }
+    chmod(){ :; }; grep(){ return 0; }; setupcon(){ :; }; systemctl(){ :; }
+    set_env_kv(){ rec "set_env_kv $*"; exit 0; }; block; step_keyboard'
+  if [ "${row#*:}" = yes ]; then same "$v: /etc/xdg/labwc/environment written first" \
+      "set_env_kv /etc/xdg/labwc/environment XKB_DEFAULT_MODEL pc105" "$(calls)"
+  else same "$v: returns after the console layout" "" "$(calls)"; fi
+done
 
 [ "$fails" -eq 0 ] || { echo "build-blocks tests FAILED"; exit 1; }
 echo "build-blocks tests passed"

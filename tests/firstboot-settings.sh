@@ -4,7 +4,8 @@
 # whole by grep -xF. ssh-keygen, systemctl, lhpc and run_step are stubs that record each call.
 # The operator's labwc keyboard writer runs on a tmp HOME; step_keyboard is cut out and read as text.
 # step_firewall is cut out too and runs with the real fw-render.py next to a fake LHPC renderer: root
-# applies only what it rendered from the candidate, never the script the operator's lhpc printed.
+# applies only what it rendered from the candidate, never the script the operator's lhpc printed, and
+# asks for the AP's accepts only with WIFI_MODE=ap.
 # Expected calls come from this file, never from the script.
 set -o errexit -o nounset -o pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
@@ -123,14 +124,14 @@ PY
     printf '%s\n' 'touch "$MARK"'
   }
   export OUT="$FWT/out" MARK="$FWT/mark" RENDERED="$FWT/rendered"
-  # fw CI CANDIDATE: a fresh run of the real step_firewall (no file left from an earlier case);
-  # prints "<rc> <fail line>".
+  # fw CI CANDIDATE [WIFI_MODE]: a fresh run of the real step_firewall (no file left from an earlier
+  # case); prints "<rc> <fail line>"; $FWT/calls holds every other lhpc call.
   fw(){
-    rm -f "$OUT" "$MARK" "$RENDERED"; printed "$2" > "$FWT/printed"
+    rm -f "$OUT" "$MARK" "$RENDERED" "$FWT/calls"; printed "$2" > "$FWT/printed"
     local rc=0
     # shellcheck disable=SC2034,SC2317  # the eval'd step_firewall reads these and calls the lhpc stub
-    ( CI="$1" FIREWALL=on PROXY_MODE=none WIFI_MODE="" OP=op
-      lhpc(){ if [ "$*" = "firewall --script" ]; then cat "$FWT/printed"; fi; }
+    ( CI="$1" FIREWALL=on PROXY_MODE=none WIFI_MODE="${3:-}" AP_CIDR=10.42.0.0/24 OP=op
+      lhpc(){ if [ "$*" = "firewall --script" ]; then cat "$FWT/printed"; else echo "lhpc $*" >> "$FWT/calls"; fi; }
       step_firewall ) > "$FWT/log" 2>&1 || rc=$?
     echo "$rc $(grep -m1 '^fail:' "$FWT/log")"
   }
@@ -155,6 +156,15 @@ PY
     "$(fw 1 '{"unparsable": 1}')"
   same "CI: a rendered script that lets another user ask stops first boot" \
     "1 fail: firewall apply script does not let op ask for changes" "$(fw 1 '{"other_user": 1}')"
+  fw 0 "$GOOD" ap > /dev/null
+  same "WIFI_MODE=ap: the AP's DHCP/DNS accepts on wlan0 for the AP's network" \
+    "lhpc firewall --mode secure-default --ap on --ap-interface wlan0 --ap-cidr 10.42.0.0/24 --allow-endpoints " \
+    "$(cat "$FWT/calls" 2>/dev/null)"
+  for mode in client off ""; do
+    fw 0 "$GOOD" "$mode" > /dev/null
+    same "WIFI_MODE='$mode': no AP accepts" "lhpc firewall --mode secure-default --ap off --allow-endpoints " \
+      "$(cat "$FWT/calls" 2>/dev/null)"
+  done
 else
   bad "step_firewall not in $FB"
 fi

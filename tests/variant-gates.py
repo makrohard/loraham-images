@@ -143,7 +143,7 @@ HERE = pathlib.Path(__file__).resolve().parents[1]
 SCAN = ("builder", "overlay", ".github/workflows")
 LIST = "tests/data/variant-gates.txt"
 MUTANTS = "tests/data/variant-gates-mutants.txt"
-OPEN_ROWS = 10  # rows whose holder starts with `OPEN:` (known gaps); a closed gap lowers it, a new gap fails
+OPEN_ROWS = 1  # rows whose holder starts with `OPEN:` (known gaps); a closed gap lowers it, a new gap fails
 ARM_SETS = re.compile(r"^\s*([\w|-]+)\)\s+((?:[A-Z_][A-Z0-9_]*=\S+\s+)+);;")
 IDENT = re.compile(r"[A-Za-z_]\w*\Z")
 KEYTOK = re.compile(r"(?<![\w$])[A-Z_][A-Z0-9_]*(?!\w)")

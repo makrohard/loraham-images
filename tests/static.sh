@@ -163,7 +163,7 @@ echo "  ok"
 
 echo "== ci-assert web GUI check: a long page passes, a failed or foreign page does not =="
 # The check's own line under ci-assert's pipefail, with a stub curl. A `curl | grep -q` fails on a page longer than a pipe.
-_gui="$(grep -F "grep -qiE '<html|lhpc|console'" builder/ci-assert.sh)"
+_gui="$(grep -F "grep -qiE '<html|lhpc|console'" builder/ci-assert.sh)" || { echo "  the web GUI check's line not found"; exit 1; }
 gui(){ # $1 = the stub curl's body -> "loads" or the check's failure text
   bash -c 'set -o pipefail; ADDR=127.0.0.1; PORT=8443; fail(){ echo "$*"; exit 0; }
     curl(){ '"$1"'; }

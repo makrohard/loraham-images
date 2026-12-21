@@ -3,7 +3,7 @@
 Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](docs/maintenance.md).
 
 ## Unreleased
-- mdview blocks a document's forms: a fake login page in a document cannot send what you type.
+- mdview blocks form submissions from documents, including fake login forms.
 - A fresh image needs no firewall command: LHPC applies its own firewall changes from the first boot on.
 
 ## v0.16.15

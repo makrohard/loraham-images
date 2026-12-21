@@ -9,6 +9,7 @@
 # column-0 `}`. The cut's line count is checked against the table first, so a cut that took a
 # nested fi stops the test instead of testing half a block.
 # Expected values come from the tables below, never from the scripts or the env files.
+# shellcheck disable=SC2016  # the cut scripts' text and the cases' code expand in run's subshell, not here
 set -o errexit -o nounset -o pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
@@ -36,6 +37,12 @@ cut_func(){
        index($0, f) == 1 { print; on = 1 }' "$2" > "$TMP/$1.sh"
   cut_len "$1" "$3"
 }
+# cut_lines <name> <file> <first line> <lines>: the lines from the one that is exactly <first line>, length checked.
+cut_lines(){
+  [ "$(grep -cxF -- "$3" "$2")" = 1 ] || { echo "  FAIL: block $1: '$3' is not one line of $2"; exit 1; }
+  awk -v f="$3" -v n="$4" '$0 == f { on = 1 } on && n-- > 0 { print }' "$2" > "$TMP/$1.sh"
+  cut_len "$1" "$4"
+}
 # shellcheck disable=SC2016  # build.sh text, literally
 cut_block powersave builder/build.sh 'install -d -m0755 "$ROOT/etc/NetworkManager/conf.d"' 9
 # shellcheck disable=SC2016
@@ -46,6 +53,11 @@ cut_block report    builder/build.sh 'head_room=$(( CAP - sz ))' 22
 cut_block kvm       builder/build.sh '[ -c /dev/kvm ] && [ -w /dev/kvm ] || die' 3
 # shellcheck disable=SC2016
 cut_block mdview    builder/build.sh 'install -D -m0755 -o root -g root "$_repo/assets/desktop/mdview"' 5
+P=builder/provision.sh
+cut_lines netflag   $P 'NETFLAG=""' 2
+cut_lines compcheck $P 'comp_rc=0' 9
+cut_func  ini_set   $P 20
+cut_block desktop   $P 'say "desktop conveniences: markdown viewer, launchers, CA-trust tooling"' 79
 # The one seam: the kvm block reads the device named by $KVM, so a case can name one that is there or not.
 # shellcheck disable=SC2016
 sed -i 's#^  \[ -c /dev/kvm \] && \[ -w /dev/kvm \] ||#  [ -c "$KVM" ] \&\& [ -w "$KVM" ] ||#' "$TMP/kvm.sh"
@@ -122,6 +134,47 @@ for row in desktop:yes lite:no pc-headless:no; do
   if [ "${row#*:}" = yes ]; then same "$v: mdview + mdview.desktop installed root-owned" "$MDVIEW" "$(calls)"
   else same "$v: nothing installed" "" "$(calls)"; fi
 done
+
+echo "== provision.sh: the Wi-Fi Network panel's polkit rule is left out on desktop and pc-headless =="
+for row in lite: desktop:--no-network-controls pc-headless:--no-network-controls; do
+  v="${row%%:*}"; run "$v" netflag 'block; rec "NETFLAG=$NETFLAG"'
+  same "$v: bootstrap-deps flag '${row#*:}'" "NETFLAG=${row#*:}" "$(calls)"
+done
+
+echo "== provision.sh: the desktop block installs its packages on desktop only =="
+# The block runs up to its first apt-get: the stub records it and ends the run.
+for row in desktop:yes lite:no pc-headless:no; do
+  v="${row%%:*}"; run "$v" desktop 'say(){ :; }; die(){ rec "die $*"; }; apt-get(){ rec "apt-get $*"; exit 0; }; block'
+  if [ "${row#*:}" = yes ]; then
+    same "$v: python3-markdown + libnss3-tools installed first" \
+      "apt-get install -y --no-install-recommends python3-markdown libnss3-tools" "$(calls)"
+  else same "$v: the block is skipped" "" "$(calls)"; fi
+done
+
+echo "== provision.sh: the composition check gets the variant, and a failed check stops provisioning =="
+printf '#!/bin/sh\nprintf "check VARIANT=%%s %%s\\n" "$VARIANT" "$*" >> "$CALLS"\nexit "$COMP_RC"\n' > "$TMP/check"
+chmod +x "$TMP/check"
+# shellcheck disable=SC2016  # the code runs in run's subshell
+COMP='export CALLS="$TMP/calls" COMP_RC; as_op(){ "$@"; }; die(){ rec "die $*"; }
+      LHPC_PY="$TMP/check" COMP_JSON="$TMP/comp.json"; block'
+for v in lite desktop pc-headless; do
+  run "$v" compcheck "COMP_RC=0; $COMP"
+  same "$v: the check runs with VARIANT=$v and passes" "check VARIANT=$v /usr/local/sbin/lhpc-check-composition" "$(calls)"
+done
+run lite compcheck "COMP_RC=4; $COMP"
+same "a failed check stops provisioning with its rc" \
+  $'check VARIANT=lite /usr/local/sbin/lhpc-check-composition\ndie composition check failed (rc 4)' "$(calls)"
+
+echo "== provision.sh: ini_set makes the file's directory and sets a key in its own section only =="
+INI="$TMP/root/home/op/.config/mimeapps.list"
+run desktop ini_set "block; ini_set '$TMP/root/new/dir/libfm.conf' config quick_exec 1"
+same "a new file in a new directory" $'[config]\nquick_exec=1' "$(cat "$TMP/root/new/dir/libfm.conf" 2>/dev/null)"
+run desktop ini_set "block; mkdir -p '${INI%/*}'
+  printf '%s\n' '[Added Associations]' 'text/markdown=old.desktop' '[Default Applications]' 'text/markdown=old.desktop' > '$INI'
+  ini_set '$INI' 'Default Applications' text/markdown mdview.desktop; ini_set '$INI' Extra k v"
+same "the key is replaced in its section, the other section keeps its own, a missing section is added" \
+  $'[Added Associations]\ntext/markdown=old.desktop\n[Default Applications]\ntext/markdown=mdview.desktop\n\n[Extra]\nk=v' \
+  "$(cat "$INI" 2>/dev/null)"
 
 [ "$fails" -eq 0 ] || { echo "build-blocks tests FAILED"; exit 1; }
 echo "build-blocks tests passed"

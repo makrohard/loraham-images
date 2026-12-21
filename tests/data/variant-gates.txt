@@ -392,11 +392,11 @@ G|none: value use, reviewed|builder/provision.sh|if id pi >/dev/null 2>&1 && [ "
 G|none: value use, reviewed|builder/provision.sh|loginctl terminate-user pi 2>/dev/null || true
 G|none: value use, reviewed|builder/provision.sh|pkill -KILL -u pi 2>/dev/null || true
 G|none: value use, reviewed|builder/provision.sh|userdel -rf pi 2>/dev/null || say "userdel pi returned nonzero (continuing)"
-G|OPEN: pc without the flag dies in ci-assert P1; lite/desktop wrong flag not caught|builder/provision.sh|[ "$VARIANT" = "lite" ] || NETFLAG="--no-network-controls"
+G|test tests/build-blocks.sh: NETFLAG not empty on lite, or not --no-network-controls on desktop or pc-headless, turns it red|builder/provision.sh|[ "$VARIANT" = "lite" ] || NETFLAG="--no-network-controls"
 G|none: value use, reviewed|builder/provision.sh|[ "$dry_rc" -eq 0 ] || cat /var/log/bootstrap-dryrun.log
 S|test tests/static.sh: BOOTSTRAP_GUI per variant env (lite, desktop, pc-headless)|builder/provision.sh|bash "$BOOT" --spi-mode soft-cs --operator-user "$OPERATOR_USER" --no-swapfile $BOOTSTRAP_GUI $NETFLAG
 S|none: the same LHPC firewall code for every image; Gate A2 dies when it is missing or not root-only (ci-assert.sh first-boot firewall renderer) and renders with it, reviewed|builder/provision.sh|install -o root -g root -m 0644 "$INSTALLED_ROOT/lhpc/core/$f" "$FWLIB/$f"     || die "cannot copy lhpc/core/$f for the first-boot firewall renderer"
-G|OPEN: desktop skip dies in ci-assert CA check, pc in P2; lite entering not caught|builder/provision.sh|if [ "$VARIANT" = "desktop" ]; then
+G|test tests/build-blocks.sh: the desktop block not installing python3-markdown + libnss3-tools on desktop, or entered on lite or pc-headless, turns it red|builder/provision.sh|if [ "$VARIANT" = "desktop" ]; then
 G|none: value use, reviewed|builder/provision.sh|if [ ! -f "$WALL" ]; then
 G|none: value use, reviewed|builder/provision.sh|elif [ ! -f "$WP" ]; then
 S|none: value use; the grep/die read-back at provision.sh dies when the line is not applied, reviewed|builder/provision.sh|sed -i "s#^wallpaper=.*#wallpaper=$WALL#" "$WP"
@@ -409,7 +409,7 @@ I|none: the installed lhpc path as a computed command word, no variant decision|
 I|none: the installed lhpc path as a computed command word, no variant decision|builder/provision.sh|as_op "$LHPC_BIN" status            > /var/log/lhpc-status.log 2>&1 || true
 I|none: the installed lhpc path as a computed command word, no variant decision|builder/provision.sh|as_op "$LHPC_BIN" doctor            > /var/log/lhpc-doctor.log 2>&1 || true
 I|none: the installed lhpc path as a computed command word, no variant decision|builder/provision.sh|as_op "$LHPC_BIN" status --versions > /var/log/lhpc-versions.log 2>&1 || die "lhpc status --versions failed"
-I|OPEN: holder not proven: it hands VARIANT to lhpc-check-composition (check-composition.py); a failed check dies at provision.sh|builder/provision.sh|as_op env VARIANT="$VARIANT" EXPECTED_LHPC_SHA="${EXPECTED_LHPC_SHA:-}"   COMPOSITION_REPORT="$COMP_JSON"   "$LHPC_PY" /usr/local/sbin/lhpc-check-composition || comp_rc=$?
+I|test tests/build-blocks.sh: the composition check run without VARIANT=<variant>, or a failed check that does not stop provisioning, turns it red|builder/provision.sh|as_op env VARIANT="$VARIANT" EXPECTED_LHPC_SHA="${EXPECTED_LHPC_SHA:-}"   COMPOSITION_REPORT="$COMP_JSON"   "$LHPC_PY" /usr/local/sbin/lhpc-check-composition || comp_rc=$?
 I|none: the installed lhpc path as a computed command word, no variant decision|builder/provision.sh|LHPC_VER="$(as_op "$LHPC_BIN" --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo unknown)"
 I|the sources rule: a KEY=value loader binds the file's keys as themselves (D names)|builder/provision.sh|case "$key" in [A-Z_][A-Z0-9_]*) printf -v "$key" '%s' "$val"; export "${key?}" ;; esac
 S|none: a UTC timestamp for provision log lines (say/die), no variant value, reviewed|builder/provision.sh|ts() { date -u +'%Y-%m-%dT%H:%M:%SZ'; }
@@ -422,7 +422,7 @@ I|a user-bus wait loop (break when the socket appears), no variant value; provis
 S|none: value use (as_op runs a command as OPERATOR_USER with its user bus), reviewed; OPERATOR_USER :? dies if unset|builder/provision.sh|runuser -u "$OPERATOR_USER" -- env -u INVOCATION_ID     HOME="/home/$OPERATOR_USER" USER="$OPERATOR_USER" LOGNAME="$OPERATOR_USER"     XDG_RUNTIME_DIR="$XRD" DBUS_SESSION_BUS_ADDRESS="unix:path=$XRD/bus"     PATH="/home/$OPERATOR_USER/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"     "$@"
 I|test tests/provision-gates.sh: dryrun_gate per variant, call site after the dry-run|builder/provision.sh|bash "$BOOT" --dry-run $NETFLAG > /var/log/bootstrap-dryrun.log 2>&1 || dry_rc=$?
 G|dies: composition check nonzero fails provisioning (lhpc-check-composition rows per variant)|builder/provision.sh|[ "$comp_rc" -eq 0 ] || die "composition check failed (rc $comp_rc)"
-S|OPEN: holder not proven: P3 (ci-assert.sh) does not list ini_set's dirs; the same desktop block's python3-markdown + libnss3-tools are refused by P2 (ci-assert.sh)|builder/provision.sh|mkdir -p "$(dirname "$f")"
+S|test tests/build-blocks.sh: ini_set run on a scratch file: the file's directory made, the key set in its own section only|builder/provision.sh|mkdir -p "$(dirname "$f")"
 G|effect of G provision.sh (desktop): ini_set creates the ini file with its section; same holder as that G row|builder/provision.sh|[ -f "$f" ] || printf '[%s]\n' "$sec" > "$f"
 G|effect of G provision.sh (desktop): ini_set adds a missing section; same holder as that G row|builder/provision.sh|grep -q "^\[$sec\]" "$f" || printf '\n[%s]\n' "$sec" >> "$f"
 I|ka = the ini key with / escaped for ini_set's sed address probe; the replacement uses $k|builder/provision.sh|local ka="${k//\//\\/}"

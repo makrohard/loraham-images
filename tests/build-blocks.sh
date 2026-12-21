@@ -233,7 +233,7 @@ for row in desktop:yes lite:no pc-headless:no; do
   if [ "${row#*:}" = yes ]; then
     same "$v: past the gate, the NSS db made in the operator's home first" \
       "as_op mkdir -p /home/..$OPH/.local/share/pki/nssdb" "$(calls | head -1)"
-    t "$v: the step returns 0" eval '! grep -q "^rc " "$TMP/calls"'
+    t "$v: the step returns 0" eval 'grep -q "^rc " "$TMP/calls"; [ $? = 1 ]'
   else same "$v: returns 0 and calls nothing" "" "$(calls)"; fi
 done
 

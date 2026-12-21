@@ -62,8 +62,8 @@ I|dies: a refreshed variant without its evidence files|.github/workflows/build-i
 L|dies: VARIANT :? usage|builder/build.sh|VARIANT="${1:?usage: build.sh <lite|desktop|pc-headless>}"
 X|dies: GROW_MB/OPERATOR_USER/OPERATOR_PASSWORD :?|builder/build.sh|: "${GROW_MB:?}"; : "${OPERATOR_USER:?}"; : "${OPERATOR_PASSWORD:?}"
 G|test tests/platform.sh: platform_load ROOT_PART per platform (pi 2, pc 1)|builder/build.sh|parted -s "$IMG" resizepart "$ROOT_PART" 100% || parted -s "$IMG" unit '%' resizepart "$ROOT_PART" 100
-G|OPEN: pc skip dies at seal (cloud_init_off, net_default_on); Pi entering not caught|builder/build.sh|if [ "${PLATFORM:-pi}" = pc ]; then
-G|OPEN: pc entering dies in ci-assert P3; lite entering or desktop skip not caught|builder/build.sh|if [ "$VARIANT" = "desktop" ]; then
+G|test tests/build-blocks.sh: the kvm block not stopping a pc build without a KVM device, or stopping a Pi build (lite, desktop), turns it red|builder/build.sh|if [ "${PLATFORM:-pi}" = pc ]; then
+G|test tests/build-blocks.sh: mdview and mdview.desktop not installed on desktop, or installed on lite or pc-headless, turn it red|builder/build.sh|if [ "$VARIANT" = "desktop" ]; then
 S|none: value use, reviewed|builder/build.sh|sed -e "s#@AP_SSID@#${AP_SSID_BASE:-lhpc}-<device-suffix>#g"       -e "s#@AP_PSK@#${AP_PSK:-lorahampi}#g"       -e "s#@AP_ADDR@#${AP_ADDR:-10.42.0.1}#g"       -e "s#@CONSOLE_PORT@#${CONSOLE_PORT:-8443}#g"       -e "s#@OPERATOR_USER@#${OPERATOR_USER}#g"       -e "s#@OPERATOR_PASSWORD@#${OPERATOR_PASSWORD}#g"       -e "s#@WIFI_COUNTRY@#${WIFI_COUNTRY:-DE}#g"       -e "s#@TIMEZONE@#${TIMEZONE:-Europe/Berlin}#g"       -e "s#@KEYBOARD@#${KEYBOARD:-gb}#g"       "$_doc"
 G|test tests/build-blocks.sh: the drop-in missing on lite (env 1) or present on desktop or pc-headless turns it red|builder/build.sh|if [ "${WIFI_POWERSAVE_DISABLE:-0}" = "1" ]; then
 G|test tests/build-blocks.sh: the slim script and list missing on desktop, or staged on lite or pc-headless, turn it red|builder/build.sh|if [ "$VARIANT" = "desktop" ]; then

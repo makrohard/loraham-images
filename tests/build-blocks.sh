@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Run three REAL variant blocks of builder/build.sh against a scratch ROOT, once per config/<v>.env
-# (loaded with lib.sh's load_env, as build.sh does): the Wi-Fi power-save drop-in, the desktop-only
-# slim staging and the final-size line appended to the slim report. Each block is the column-0 `if`
-# right before its anchor line, up to the next column-0 `fi`: picked by the anchor, not by the
-# condition, so a changed condition is still run (and build.sh has two equal desktop `if` lines).
-# The cut's line count is checked against the table first, so a cut that took a nested fi stops
-# the test instead of testing half a block.
-# Expected values come from the tables below, never from build.sh or the env files.
+# The shared per-variant harness: REAL blocks cut out of the image scripts (builder/build.sh, and
+# the other builder and overlay scripts the variant gates live in) run against a scratch ROOT, once
+# per config/<v>.env (loaded with lib.sh's load_env, as build.sh does), with stubs that record
+# their calls; each case compares what ran (files made, recorded calls) per variant with a table.
+# A block is cut in one of two ways: an `if` block = the column-0 `if` above its anchor line, up to
+# the next column-0 `fi` (picked by the anchor, not by the condition, so a changed condition is
+# still run, and build.sh has two equal desktop `if` lines); a function = `name(){` to the next
+# column-0 `}`. The cut's line count is checked against the table first, so a cut that took a
+# nested fi stops the test instead of testing half a block.
+# Expected values come from the tables below, never from the scripts or the env files.
 set -o errexit -o nounset -o pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
@@ -16,35 +18,66 @@ ok(){ echo "  ok: $1"; }
 bad(){ echo "  FAIL: $1"; fails=1; }
 t(){ local what="$1"; shift; if "$@"; then ok "$what"; else bad "$what"; fi; }
 
-# cut <name> <anchor text> <lines>: the column-0 `if` line right before the line holding the anchor
-# (fixed string), up to the next column-0 `fi`, length checked.
+# cut_len <name> <lines>: the cut is as long as the table says.
+cut_len(){
+  [ "$(wc -l < "$TMP/$1.sh")" = "$2" ] || { echo "  FAIL: block $1 is $(wc -l < "$TMP/$1.sh") lines, want $2 (moved or edited?)"; exit 1; }
+}
+# cut_block <name> <file> <anchor text> <lines>: the column-0 `if` the line holding the anchor (fixed
+# string) sits in, from that `if` up to the next column-0 `fi`, length checked.
 cut_block(){
-  local out="$TMP/$1.sh"
-  awk -v b="$2" 'on { print; if ($0 == "fi") exit; next }
-       prev ~ /^if / && index($0, b) { print prev; print; on = 1; next }
-       { prev = $0 }' builder/build.sh > "$out"
-  [ "$(wc -l < "$out")" = "$3" ] || { echo "  FAIL: block $1 is $(wc -l < "$out") lines, want $3 (moved or edited?)"; exit 1; }
+  awk -v b="$3" 'on { print; if ($0 == "fi") exit; next }
+       /^if / { buf = $0; open = 1; next }
+       open { buf = buf "\n" $0; if ($0 == "fi") open = 0; else if (index($0, b)) { print buf; on = 1 } }' "$2" > "$TMP/$1.sh"
+  cut_len "$1" "$4"
+}
+# cut_func <name> <file> <lines>: the function `name(){` up to the next column-0 `}`, length checked.
+cut_func(){
+  awk -v f="$1(){" 'on { print; if ($0 == "}") exit; next }
+       index($0, f) == 1 { print; on = 1 }' "$2" > "$TMP/$1.sh"
+  cut_len "$1" "$3"
 }
 # shellcheck disable=SC2016  # build.sh text, literally
-cut_block powersave 'install -d -m0755 "$ROOT/etc/NetworkManager/conf.d"' 9
+cut_block powersave builder/build.sh 'install -d -m0755 "$ROOT/etc/NetworkManager/conf.d"' 9
 # shellcheck disable=SC2016
-cut_block slimstage 'install -m0755 "$_here/slim.sh"' 4
+cut_block slimstage builder/build.sh 'install -m0755 "$_here/slim.sh"' 4
 # shellcheck disable=SC2016
-cut_block report    'head_room=$(( CAP - sz ))' 22
+cut_block report    builder/build.sh 'head_room=$(( CAP - sz ))' 22
+# shellcheck disable=SC2016
+cut_block kvm       builder/build.sh '[ -c /dev/kvm ] && [ -w /dev/kvm ] || die' 3
+# shellcheck disable=SC2016
+cut_block mdview    builder/build.sh 'install -D -m0755 -o root -g root "$_repo/assets/desktop/mdview"' 5
+# The one seam: the kvm block reads the device named by $KVM, so a case can name one that is there or not.
+# shellcheck disable=SC2016
+sed -i 's#^  \[ -c /dev/kvm \] && \[ -w /dev/kvm \] ||#  [ -c "$KVM" ] \&\& [ -w "$KVM" ] ||#' "$TMP/kvm.sh"
+# shellcheck disable=SC2016
+grep -qF '[ -c "$KVM" ] && [ -w "$KVM" ] || die' "$TMP/kvm.sh" || { echo "  FAIL: the kvm test line moved or changed"; exit 1; }
 
-# run <variant> <block>: a fresh scratch ROOT/OUT, the variant's env loaded the way build.sh loads it.
+# rec <words>: a stub's call, one line in $TMP/calls (read back by `calls`).
+rec(){ printf '%s\n' "$*" >> "$TMP/calls"; }
+calls(){ cat "$TMP/calls"; }
+same(){ if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 — want '${2//$'\n'/; }', got '${3//$'\n'/; }'"; fi; }
+# run <variant> <block> [code]: a fresh scratch ROOT/OUT and call record, the variant's env loaded the way
+# build.sh loads it, then the code (default `block`: source the cut block) in a subshell with errexit on,
+# as the scripts run. The code sets the case's stubs and values before `block`, and calls a cut function after.
 run(){
-  rm -rf "$TMP/root" "$TMP/out"; mkdir -p "$TMP/root/usr/local/sbin" "$TMP/out"
-  ( # shellcheck source=builder/lib.sh
+  local rc=0
+  rm -rf "$TMP/root" "$TMP/out"; mkdir -p "$TMP/root/usr/local/sbin" "$TMP/out"; : > "$TMP/calls"
+  set +o errexit
+  ( set -o errexit
+    # shellcheck source=builder/lib.sh
     . builder/lib.sh
     load_env config/onboarding-defaults.env
     load_env "config/$1.env"
     # shellcheck disable=SC2034  # read by the cut blocks
-    ROOT="$TMP/root" _here="$PWD/builder" sz=100 CAP=1000 FINAL="$TMP/out/x.img.xz" SLIM_REPORT="$TMP/report"
-    # shellcheck disable=SC2317  # called by the report block
+    ROOT="$TMP/root" _here="$PWD/builder" _repo="$PWD" sz=100 CAP=1000 FINAL="$TMP/out/x.img.xz" SLIM_REPORT="$TMP/report"
+    # shellcheck disable=SC2317  # called by the cut blocks
     warn(){ :; }
-    # shellcheck disable=SC1090
-    . "$TMP/$2.sh" ) > "$TMP/run.log" 2>&1 || { echo "  FAIL: block $2 on $1 exited non-zero:"; sed 's/^/    /' "$TMP/run.log"; exit 1; }
+    B="$2"
+    # shellcheck disable=SC1090,SC2317
+    block(){ . "$TMP/$B.sh"; }
+    eval "${3:-block}" ) > "$TMP/run.log" 2>&1 || rc=$?
+  set -o errexit
+  [ "$rc" -eq 0 ] || { echo "  FAIL: block $2 on $1 exited $rc:"; sed 's/^/    /' "$TMP/run.log"; exit 1; }
 }
 
 echo "== build.sh: the Wi-Fi power-save drop-in follows the env =="
@@ -71,6 +104,24 @@ printf 'slim report\n' > "$TMP/report"; run desktop report
 t "a non-empty report gets the final-size line" grep -qxF "$FINAL_LINE" "$TMP/report"
 rm -f "$TMP/report"; run lite report
 t "a missing report stays missing" [ ! -e "$TMP/report" ]
+
+echo "== build.sh: the pc build refuses to start without KVM, a Pi build never asks =="
+# shellcheck disable=SC2016  # the code runs in run's subshell
+for row in "lite $TMP/none" "desktop $TMP/none" "pc-headless /dev/null" "pc-headless $TMP/none"; do
+  read -r v dev <<<"$row"; run "$v" kvm "KVM=$dev; die(){ rec \"die \$*\"; }; block"
+  want=""
+  [ "$v $dev" = "pc-headless $TMP/none" ] && want="die pc: /dev/kvm is missing or not writable (the pc boot test needs KVM)"
+  same "$v, KVM device ${dev/#$TMP/<tmp>}: ${want:-no stop}" "$want" "$(calls)"
+done
+
+echo "== build.sh: the markdown viewer and its desktop entry are installed on desktop only =="
+MDVIEW="install -D -m0755 -o root -g root $PWD/assets/desktop/mdview $TMP/root/usr/local/bin/mdview
+install -D -m0644 -o root -g root $PWD/assets/desktop/mdview.desktop $TMP/root/usr/share/applications/mdview.desktop"
+for row in desktop:yes lite:no pc-headless:no; do
+  v="${row%%:*}"; run "$v" mdview 'install(){ rec "install $*"; }; block'
+  if [ "${row#*:}" = yes ]; then same "$v: mdview + mdview.desktop installed root-owned" "$MDVIEW" "$(calls)"
+  else same "$v: nothing installed" "" "$(calls)"; fi
+done
 
 [ "$fails" -eq 0 ] || { echo "build-blocks tests FAILED"; exit 1; }
 echo "build-blocks tests passed"

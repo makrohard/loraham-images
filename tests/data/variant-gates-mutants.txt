@@ -1172,4 +1172,4 @@
 2|builder/tag-matrix.sh|~|  rows+=("{\"variant\":\"$v\",\"runner\":\"$runner\"}") =>   rows+=("{\"variant\":\"$v\",\"runner\":\"$runner\"}") -f
 1|builder/tag-matrix.sh|~|  *) echo "tag-matrix.sh: unknown selection '${1:-}' (lite, desktop, pc-headless, both or all)" >&2; exit 2 ;; =>   *)  echo "tag-matrix.sh: unknown selection '${1:-}' (lite, desktop, pc-headless, both or all)" >&2; exit 2 ;;
 1|tests/data/variant-gates.txt|~|none: fail stops first boot with exit 1 on an unknown PROXY_MODE, reviewed => OPEN: x
-1|tests/data/variant-gates.txt|~|OPEN: pc skip dies at seal => none: x
+1|tests/data/variant-gates.txt|~|OPEN: main() desktop flag (GUI-built check) not run by any test => none: x

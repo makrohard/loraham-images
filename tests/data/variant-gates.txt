@@ -114,7 +114,7 @@ I|the refusal of a PLATFORM with no binary target (main prints it as ::error:: a
 I|targets(): adds the variant's own target; test tests/binary-index.py: cli a run with both types on a full index passes|builder/check-binary-index.py|found.add(TARGETS[platform])
 I|targets(): the sorted targets main() checks the index for, one check per target; test tests/binary-index.py: cli a PC run on a Pi-only index fails before the build|builder/check-binary-index.py|return sorted(found)
 G|test tests/composition-policy.py: omission_allowance lite/desktop/pc-headless|builder/check-composition.py|if variant == "desktop":
-G|OPEN: main() desktop flag (GUI-built check) not run by any test|builder/check-composition.py|desktop = variant == "desktop"
+G|test tests/composition-policy.py: main() not asking for the GUI build on desktop, or asking for it on lite or pc-headless, turns it red|builder/check-composition.py|desktop = variant == "desktop"
 G|dies: broken variant -> bad -> rc 1 -> provision dies|builder/check-composition.py|if broken:
 G|dies: unbuilt desktop GUI component -> rc 1 -> provision dies|builder/check-composition.py|if desktop and _needs_display(comp) and not _built(svc, comp):
 G|dies: absent mandatory component -> rc 1 -> provision dies|builder/check-composition.py|if comp.id not in skippable:

@@ -63,11 +63,8 @@ out="$(boot "PASSWORD=corrected" "HOSTNAME=shack")"
 refute "the corrected config is the new baseline" "clearing step markers" "$out"
 
 # --- the PKI marker must survive a config change ---------------------------------------------
-# `lhpc webserver init` EXITS 1 over an existing PKI (recreating the CAs is destructive), so if a
-# config-change rerun replayed device_pki the box would loop forever. Guarding with
-# `webserver verify` was wrong: that command also validates nginx config, the console unit and the
-# exposure plan, so a first attempt that died at expose/console would fail it WITH the PKI present
-# and run init anyway. The marker is the honest predicate for "we already made a PKI".
+# Preserve device_pki.done across config changes: replaying init --confirm-recreate
+# would replace the established CAs. webserver verify also checks later console setup.
 echo "== device_pki.done survives a config change; other markers do not =="
 rm -f "$STATE"/*.done "$STATE/config.hash"
 boot "PASSWORD=first" >/dev/null
@@ -119,8 +116,8 @@ refute "marker-absent retry over leftover material succeeds" "FAILED" "$out"
 echo "== an interrupted completion finishes, durably, without replaying anything =="
 awk '/^complete_firstboot\(\)/{p=1} p{print} /^}/{if(p) exit}' "$FB" > "$TMP/complete.sh"
 
-# $1 = boot-config contents, $2 = WIFI_MODE. Fresh directory per case: sharing one let an earlier
-# case's .firstboot-done satisfy a later assertion, so the later case could not fail.
+# $1 = boot-config contents, $2 = WIFI_MODE. Fresh directory per case, so an earlier case's
+# .firstboot-done cannot satisfy a later assertion.
 finish(){
   local d; d="$TMP/fin.$RANDOM"; mkdir -p "$d"
   ( DONE="$d/.firstboot-done"; FINALIZING="$d/.finalizing"; BOOTCFG="$d/lhpc-config.txt"

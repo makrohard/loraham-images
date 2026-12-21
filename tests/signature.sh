@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# builder/signature.py: it signs every image of a release (any variant), refuses an image without its
-# provenance, and gives the Pi pair the same signature as before the variant list grew (a refresh compares
-# it with the previous release's signature.txt, so a changed value would read as "something changed").
+# Every image needs provenance. Refresh compares the Pi pair with the signature
+# recomputed from the previous release's Pi provenance.
 set -o nounset -o pipefail
 cd "$(dirname "$0")/.." || exit 1
 T="$(mktemp -d "${TMPDIR:-/tmp}/signature.XXXXXX")"; trap 'rm -rf "$T"' EXIT
@@ -28,8 +27,7 @@ rel(){
 
 echo "== signature.py: every image, the same Pi-pair value =="
 rel "$T/pi" lite desktop
-# The value builder/signature.py gave this exact pair before it signed every variant (measured at 3232f59) and
-# under the old unversioned file names: the parts are keyed by the variant, so the rename keeps the value.
+# This fixture's signature is stable across valid filenames for the same variants.
 [ "$(python3 builder/signature.py "$T/pi")" = 4e46d4e181d04113 ] && ok "the Pi pair keeps its signature" \
   || bad "the Pi pair's signature changed: $(python3 builder/signature.py "$T/pi" 2>&1)"
 rel "$T/all" lite desktop pc-headless

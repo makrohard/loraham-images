@@ -4,7 +4,7 @@
 `provision.sh` runs a flagless `lhpc auto-install --yes`. The binary channel's pins-must-match
 gate refuses any artifact whose component commits differ from the manifest, and auto-install has
 no source fallback, so ONE un-republished pin fails every stack that depends on it and the run
-dies deep inside provisioning. images v0.1.8 (2026-08-08) was lost exactly that way.
+dies deep inside provisioning.
 
 Validation is driven FROM THE MANIFEST, not from the index: an index that is merely
 self-consistent can still be missing the stack or the component the build will ask for. For

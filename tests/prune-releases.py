@@ -166,8 +166,8 @@ else:
     print("  FAIL: keep=0 was accepted")
     sys.exit(1)
 
-# The step that RUNS this script must not be gated on the tag being an automated one. It was,
-# and retention therefore ran once in thirteen releases while every hand-made patch accumulated.
+# The step that RUNS this script must not be gated on the tag being an automated one, or
+# retention skips the hand-made patches and they accumulate.
 _wf = (pathlib.Path(__file__).resolve().parents[1]
        / ".github" / "workflows" / "build-images.yml").read_text()
 _step = _wf[_wf.index("Prune superseded"):]

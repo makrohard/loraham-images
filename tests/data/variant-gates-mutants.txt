@@ -1107,6 +1107,9 @@
 0|builder/lib.sh|+|[[ "$VARIANT" =~ ^pc ]] && x=1\n[[ "$VARIANT" =~ ^pc ]] && x=1
 &|tests/data/variant-gates.txt|+|G|each: self-test fixture|builder/lib.sh|[[ "$VARIANT" =~ ^pc ]] && x=1
 &|tests/data/variant-gates.txt|+|G|each: self-test fixture|builder/lib.sh|[[ "$VARIANT" =~ ^pc ]] && x=1
+# a holder with a line number (path form, bare form) stops the check
+2|tests/data/variant-gates.txt|~|the stems map, filled from config/*.env; => the stems map, filled at gate-a2.sh:147;
+2|tests/data/variant-gates.txt|~|the stems map, filled from config/*.env; => the stems map, filled (:147);
 # the rows of the PC image build (tag matrix, runners, GPT shrink, ESP config, sshd drop-in, boot test, first-steps
 # text): one source-line change (an extra blank or a trailing -f) changes that row (1; 2 for an I row: its stop is
 # no longer covered)

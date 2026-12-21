@@ -20,9 +20,8 @@ other. What is exempt is exempt for its own reason:
     prune-releases.py --keep 3 --repo o/r --apply  # asks the API, then deletes them
 
 The JSON is a list of `{tagName, isDraft, assets:[{name}]}`. `gh release list` cannot produce
-that shape — it has no `assets` field, and asking for one makes it exit non-zero, which is how
-this script silently did nothing after the v0.3.7 publish — so the assets come from the REST
-releases endpoint, which returns them with each release.
+that shape (it has no `assets` field, and asking for one makes it exit non-zero), so the assets
+come from the REST releases endpoint, which returns them with each release.
 """
 from __future__ import annotations
 
@@ -34,9 +33,9 @@ import sys
 
 from image_names import pi_pair, pi_reports
 
-# Written from the tag's own `auto-release:` annotation. It no longer decides what may be
-# deleted — the maintainer's rule is about a release's POSITION in the series, not its author —
-# but it still identifies an automated publication in reports and provenance.
+# Written from the tag's own `auto-release:` annotation. It does not decide what may be deleted
+# (the maintainer's rule is about a release's POSITION in the series, not its author); it
+# identifies an automated publication in reports and provenance.
 MARKER = "AUTO-RELEASE"
 # What a COMPLETE release carries. Both images, both checksums, both provenance records, both
 # component reports and the sums file — the same set `publish-tag` refuses to publish without.
@@ -156,9 +155,7 @@ def main() -> int:
         releases = json.loads(sys.stdin.read())
 
     doomed = to_delete(releases, args.keep)
-    # Say what is actually kept, per the rule that actually runs. This printed the newest three
-    # bot-made releases overall, which is the rule this replaced: with an older line still
-    # present it named releases from it while keeping every one of them.
+    # Say what is actually kept, per the rule that runs.
     line = current_line(releases)
     in_line = [tag for v, tag in prunable_releases(releases)
                if line and v[:2] == line and v[2] > 0]

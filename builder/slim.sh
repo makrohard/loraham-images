@@ -36,9 +36,9 @@ row()  { printf '%-46s %-9s %s\n' "$1" "$2" "$3" | tee -a "$LOG"; }
 WARNINGS=0
 # NOT an Actions annotation: this script runs inside the guest, where systemd prefixes every
 # console line ("[  454.2] lhpc-provision[390]: ..."). The runner only honours a workflow command
-# at the START of a line, so a ::warning:: emitted here is literal text and annotates nothing —
-# measured on run 34864391240. build.sh re-emits these on the host, reading them back out of the
-# report by this exact "slim WARNING: " marker. Keep the marker and the emitter in step.
+# at the START of a line, so a ::warning:: emitted here is literal text and annotates nothing.
+# build.sh re-emits these on the host, reading them back out of the report by this exact
+# "slim WARNING: " marker. Keep the marker and the emitter in step.
 warn() {
     WARNINGS=$((WARNINGS + 1))
     printf '[%s] slim WARNING: %s\n' "$(ts)" "$*" | tee -a "$LOG"
@@ -54,7 +54,7 @@ fatal() {
 # sizes and package groups sum dpkg's Installed-Size. Both are deterministic and reproducible,
 # and neither is the exact ext4 delta — the authoritative number is the final .img.xz size that
 # build.sh appends to this report. What it is NOT is a df difference: that reads 0 on a
-# filesystem with delayed accounting (overlayfs, measured 2026-09-14) and would silently report a
+# filesystem with delayed accounting (overlayfs) and would silently report a
 # working prune as having saved nothing. Raw payload is also NOT compressed bytes — the two
 # differ by an order of magnitude for text (see docs/maintenance.md).
 TOTAL_FREED=0

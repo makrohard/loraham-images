@@ -34,14 +34,13 @@ sealed_bytes=$(stat -c%s "$SEALED")
 require_free "$(dirname "$COPY")" $(( sealed_bytes + 2 * 1024*1024*1024 ))
 cp --reflink=auto "$SEALED" "$COPY"
 # Teardown on the way out uses lib.sh's best-effort cleanup_image (it must not mask the real
-# failure); phase boundaries use the STRICT detach_image. A local duplicate of cleanup_image
-# used to live here, which is what made "which detach is strict?" ambiguous.
+# failure); phase boundaries use the STRICT detach_image.
 trap 'set +e; cleanup_image; rm -f "$COPY"' EXIT
 
 # Simulate the Pi's first-boot root expansion. On real hardware lhpc-growroot.service does this
 # (growpart + resize2fs on a real block device); nspawn has no block device, so lhpc-growroot
 # CI-skips (Gate B) and we grow the throwaway copy here instead, giving firstboot realistic room
-# for device PKI etc. (the ENOSPC failure this guards against was found on real hardware).
+# for device PKI and the rest of first boot.
 log "growing throwaway copy (+2G) to simulate first-boot root expansion"
 truncate -s +2G "$COPY"
 gpt_fix "$COPY"        # pc: the backup GPT moves to the new end, or parted cannot grow p$ROOT_PART

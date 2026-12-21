@@ -98,15 +98,8 @@ mount_image() {
   log "mounted p${ROOT_PART} -> $root , p${BOOT_PART} -> $MNT_BOOT"
 }
 
-# Detach explicitly (in addition to the EXIT trap) so a phase can re-attach cleanly.
-# STRICT phase-boundary detach. Every call site is followed by something destructive on the
-# SAME backing file — shrink.sh runs sfdisk over the partition table and then truncates the
-# raw image; gate-a2 fsck/resize2fs's it. The old version ran under `set +e`, ignored a failed
-# umount or `losetup -d`, and cleared the tracking variables anyway, so a busy unmount let the
-# build re-attach a SECOND loop device and rewrite a filesystem that was still mounted through
-# the first. Corruption there is timing-dependent and would surface as a bad published image,
-# not as a build failure. So: sync, unmount child before parent, verify neither path is still a
-# mountpoint, verify the loop device is really gone, and only then clear state.
+# A failed detach must stop the build before another loop device can rewrite
+# the same backing file while its filesystem is still mounted.
 # The EXIT trap keeps using cleanup_image(), which stays best-effort on purpose.
 detach_image() {
   sync
@@ -122,9 +115,8 @@ detach_image() {
     losetup -d "$LOOPDEV" || die "detach: losetup -d failed for $LOOPDEV"
     # `losetup -d` only REQUESTS the detach: the kernel frees the device once the last
     # reference drops, and udev re-probes a loop device after every sfdisk/resize2fs, so the
-    # node routinely lingers for a moment. Asserting instantly turned that ordinary delay into
-    # a failed build (v0.1.6 lite, gate-a2, ~1s after a resize2fs). Wait for the detach to
-    # finish; one still attached after the wait is the genuinely-busy case this check is for.
+    # node routinely lingers for a moment. Wait for the detach to finish; one still attached after
+    # the wait is the genuinely-busy case this check is for.
     for _ in $(seq 1 50); do
       losetup "$LOOPDEV" >/dev/null 2>&1 || break
       sleep 0.2
@@ -226,13 +218,8 @@ strip_device_secrets() {
   log "assert OK: device secrets absent (config/secrets/ empty, no config/secrets.toml)"
 }
 
-# strip_console_boot_state RUNTIME (every platform): since LHPC 983d4c77 the console starts in the build boot and
-# leaves its own records there: update checks, maintenance tasks, webserver evidence, its socket and locks, and a
-# staged nginx conf that names the stripped certs. Each is per device and written again at first boot, so state/
-# ships at the v0.14.6 baseline with run/ 0700 (desktop adds sideband/, the Sideband stack's state root that
-# its install makes). The top level of state/ is checked against that set, name for
-# name, from a listing that must succeed: an unexpected top-level record fails the build instead of shipping. locks/ is checked by name only (its source and job lock
-# names follow the manifest). The absent check is its own, so a deletion that does nothing dies with its own text.
+# Remove device-specific console state and reject unexpected top-level state entries.
+# Require mode 0700 on state/run if present.
 strip_console_boot_state() {
   local r="$1" p e names
   local strip="state/maintenance.json state/selfupdate.json state/stackupdates.json state/webserver.json
@@ -333,7 +320,7 @@ wait_online_ok() {
 }
 
 # image_env_write ROOT: the baked config firstboot and ci-assert read (/etc/lhpc/image.env). The Pi text
-# is today's, byte for byte (tests/platform.sh renders it against tests/golden/); a pc image adds its
+# is fixed byte for byte (tests/platform.sh renders it against tests/golden/); a pc image adds its
 # boot mount (firstboot reads lhpc-config.txt there) and PLATFORM (step_regdomain's pc branch).
 image_env_write() {
   local f="$1/etc/lhpc/image.env"
@@ -363,7 +350,7 @@ EOF
 # MeshCom from lhpc-binaries' prebuilt x86 artifacts. LOG is provision's `lhpc status --versions`
 # report. Each component's line is found by its id as the first word and must carry the binary
 # channel's fields by name (` built_from=<sha12>` and ` pin=`), never by column: the state word
-# before them is a padded field of one or two words. The Pi is not checked here (no change there).
+# before them is a padded field of one or two words. The Pi is not checked here.
 pc_binaries_held() {
   local log="$1" id line
   [ "${PLATFORM:-pi}" = pc ] || return 0
@@ -377,7 +364,7 @@ pc_binaries_held() {
   log "pc: daemon + MeshCom installed from prebuilt binaries"
 }
 
-# ---- arch assertions (§corr-net) ------------------------------------------
+# ---- arch assertions -------------------------------------------------------
 assert_host_arch() {
   local a; a="$(uname -m)"
   [ "$a" = "$UNAME_M" ] || die "host arch is $a, expected $UNAME_M (native $ARCH runner required)"

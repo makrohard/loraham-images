@@ -2,14 +2,8 @@
 # Drive the REAL lhpc-recovery-ap against a stubbed nmcli that keeps a profile store, so the
 # persisted-profile cases are exercised rather than reasoned about.
 #
-# Both regressions here are lockout paths, not hygiene: this script only runs when first boot has
-# NOT completed, and in the growroot-failure state firstboot never runs to repair anything. So a
-# profile left in a bad state, or a fallback wrongly suppressed, is permanent on a Wi-Fi-only box.
-#
-# Assertions read the SCRIPT-UNDER-TEST's own output and the resulting profile STORE — never a
-# log of attempted nmcli commands. The first version of this harness matched "up lhpc-recovery-ap"
-# in such a log, which was written BEFORE the command ran, so it reported PASS while activation
-# was actually failing (its unquoted heredoc had also turned `connection add` into `echo ""`).
+# Recovery AP activation matters when first boot cannot complete.
+# Check the resulting profile and activation outcome, not merely attempted commands.
 set -o errexit -o nounset -o pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
@@ -65,7 +59,7 @@ store(){ tr '\n' ' ' < "$D/profiles"; }
 echo "== recovery AP: persisted-profile handling =="
 
 # 1. A half-configured leftover (add succeeded, modify failed on an earlier boot) must be
-#    REPAIRED, not trusted. Trusting it meant activating an unusable profile forever.
+#    REPAIRED, not trusted. Trusting it would activate an unusable profile forever.
 out="$(run "lhpc-recovery-ap")"
 expect "leftover recovery profile is recreated and activated" "recovery AP up:"  "$out"
 same   "store holds exactly the recovery profile, configured"   "lhpc-recovery-ap:ok " "$(store)"

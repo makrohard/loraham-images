@@ -76,7 +76,7 @@ rm -f "$ROOT/root/.vnc/private.key"
 # not runtime code. Remove them (also slims the image).
 find "$ROOT" -type d \( -path '*/Crypto/SelfTest' -o -path '*/Cryptodome/SelfTest' \) \
   -prune -exec rm -rf {} + 2>/dev/null || true
-# CherryPy (the openHop repeater's dashboard server, in the meshcore venv since LHPC 0.2.8) ships
+# CherryPy (the openHop repeater's dashboard server, in the meshcore venv) ships
 # its own test suite with a public test certificate + key (cherrypy/test/test.pem). Same class:
 # static library test data, never a device secret, not runtime code. Remove the test package.
 find "$ROOT" -type d -path '*/site-packages/cherrypy/test' \
@@ -190,22 +190,17 @@ fi
 root_locked "$ROOT"
 
 # (f) root-filesystem expansion. The base's rpi-resize.service is ConditionFirstBoot=yes and
-# disables itself the moment it runs — and it runs (and self-disables) during our nspawn
-# provisioning boot, so it is already spent before the image reaches hardware. Relying on it (as
-# an earlier "unit present" check did) left the fs unexpanded on real Pis. We instead OWN expansion
-# with lhpc-growroot.service (fail-closed, ordered before firstboot). Assert HARD that the mechanism
-# is actually shipped and armed, and that its required tool is present — a missing piece here is the
-# exact class of bug that shipped an unexpandable image.
-# Every overlay program, not a hand-maintained subset: lhpc-firstboot was never asserted, and
-# the modes were mixed (growroot 100644 + an explicit chmod, the others 100755 via cp -a). One
-# rule, so a fifth script cannot ship non-executable and unnoticed.
+# disables itself during our nspawn provisioning boot, so it is spent before the image reaches
+# hardware. lhpc-growroot.service (fail-closed, ordered before firstboot) OWNS expansion: assert
+# HARD that it ships armed and that its required tool is present.
+# The four overlay programs must be executable (build.sh restores the bit from the source tree).
 for _p in lhpc-firstboot lhpc-growroot lhpc-recovery lhpc-recovery-ap; do
   [ -x "$ROOT/usr/local/sbin/$_p" ] || die "seal failed: /usr/local/sbin/$_p missing or not executable"
 done
 [ -L "$ROOT/etc/systemd/system/sysinit.target.wants/lhpc-growroot.service" ] \
   || die "seal failed: lhpc-growroot.service not armed (sysinit.target.wants) — rootfs would never expand"
 # "any of these paths exists" — NOT `ls a b c d` (that exits non-zero if ANY path is missing,
-# which false-failed when growpart is only at /usr/bin).
+# and growpart may be only at /usr/bin).
 if [ -e "$ROOT/usr/bin/growpart" ] || [ -e "$ROOT/bin/growpart" ] \
    || [ -e "$ROOT/usr/sbin/growpart" ] || [ -e "$ROOT/sbin/growpart" ]; then
   log "assert OK: lhpc-growroot armed + growpart present (rootfs expansion owned + verified)"
@@ -254,17 +249,8 @@ log "assert OK: Debian's nftables.service not enabled"
 
 # (h) every object the overlay maps into the image is owned by root.
 #
-# DERIVED from the source tree, never a hand-kept list — unlike the executable check above, which
-# names its four programs. A GitHub-hosted runner checks the repo out as uid/gid 1001, and inside
-# the image uid 1001 is the OPERATOR, so a plain `cp -a` silently handed /, /etc and /usr to the
-# account that ships with a documented public password. build.sh copies with
-# --no-preserve=ownership,mode; this is the gate that keeps it that way, and it grows by itself
-# when the overlay does.
-#
-# Checked WITHOUT dereferencing: `find` does not follow symlinks unless given -L, and `stat` would
-# resolve them — a symlink's own ownership is what we are asserting. %U/%G are the NUMERIC ids
-# (%u/%g would be the names); comparing numbers means a uid with no passwd entry cannot slip
-# through, and no name lookup is involved at all.
+# Require root ownership of every overlay destination, including the root directory.
+# Check numeric IDs without following symlinks.
 if [ -d "$OVERLAY" ]; then
   bad=()
   while IFS= read -r -d '' rel; do
@@ -292,9 +278,8 @@ else
 fi
 
 # (i) no build scaffolding survives. Everything below is installed into the guest by build.sh
-# purely so provision.sh can run it, and removed again by build.sh's disarm step. None of it has
-# any business on a released device, and until now "disarm removed it" was a claim about the
-# builder rather than a fact about the image. Assert it where the image is final.
+# only so provision.sh can run it, and removed again by build.sh's disarm step; this asserts it
+# on the final image.
 scaffolding=()
 for rel in usr/local/sbin/lhpc-provision \
            usr/local/sbin/lhpc-check-composition \
@@ -311,7 +296,7 @@ fi
 log "assert OK: no build scaffolding in the image"
 
 # (j) no key FILE that carries bytes the build produced. Assertion (a) reads content, so it only
-# knows the PEM format; RealVNC's key is not PEM and shipped past it. This one reads names instead,
+# knows the PEM format, and RealVNC's key is not PEM. This one reads names instead,
 # then asks dpkg's own record whether the bytes are still what a package shipped: packaged bytes
 # are identical on every install, so they are public; anything else — a file no package records,
 # or a package-owned path rewritten after install — is the same secret on every card. Ownership

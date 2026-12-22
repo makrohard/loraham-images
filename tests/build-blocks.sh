@@ -3,11 +3,12 @@
 # the other builder and overlay scripts the variant gates live in) run against a scratch ROOT, once
 # per config/<v>.env (loaded with lib.sh's load_env, as build.sh does), with stubs that record
 # their calls; each case compares what ran (files made, recorded calls) per variant with a table.
-# A block is cut in one of two ways: an `if` block = the column-0 `if` above its anchor line, up to
+# A block is cut in one of three ways: an `if` block = the column-0 `if` above its anchor line, up to
 # the next column-0 `fi` (picked by the anchor, not by the condition, so a changed condition is
 # still run, and build.sh has two equal desktop `if` lines); a function = `name(){` to the next
-# column-0 `}`. The cut's line count is checked against the table first, so a cut that took a
-# nested fi stops the test instead of testing half a block.
+# column-0 `}`; plain lines = from a named first line up to the line before a named next one. The cut's
+# line count is checked against the table first, so a cut that took a nested fi stops the test instead
+# of testing half a block.
 # Expected values come from the tables below, never from the scripts or the env files.
 # shellcheck disable=SC2016  # the cut scripts' text and the cases' code expand in run's subshell, not here
 set -o errexit -o nounset -o pipefail
@@ -37,11 +38,12 @@ cut_func(){
        index($0, f) == 1 { print; on = 1 }' "$2" > "$TMP/$1.sh"
   cut_len "$1" "$3"
 }
-# cut_lines <name> <file> <first line> <lines>: the lines from the one that is exactly <first line>, length checked.
+# cut_lines <name> <file> <first line> <end text> <lines>: from the line that is exactly <first line> up to the
+# line before the next one that starts with <end text>, length checked.
 cut_lines(){
   [ "$(grep -cxF -- "$3" "$2")" = 1 ] || { echo "  FAIL: block $1: '$3' is not one line of $2"; exit 1; }
-  awk -v f="$3" -v n="$4" '$0 == f { on = 1 } on && n-- > 0 { print }' "$2" > "$TMP/$1.sh"
-  cut_len "$1" "$4"
+  awk -v f="$3" -v e="$4" '$0 == f { on = 1 } on && index($0, e) == 1 { exit } on { print }' "$2" > "$TMP/$1.sh"
+  cut_len "$1" "$5"
 }
 # shellcheck disable=SC2016  # build.sh text, literally
 cut_block powersave builder/build.sh 'install -d -m0755 "$ROOT/etc/NetworkManager/conf.d"' 9
@@ -55,8 +57,8 @@ cut_block kvm       builder/build.sh '[ -c /dev/kvm ] && [ -w /dev/kvm ] || die'
 cut_block pcroot    builder/build.sh 'mkdir -p "$ROOT/etc/cloud" && : > "$ROOT/etc/cloud/cloud-init.disabled"' 8
 cut_block mdview    builder/build.sh 'install -D -m0755 -o root -g root "$_repo/assets/desktop/mdview"' 5
 P=builder/provision.sh
-cut_lines netflag   $P 'NETFLAG=""' 2
-cut_lines compcheck $P 'comp_rc=0' 9
+cut_lines netflag   $P 'NETFLAG=""' 'say "bootstrap-deps.sh --dry-run' 3
+cut_lines compcheck $P 'comp_rc=0' '# ---- 9b.' 10
 cut_func  ini_set   $P 20
 cut_block desktop   $P 'say "desktop conveniences: markdown viewer, launchers, CA-trust tooling"' 79
 FB=overlay/usr/local/sbin/lhpc-firstboot
@@ -130,7 +132,7 @@ t "a missing report stays missing" [ ! -e "$TMP/report" ]
 echo "== build.sh: the pc build refuses to start without KVM, a Pi build never asks =="
 # shellcheck disable=SC2016  # the code runs in run's subshell
 for row in "lite $TMP/none" "desktop $TMP/none" "pc-headless /dev/null" "pc-headless $TMP/none"; do
-  read -r v dev <<<"$row"; run "$v" kvm "KVM=$dev; die(){ rec \"die \$*\"; }; block"
+  read -r v dev <<<"$row"; run "$v" kvm 'KVM="$dev"; die(){ rec "die $*"; }; block'
   want=""
   [ "$v $dev" = "pc-headless $TMP/none" ] && want="die pc: /dev/kvm is missing or not writable (the pc boot test needs KVM)"
   same "$v, KVM device ${dev/#$TMP/<tmp>}: ${want:-no stop}" "$want" "$(calls)"

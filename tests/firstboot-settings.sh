@@ -131,7 +131,7 @@ PY
     local rc=0
     # shellcheck disable=SC2034,SC2317  # the eval'd step_firewall reads these and calls the lhpc stub
     ( CI="$1" FIREWALL=on PROXY_MODE=none WIFI_MODE="${3:-}" AP_CIDR=10.42.0.0/24 OP=op
-      lhpc(){ if [ "$*" = "firewall --script" ]; then cat "$FWT/printed"; else echo "lhpc $*" >> "$FWT/calls"; fi; }
+      lhpc(){ if [ "$*" = "firewall --script" ]; then cat "$FWT/printed"; else { printf '%q ' lhpc "$@"; echo; } >> "$FWT/calls"; fi; }
       step_firewall ) > "$FWT/log" 2>&1 || rc=$?
     echo "$rc $(grep -m1 '^fail:' "$FWT/log")"
   }
@@ -156,13 +156,13 @@ PY
     "$(fw 1 '{"unparsable": 1}')"
   same "CI: a rendered script that lets another user ask stops first boot" \
     "1 fail: firewall apply script does not let op ask for changes" "$(fw 1 '{"other_user": 1}')"
-  fw 0 "$GOOD" ap > /dev/null
+  same "WIFI_MODE=ap: first boot goes on" "0 " "$(fw 0 "$GOOD" ap)"
   same "WIFI_MODE=ap: the AP's DHCP/DNS accepts on wlan0 for the AP's network" \
-    "lhpc firewall --mode secure-default --ap on --ap-interface wlan0 --ap-cidr 10.42.0.0/24 --allow-endpoints " \
+    "lhpc firewall --mode secure-default --ap on --ap-interface wlan0 --ap-cidr 10.42.0.0/24 --allow-endpoints '' " \
     "$(cat "$FWT/calls" 2>/dev/null)"
   for mode in client off ""; do
-    fw 0 "$GOOD" "$mode" > /dev/null
-    same "WIFI_MODE='$mode': no AP accepts" "lhpc firewall --mode secure-default --ap off --allow-endpoints " \
+    same "WIFI_MODE='$mode': first boot goes on" "0 " "$(fw 0 "$GOOD" "$mode")"
+    same "WIFI_MODE='$mode': no AP accepts" "lhpc firewall --mode secure-default --ap off --allow-endpoints '' " \
       "$(cat "$FWT/calls" 2>/dev/null)"
   done
 else

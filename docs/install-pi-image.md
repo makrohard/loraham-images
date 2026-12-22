@@ -577,6 +577,8 @@ fix" is a warning, not a failure.
   sudo nmcli connection modify lhpc-ap wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp wifi-sec.pmf disable
   sudo nmcli connection up lhpc-ap
   ```
+  A Zero 2 W needs a USB Ethernet adapter for that. If the first boot never finished (the next
+  one would undo the change), or `lhpc-recovery-XXXX` refuses every device too, write a fresh 0.17.2 image instead.
 - **Meshtastic peers no longer reach the box after a re-flash** — the fresh card gives the node a
   new key under the same node number, and peers keep the old one: remove the node once on each peer;
   it relearns the new key from the box's next node-info.

@@ -77,7 +77,8 @@ nmcli connection add type wifi ifname wlan0 con-name "$CON" autoconnect yes ssid
 nmcli connection modify "$CON" \
   802-11-wireless.mode ap 802-11-wireless.band bg ipv4.method shared \
   ipv4.addresses "${AP_ADDR:-10.42.0.1}/${AP_PREFIX:-24}" \
-  wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$PSK" >/dev/null 2>&1 \
+  wifi-sec.key-mgmt wpa-psk wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp wifi-sec.pmf disable \
+  wifi-sec.psk "$PSK" >/dev/null 2>&1 \
   || { nmcli connection delete "$CON" >/dev/null 2>&1 || true
        log "WARNING: could not configure recovery AP — partial profile removed"; exit 0; }
 

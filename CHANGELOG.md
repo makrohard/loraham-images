@@ -2,6 +2,11 @@
 
 Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](docs/maintenance.md).
 
+## Unreleased
+
+- Headless: the Pi's own Wi-Fi (and the recovery one) is WPA2 only. A Pi Zero 2 W refused every phone and PC before.
+- Headless: the first start finishes with a network cable plugged in. It stopped before the console opened.
+
 ## v0.17.1
 
 - Rebuild on `loraham-pi-control` **v0.17.1** (`5338cd4`); see that repo's changelog.

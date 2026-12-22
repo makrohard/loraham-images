@@ -82,6 +82,8 @@ ip link set dummy-ap up 2>/dev/null || true
 ip link add sim-up type dummy 2>/dev/null || true
 ip addr add 192.168.50.10/24 dev sim-up 2>/dev/null || true
 ip link set sim-up up 2>/dev/null || true
+# The route makes 192.168.50.10 the LAN address LHPC finds, as with a network cable in: the first boot must finish then.
+ip route add default via 192.168.50.1 dev sim-up 2>/dev/null || true
 ip link set lo up 2>/dev/null || true
 exit 0
 EOF

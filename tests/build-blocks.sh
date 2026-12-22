@@ -64,9 +64,9 @@ cut_block desktop   $P 'say "desktop conveniences: markdown viewer, launchers, C
 FB=overlay/usr/local/sbin/lhpc-firstboot
 cut_func  run_step        $FB 7
 cut_func  step_keyboard   $FB 53
-cut_func  step_ap         $FB 23
+cut_func  step_ap         $FB 26
 cut_func  step_device_pki $FB 21
-cut_func  step_expose     $FB 11
+cut_func  step_expose     $FB 13
 cut_func  step_browser_ca $FB 34
 cut_block apblock         $FB 'say "step ap";' 8
 # The one seam: the kvm block reads the device named by $KVM, so a case can name one that is there or not.
@@ -202,7 +202,7 @@ same "the key is replaced in its section, the other section keeps its own, a mis
 
 FBSTUBS='say(){ :; }; fail(){ rec "fail $*"; }; lhpc(){ rec "lhpc $*"; }'
 echo "== lhpc-firstboot: the console is exposed on the AP only on lite with EXPOSE_SCOPE=ap =="
-EXPOSE_ON="lhpc webserver expose --cidr 10.42.0.0/24 --access-mode no-auth --confirm-phrase enable-remote-danger"
+EXPOSE_ON="lhpc webserver expose --cidr 10.42.0.0/24 --access-mode no-auth --confirm-phrase enable-remote-danger --replace-certificate"
 for row in "lite ap on" "lite none off" "desktop ap off" "pc-headless ap off"; do
   read -r v ex want <<<"$row"; run "$v" step_expose "$FBSTUBS"'; EXPOSE=$ex AP_CIDR=10.42.0.0/24; block; step_expose'
   if [ "$want" = on ]; then same "$v, EXPOSE $ex: exposed on the AP" "$EXPOSE_ON" "$(calls)"
@@ -240,10 +240,10 @@ for row in desktop:yes lite:no pc-headless:no; do
 done
 
 echo "== lhpc-firstboot: the AP profile is made in AP mode with the AP address =="
-MODIFY="nmcli connection modify lhpc-ap 802-11-wireless.mode ap 802-11-wireless.band bg ipv4.method shared ipv4.addresses 10.42.0.1/24 wifi-sec.key-mgmt wpa-psk wifi-sec.psk pw345678 connection.autoconnect yes"
+MODIFY="nmcli connection modify lhpc-ap 802-11-wireless.mode ap 802-11-wireless.band bg ipv4.method shared ipv4.addresses 10.42.0.1/24 wifi-sec.key-mgmt wpa-psk wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp wifi-sec.pmf disable wifi-sec.psk pw345678 connection.autoconnect yes"
 run lite step_ap "$FBSTUBS"'; nmcli(){ rec "nmcli $*"; }
   CI=1 AP_SSID_FINAL=lhpc-ab12 AP_ADDR=10.42.0.1 AP_PREFIX=24 AP_PSK_FINAL=pw345678; block; step_ap'
-t "nmcli connection modify lhpc-ap: mode ap, band bg, shared 10.42.0.1/24, WPA-PSK" grep -qxF "$MODIFY" "$TMP/calls"
+t "nmcli connection modify lhpc-ap: mode ap, band bg, shared 10.42.0.1/24, WPA2 only" grep -qxF "$MODIFY" "$TMP/calls"
 
 echo "== lhpc-firstboot: the console certificate names the AP address on lite only =="
 PKI="lhpc webserver init --confirm-recreate --dns localhost --dns box.local --ip 127.0.0.1"

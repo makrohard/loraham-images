@@ -38,7 +38,8 @@ case "$*" in
   "connection delete "*) grep -v "^$3:" "$NMCLI_STORE" > "$NMCLI_STORE.n" 2>/dev/null || :
                          mv "$NMCLI_STORE.n" "$NMCLI_STORE" ;;
   "connection add "*)    echo "lhpc-recovery-ap:partial" >> "$NMCLI_STORE" ;;
-  "connection modify "*) [ "${NMCLI_MODIFY_FAILS:-0}" = 1 ] && exit 1
+  "connection modify "*) echo "$*" >> "$NMCLI_STORE.modify"
+                         [ "${NMCLI_MODIFY_FAILS:-0}" = 1 ] && exit 1
                          sed -i "s/^$3:partial$/$3:ok/" "$NMCLI_STORE" ;;
   # Activation succeeds ONLY for a fully configured profile.
   "connection up "*)     grep -qx "$3:ok" "$NMCLI_STORE" || exit 1 ;;
@@ -63,6 +64,10 @@ echo "== recovery AP: persisted-profile handling =="
 out="$(run "lhpc-recovery-ap")"
 expect "leftover recovery profile is recreated and activated" "recovery AP up:"  "$out"
 same   "store holds exactly the recovery profile, configured"   "lhpc-recovery-ap:ok " "$(store)"
+
+#    WPA2 only, like lhpc-firstboot's step_ap: with WPA1 or WPA3 offered a Zero 2 W refuses every client.
+same   "the recovery profile is WPA2 only" " wifi-sec.key-mgmt wpa-psk wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp wifi-sec.pmf disable wifi-sec.psk lorahampi" \
+  "$(grep -o ' wifi-sec.*' "$D/profiles.modify")"
 
 # 2. A stale lhpc-ap (firstboot created it, then failed before it worked) must NOT suppress the
 #    fallback — existence is not evidence the real AP is usable, and firstboot replaces ours anyway.

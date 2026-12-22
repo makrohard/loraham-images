@@ -2,6 +2,10 @@
 
 Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](docs/maintenance.md).
 
+## v0.17.1
+
+- Rebuild on `loraham-pi-control` **v0.17.1** (`5338cd4`); see that repo's changelog.
+
 ## v0.17.0
 - Rebuild on `loraham-pi-control` **v0.17.0** (`12927f8`); see that repo's changelog.
 - mdview blocks form submissions from documents, including fake login forms.

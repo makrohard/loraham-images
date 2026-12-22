@@ -19,7 +19,7 @@ declare -F expect_ok >/dev/null || { echo "  expect_ok not found in builder/gate
 # want <variant> <mode>: the ok lines Gate A2 must find, one per line.
 want(){
   case "$1" in
-    lite) echo "/healthz answers (10.42.0.1)"
+    lite) printf '%s\n' "/healthz answers (10.42.0.1)" "console certificate names the LAN address"
           [ "$2" = cold ] && echo "AP profile autoconnect + 10.42.0.1 owned" ;;
     desktop) printf '%s\n' "/healthz answers (127.0.0.1)" "labwc session/greeter/user keymaps applied" \
           "console CA trusted in the operator's NSS store" \

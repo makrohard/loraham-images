@@ -571,6 +571,12 @@ fix" is a warning, not a failure.
 
 - **No `lhpc-XXXX` Wi-Fi after ~2 min** — re-seat/re-flash the card; check power. A
   **`lhpc-recovery-XXXX`** network instead: see step 3.
+- **`lhpc-XXXX` is there, but refuses every device** (Pi Zero 2 W, card written before 0.17.2; an update does not change
+  it) — log in over a network cable (`ssh lhpc@<its address>`) and set the access point to WPA2 only:
+  ```bash
+  sudo nmcli connection modify lhpc-ap wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp wifi-sec.pmf disable
+  sudo nmcli connection up lhpc-ap
+  ```
 - **Meshtastic peers no longer reach the box after a re-flash** — the fresh card gives the node a
   new key under the same node number, and peers keep the old one: remove the node once on each peer;
   it relearns the new key from the box's next node-info.

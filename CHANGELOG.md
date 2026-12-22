@@ -4,7 +4,7 @@ Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](do
 
 ## Unreleased
 
-- Headless: the Pi's own Wi-Fi (and the recovery one) is WPA2 only. A Pi Zero 2 W refused every phone and PC before.
+- Headless: the Pi's own Wi-Fi (and the recovery one) is WPA2 only. A Pi Zero 2 W refused to let devices join.
 - Headless: the first start finishes with a network cable plugged in. It stopped before the console opened.
 
 ## v0.17.1

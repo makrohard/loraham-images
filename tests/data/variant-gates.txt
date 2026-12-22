@@ -171,6 +171,9 @@ G|dies: pc NetworkManager profile directory has an entry or cannot be inspected 
 G|dies: pc no console certificate read (P4)|builder/ci-assert.sh|[ -n "$san" ] || row_bad P4 "no console certificate read on 127.0.0.1:$PORT"
 G|dies: pc nothing listens on the console port (P5)|builder/ci-assert.sh|[ -n "$listen" ] || row_bad P5 "nothing listens on :$PORT"
 G|Gate A2 expect_ok (builder/gate-a2-expect.txt) needs "/healthz answers (<address>)" with 10.42.0.1 on lite and 127.0.0.1 on desktop and pc-headless|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then ADDR="10.42.0.1"; else ADDR="127.0.0.1"; fi
+G|Gate A2 expect_ok (builder/gate-a2-expect.txt) needs the LAN address ok line in every lite log, so skipping it fails; desktop entering fails|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then
+I|reads the console certificate's names; empty on any error, and the next line then fails|builder/ci-assert.sh|san="$(openssl s_client -connect "$ADDR:$PORT" </dev/null 2>/dev/null     | openssl x509 -noout -ext subjectAltName 2>/dev/null | tr ',' '\n' | sed 's/^ *//' || true)"
+I|checks the certificate names the LAN address; fail() writes FAIL to RESULT, read back by builder/gate-a2.sh (it dies unless PASS)|builder/ci-assert.sh|grep -qxF "IP Address:192.168.50.10" <<<"$san" || fail "the console certificate does not name the LAN address 192.168.50.10"
 G|dies: sshd listen state disagreeing with SSH_ENABLE fails either side|builder/ci-assert.sh|if [ "${SSH_ENABLE:-off}" = "on" ]; then
 G|Gate A2 expect_ok (builder/gate-a2-expect.txt) needs the keymap and CA ok lines in a desktop log, so skipping the block fails; lite entering fails|builder/ci-assert.sh|if [ "${VARIANT:-}" = desktop ]; then
 G|Gate A2 expect_ok (builder/gate-a2-expect.txt) needs the AP ok line in a lite cold log, so skipping it fails; desktop entering fails|builder/ci-assert.sh|if [ "${VARIANT:-lite}" = "lite" ]; then

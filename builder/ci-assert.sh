@@ -129,6 +129,13 @@ HZ="https://$ADDR:$PORT/healthz"
 for _ in $(seq 1 30); do curl -fsSk --max-time 5 "$HZ" | grep -q '"status"' && break; sleep 2; done
 curl -fsSk --max-time 5 "$HZ" | grep -q '"status"' || fail "/healthz did not answer at $HZ"
 ok "/healthz answers ($ADDR)"
+if [ "${VARIANT:-lite}" = "lite" ]; then
+  # Gate A2 gives the box this LAN address and a route: the first boot must have replaced the certificate for it.
+  san="$(openssl s_client -connect "$ADDR:$PORT" </dev/null 2>/dev/null \
+    | openssl x509 -noout -ext subjectAltName 2>/dev/null | tr ',' '\n' | sed 's/^ *//' || true)"
+  grep -qxF "IP Address:192.168.50.10" <<<"$san" || fail "the console certificate does not name the LAN address 192.168.50.10"
+  ok "console certificate names the LAN address"
+fi
 page="$(curl -fsSk --max-time 5 "https://$ADDR:$PORT/")" && grep -qiE '<html|lhpc|console' <<<"$page" || fail "web GUI did not load at $ADDR"
 ok "web GUI loads"
 

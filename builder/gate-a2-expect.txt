@@ -2,6 +2,7 @@
 # <variant> <firstboot|cold|both> <ok text>. Only the variant-gated checks: a PASS without them
 # would mean the check was skipped for that variant.
 lite both /healthz answers (10.42.0.1)
+lite both console certificate names the LAN address
 desktop both /healthz answers (127.0.0.1)
 pc-headless both /healthz answers (127.0.0.1)
 pc-headless both pc P1-P7: no AP profile or rule, no desktop packages or files, console loopback-only without an AP address, no nmcli

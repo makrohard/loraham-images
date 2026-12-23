@@ -2,7 +2,8 @@
 
 Milestones only. Full detail is in the commits and in [`docs/maintenance.md`](docs/maintenance.md).
 
-## Unreleased
+## v0.17.2
+- Rebuild on `loraham-pi-control` **v0.17.2** (`6a336fc`); see that repo's changelog.
 
 - Headless: the Pi's own Wi-Fi (and the recovery one) is WPA2 only. A Pi Zero 2 W refused to let devices join.
 - Headless: the first start finishes with a network cable plugged in. It stopped before the console opened.

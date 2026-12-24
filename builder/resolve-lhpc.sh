@@ -9,6 +9,7 @@ set -o errexit -o nounset -o pipefail
 _here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 . "$_here/lib.sh"
+. "$_here/retry.sh"
 
 REPO="makrohard/loraham-pi-control"
 BRANCH="main"
@@ -16,7 +17,7 @@ BRANCH="main"
 resolve() {
   local sha
   # ls-remote needs no clone and no auth for a public repo.
-  sha="$(git ls-remote "https://github.com/$REPO.git" "refs/heads/$BRANCH" | awk '{print $1}')"
+  sha="$(retry 3 git ls-remote "https://github.com/$REPO.git" "refs/heads/$BRANCH" | awk '{print $1}')"
   [ "${#sha}" -eq 40 ] || die "could not resolve $REPO $BRANCH SHA (got '$sha')"
   printf '%s\n' "$sha"
 }

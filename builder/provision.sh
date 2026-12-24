@@ -183,10 +183,14 @@ as_op() {
     "$@"
 }
 
+# Three tries of a download. This file runs alone in the container, where builder/retry.sh is not.
+try3() { "$@" || { sleep 5; "$@"; } || { sleep 10; "$@"; }; }
+
 # ---- 5. bootstrap-deps dry-run HARD GATE -----------------------------------
 CLONE="/home/$OPERATOR_USER/loraham-pi-control-src"
 say "clone loraham-pi-control (install.sh clones main itself; this copy is only for --dry-run/tooling)"
-as_op git clone --quiet --depth 1 https://github.com/makrohard/loraham-pi-control.git "$CLONE"
+try3 as_op git clone --quiet --depth 1 https://github.com/makrohard/loraham-pi-control.git "$CLONE" \
+  || die "could not clone loraham-pi-control"
 BOOT="$CLONE/bootstrap-deps.sh"
 [ -f "$BOOT" ] || die "bootstrap-deps.sh not found in clone"
 
@@ -229,7 +233,7 @@ if [ -n "${EXPECTED_LHPC_SHA:-}" ]; then
     || die "installed LHPC $INSTALLED_SHA != the expected release commit $EXPECTED_LHPC_SHA"
   say "installed LHPC matches the expected release commit"
 elif [ "$INSTALLED_SHA" != "$LHPC_RESOLVED_SHA" ]; then
-  FRESH="$(git ls-remote https://github.com/makrohard/loraham-pi-control.git refs/heads/main | awk '{print $1}')"
+  FRESH="$(try3 git ls-remote https://github.com/makrohard/loraham-pi-control.git refs/heads/main | awk '{print $1}')"
   [ "$INSTALLED_SHA" = "$FRESH" ] || die "unexplained LHPC SHA mismatch: installed=$INSTALLED_SHA resolved=$LHPC_RESOLVED_SHA current=$FRESH"
   say "main advanced mid-job; installed matches current main"
 fi

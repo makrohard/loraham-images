@@ -15,6 +15,9 @@ for f in "${scripts[@]}"; do bash -n "$f" && echo "  ok $f"; done
 echo "== binary index check (offline fixtures) =="
 python3 tests/binary-index.py
 
+echo "== downloads: a broken-off one is tried again, a wrong asset refused at once (offline) =="
+python3 tests/downloads.py
+
 echo "== release retention: only complete bot-made releases, never a hand-made one =="
 python3 tests/prune-releases.py
 

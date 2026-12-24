@@ -351,10 +351,10 @@ S|test tests/detach.sh: a briefly-lingering device is waited out, not fatal (10 
 I|detach_image leaves the wait loop once the loop device is gone; test tests/detach.sh: lingering device waited out|builder/lib.sh|losetup "$LOOPDEV" >/dev/null 2>&1 || break
 G|dies: detach, the loop device still attached 10 s after losetup -d|builder/lib.sh|losetup "$LOOPDEV" >/dev/null 2>&1       && die "detach: $LOOPDEV still attached 10s after losetup -d"
 I|base_fetch pi: resolve-base.sh supplies BASE_URL and BASE_SHA256 for BASE_STREAM; base_fetch verifies the download, X BASE_STREAM :? dies|builder/lib.sh|read -r BASE_URL BASE_SHA256 < <("${BASH_SOURCE[0]%/*}/resolve-base.sh" "$BASE_STREAM")
-S|none: value use (downloads the pi base from BASE_URL), reviewed; it dies unless the sha256 matches|builder/lib.sh|curl -fL --retry 3 --retry-delay 5 -o "$dl" "$BASE_URL"
+S|none: value use (downloads the pi base from BASE_URL), reviewed; it dies unless the sha256 matches|builder/lib.sh|curl -fL --retry 3 --retry-delay 5 --retry-all-errors -o "$dl" "$BASE_URL"
 G|dies: base sha256 verification failed|builder/lib.sh|echo "$BASE_SHA256  $dl" | sha256sum -c - || die "base sha256 verification failed"
 S|none: path only (the verified pi base unpacked to the image), reviewed|builder/lib.sh|xz -dc "$dl" > "$img" ;;
-S|none: value use (downloads the pc base from BASE_URL), reviewed; it dies unless the sha512 matches (it checks its 128 hex digits)|builder/lib.sh|curl -fL --retry 3 --retry-delay 5 -o "$dl" "$BASE_URL"
+S|none: value use (downloads the pc base from BASE_URL), reviewed; it dies unless the sha512 matches (it checks its 128 hex digits)|builder/lib.sh|curl -fL --retry 3 --retry-delay 5 --retry-all-errors -o "$dl" "$BASE_URL"
 G|test tests/platform.sh: base_fetch pc, the pinned sha512 decides|builder/lib.sh|echo "$BASE_SHA512  $dl" | sha512sum -c - || die "base sha512 verification failed"
 I|test tests/platform.sh: base_fetch pc, BASE_SHA256 = the verified download|builder/lib.sh|BASE_SHA256="$(sha256sum "$dl" | cut -d' ' -f1)"
 S|test tests/platform.sh: base_fetch pc, true sha512 verified, raw written|builder/lib.sh|qemu-img convert -O raw "$dl" "$img" ;;
@@ -416,6 +416,7 @@ I|test tests/build-blocks.sh: the composition check run without VARIANT=<variant
 I|none: the installed lhpc path as a computed command word, no variant decision|builder/provision.sh|LHPC_VER="$(as_op "$LHPC_BIN" --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo unknown)"
 I|the sources rule: a KEY=value loader binds the file's keys as themselves (D names)|builder/provision.sh|case "$key" in [A-Z_][A-Z0-9_]*) printf -v "$key" '%s' "$val"; export "${key?}" ;; esac
 S|none: a UTC timestamp for provision log lines (say/die), no variant value, reviewed|builder/provision.sh|ts() { date -u +'%Y-%m-%dT%H:%M:%SZ'; }
+S|test tests/downloads.py: the third try counts, its failure is a failure; the same for every image|builder/provision.sh|try3() { "$@" || { sleep 5; "$@"; } || { sleep 10; "$@"; }; }
 I|test tests/provision-gates.sh: dryrun_gate rc=0 passes per variant|builder/provision.sh|[ "$rc" -eq 0 ] && return 0
 I|test tests/provision-gates.sh: gui_leak_gate dies on headless only|builder/provision.sh|is_headless || return 0
 I|leaked = the installed GUI packages of a headless variant; read by G provision.sh; test tests/provision-gates.sh: gui_leak_gate dies on headless only|builder/provision.sh|leaked="$(dpkg -l | awk '$1=="ii"{print $2}' | grep -E '^(libgtk-3-0|libgtk-4-1|libwayland-client0|libwayland-server0|x11-common|xserver-xorg-core|libqt5gui5|libqt6gui6|python3-tk|lightdm)(:|$)' | tr '\n' ' ' || true)"

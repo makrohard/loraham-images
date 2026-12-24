@@ -25,10 +25,12 @@ Exit 0 when the index can satisfy this manifest for every target, 1 with the rea
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import pathlib
 import sys
+import time
 import tomllib
 import urllib.request
 
@@ -44,8 +46,14 @@ CONFIG = pathlib.Path(__file__).resolve().parents[1] / "config"
 
 def _read(where: str) -> str:
     if where.startswith(("http://", "https://")):
-        with urllib.request.urlopen(where, timeout=30) as r:      # noqa: S310 (fixed hosts)
-            return r.read().decode()
+        for wait in (5, 10, None):                                # three tries of a download
+            try:
+                with urllib.request.urlopen(where, timeout=30) as r:      # noqa: S310 (fixed hosts)
+                    return r.read().decode()
+            except (OSError, http.client.HTTPException) as exc:   # urllib's errors are OSErrors
+                if wait is None or getattr(exc, "code", 500) < 500:
+                    raise
+                time.sleep(wait)
     with open(where, encoding="utf-8") as fh:
         return fh.read()
 

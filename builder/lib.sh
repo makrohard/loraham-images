@@ -163,7 +163,7 @@ base_fetch() {
       [ "${#BASE_SHA256}" -eq 64 ] || die "base sha256 looks like a placeholder: $BASE_SHA256"
       log "resolved base: $BASE_URL"
       dl="$img.xz"
-      curl -fL --retry 3 --retry-delay 5 -o "$dl" "$BASE_URL"
+      curl -fL --retry 3 --retry-delay 5 --retry-all-errors -o "$dl" "$BASE_URL"
       echo "$BASE_SHA256  $dl" | sha256sum -c - || die "base sha256 verification failed"
       xz -dc "$dl" > "$img" ;;
     pc)
@@ -171,7 +171,7 @@ base_fetch() {
       [[ "${BASE_SHA512:-}" =~ ^[0-9a-f]{128}$ ]] || die "BASE_SHA512 is not 128 hex digits: '${BASE_SHA512:-}'"
       log "pinned base: $BASE_URL"
       dl="$img.qcow2"
-      curl -fL --retry 3 --retry-delay 5 -o "$dl" "$BASE_URL"
+      curl -fL --retry 3 --retry-delay 5 --retry-all-errors -o "$dl" "$BASE_URL"
       echo "$BASE_SHA512  $dl" | sha512sum -c - || die "base sha512 verification failed"
       BASE_SHA256="$(sha256sum "$dl" | cut -d' ' -f1)"
       qemu-img convert -O raw "$dl" "$img" ;;

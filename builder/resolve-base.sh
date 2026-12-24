@@ -14,12 +14,16 @@ set -o errexit -o nounset -o pipefail
 _here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 . "$_here/lib.sh"
+. "$_here/retry.sh"
 
 BASE_HOST="https://downloads.raspberrypi.com"
 
+# One try of a small text; the text of a try that broke off is dropped, so a caller parses a whole answer or none.
+read_url() { local out; out="$(curl -fsSL --max-time 90 "$1")" && printf '%s\n' "$out"; }
+
 resolve_stream() {
   local stream="$1" idx dirs dir dirlist img="" sha url
-  idx="$(curl -fsSL --max-time 60 "$BASE_HOST/$stream/images/")" \
+  idx="$(retry 3 read_url "$BASE_HOST/$stream/images/")" \
     || die "cannot list $stream image directory"
   dirs="$(printf '%s\n' "$idx" | grep -oE "${stream}-[0-9]{4}-[0-9]{2}-[0-9]{2}" | sort -u | sort -r)"
   [ -n "$dirs" ] || die "no dated build directory found for $stream"
@@ -27,7 +31,7 @@ resolve_stream() {
   # future dir carrying a later Debian codename is skipped rather than failing the resolve.
   for dir in $dirs; do
     # A load FAILURE (network/HTTP) must not silently skip to an older image — retry, then die.
-    if ! dirlist="$(curl -fsSL --retry 3 --retry-delay 2 --max-time 90 "$BASE_HOST/$stream/images/$dir/")"; then
+    if ! dirlist="$(retry 3 read_url "$BASE_HOST/$stream/images/$dir/")"; then
       die "failed to load $stream/$dir after retries (network/HTTP) — refusing to fall back to an older image"
     fi
     img="$(printf '%s\n' "$dirlist" \
@@ -38,7 +42,7 @@ resolve_stream() {
   done
   [ -n "$img" ] || die "no trixie arm64 .img.xz in any dated dir of $stream (codename moved past trixie?)"
   url="$BASE_HOST/$stream/images/$dir/$img"
-  sha="$(curl -fsSL --max-time 60 "$url.sha256" | awk '{print $1}')" \
+  sha="$(retry 3 read_url "$url.sha256" | awk '{print $1}')" \
     || die "cannot fetch sha256 for $img"
   [ "${#sha}" -eq 64 ] || die "bad sha256 for $img: '$sha'"
   printf '%s %s\n' "$url" "$sha"

@@ -322,7 +322,10 @@ jobs:
           set -euo pipefail
           # Read the assets BACK and compare digests with what was built. An upload that
           # truncated or never landed must not become a published image.
-          mkdir -p verify && gh release download "$TAG" --dir verify --clobber
+          source builder/retry.sh
+          # An empty folder for each try: a file left by a broken-off one must not pass for a part of the next.
+          read_back() { rm -rf verify && mkdir verify && gh release download "$TAG" --dir verify; }
+          retry 3 read_back
           for f in rel/*; do
             b="$(basename "$f")"
             [ -f "verify/$b" ] || { echo "::error::$b did not reach the release"; exit 1; }

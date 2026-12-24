@@ -2,6 +2,22 @@
 
 A checklist for the repo owner. What CI enforces vs. what is manual, plus the honest limits.
 
+## Contents
+
+- [What the build gates enforce (per variant, in CI)](#what-the-build-gates-enforce-per-variant-in-ci)
+- [Platform key](#platform-key)
+- [Version numbers](#version-numbers)
+- [Desktop image slimming](#desktop-image-slimming)
+- [Honest limits — hardware Gate B only (never claimed CI-proven)](#honest-limits--hardware-gate-b-only-never-claimed-ci-proven)
+- [First boot: resume and re-run](#first-boot-resume-and-re-run)
+- [Repairing an image up to v0.1.6](#repairing-an-image-up-to-v016)
+- [Routine release](#routine-release)
+- [Base image roll](#base-image-roll)
+- [Monthly OS refresh (dated releases)](#monthly-os-refresh-dated-releases)
+- [LHPC + binary channel (pin-of-pins)](#lhpc--binary-channel-pin-of-pins)
+- [Dependencies to keep an eye on](#dependencies-to-keep-an-eye-on)
+- [Upstream asks (not implemented here)](#upstream-asks-not-implemented-here)
+
 ## What the build gates enforce (per variant, in CI)
 - base verified before use (Pi: its published sha256; pc: the sha512 pinned in `config/pc-headless.env`);
   codename=trixie + the platform's arch (arm64 on the Pi variants) + layout
@@ -92,8 +108,8 @@ shrink; a no-op on the Pi's MBR).
 
 ## Version numbers
 
-**An image tag and the controller release it carries must be the same version.** `v0.5.1` is the
-one exception, an image-only release older than this rule. An image that changes without the
+**An image tag and the controller release it carries must be the same version** (the one exception:
+`v0.5.1`). An image that changes without the
 controller changing still takes the controller's next version, so the two lines never drift.
 
 Each image file carries that version in its name, `lhpc-<IMAGE_NAME>-<version>.img.xz` (`IMAGE_NAME` from
@@ -139,7 +155,7 @@ all — so judge the result by that final line, not by the per-entry numbers.
   self-disables during our build boot, so relying on it left the filesystem unexpanded and firstboot
   out of space. **A real Pi first boot must still be smoke-tested after base rolls.**
 - **on-radio AP activation + live client DHCP** (nspawn has no wifi device; CI proves the
-  address-dependent half and package presence, see R17)
+  address-dependent half and package presence)
 - **the console starting under the unit configuration we actually ship.** Gate A2 injects a
   CI-only drop-in relaxing `ProtectKernelModules` / `ProtectKernelTunables` /
   `ProtectControlGroups` on `lhpc-web` and `lhpc-nginx`, because a non-root user manager cannot
@@ -216,17 +232,13 @@ Because a rerun replays the WHOLE sequence, the steps must be convergent, not ju
   every incomplete boot, otherwise an unchanged retry could finish while `lhpc-recovery-ap` still
   held the radio and leave a "complete" box advertising the recovery SSID.
 
-## Repairing images built before the ownership fix
+## Repairing an image up to v0.1.6
 
-Images built before the overlay copy was corrected shipped `/`, `/etc`, `/etc/systemd`,
-`/etc/systemd/system`, `/usr`, `/usr/local`, `/usr/local/sbin` **and every overlay file inside
-them** owned by the operator account (uid 1001), not root. `cp -a` preserved the CI checkout's
-uid, and uid 1001 is the operator inside the image. Owning a directory means being able to create,
-rename and unlink its entries, so the operator could replace anything in `/etc` without sudo.
-
-Fresh images are fixed at the source (`build.sh` copies with `--no-preserve=ownership,mode`, and
-`seal.sh` fails the build if any overlay-mapped object is not root-owned). An already-flashed box
-cannot heal itself — repair it from a checkout of this repo at the matching commit:
+On a box flashed from an image up to `v0.1.6`, `/`, `/etc`, `/etc/systemd`, `/etc/systemd/system`,
+`/usr`, `/usr/local`, `/usr/local/sbin` **and every overlay file inside them** belong to the operator
+account (uid 1001), which can therefore replace anything in `/etc` without sudo. An update does not
+repair it; run this from a checkout of this repo at the image's tag (newer images are root-owned:
+`seal.sh` fails a build with any overlay object that is not):
 
 ```bash
 cd loraham-images
@@ -245,9 +257,6 @@ Verify:
 ```bash
 stat -c '%U:%G %n' / /etc /usr /usr/local/sbin/lhpc-firstboot   # all root:root
 ```
-
-`assets/desktop` is deliberately not part of the walk: those files are newer than the defect and
-are installed explicitly root-owned, so they were never affected.
 
 ## Routine release
 - Re-run the workflow (dispatch or tag `v*`); artifacts + logs upload. A HAND-MADE `v*` tag
@@ -321,11 +330,11 @@ are installed explicitly root-owned, so they were never affected.
   of an hour into provisioning.
 
 ## Base image roll
-- `BASE_URL`/`BASE_SHA256` are RESOLVED each run (latest official build) and verified together; a
+- On the Pi `BASE_URL`/`BASE_SHA256` are RESOLVED each run (latest official build) and verified
+  together; the PC image's base is pinned in `config/pc-headless.env` and moves by hand. A
   base roll is the one change that can break provisioning silently — read the logs.
 - **Brittle external dependency (fail-closed):** `resolve-base.sh` scrapes the Raspberry Pi OS
-  autoindex HTML with two `curl | grep -oE` passes and has **no fallback** (the `*_REF` values were
-  deliberately removed). If Raspberry Pi changes that page's format, **every build stops** until the
+  autoindex HTML with two `curl | grep -oE` passes and has **no fallback**. If Raspberry Pi changes that page's format, **every build stops** until the
   scraper is rewritten. This is intentional (a wrong base is far worse than no build), but it is the
   single most fragile upstream coupling — check here first if all builds suddenly fail to resolve a base.
 - **Kernel/bootloader/firmware are PINNED to the base image**, not separately upgraded. They are held
@@ -334,7 +343,7 @@ are installed explicitly root-owned, so they were never affected.
   build fails closed if any hold survives or `update-initramfs` isn't restored to the real binary.
 
 ## Monthly OS refresh (dated releases)
-- **Why it exists:** every build resolves the latest official base and runs a full-upgrade, so any
+- **Why it exists:** every Pi build resolves the latest official base and runs a full-upgrade, so any
   build produces a current image. Between releases nothing triggered one. The release bot only
   tags when an eligible **pin** moves, so a quiet month left the image on the download page ageing
   on its security updates. `schedule: '0 4 1 * *'` closes that; `refresh: true` on a dispatch does
@@ -343,14 +352,9 @@ are installed explicitly root-owned, so they were never affected.
   when `builder/signature.py` says the full signature (base + packages + controller + component
   composition) differs from the newest existing release. Identical means finish green, no
   duplicate.
-- **"Changed" is currently broader than "the OS changed", and that is a live decision.**
-  `signature.py` also signs `image_build_commit`, deliberately. The consequence: a
-  month in which this repository received **any** commit, a documentation one included, makes the
-  next refresh publish a dated release even when the base, packages, controller and composition
-  are all identical. Measured, not assumed: an identical rebuild produces an identical signature
-  and publishes nothing; a rolled base changes it; a changed builder revision alone also changes
-  it. That is bounded waste, not a correctness problem, and narrowing it would mean undoing an
-  audited decision — so it is recorded here rather than quietly changed.
+- **"Changed" is broader than "the OS changed":** `signature.py` also signs `image_build_commit`, so
+  after **any** commit to this repository, a documentation one included, the next refresh publishes a
+  dated release even when the base, packages, controller and composition are all identical.
 - **This is the deliberate exception to "an automated publication is a controller release or
   nothing".** A refresh IS complete and identified — both variants, the full evidence set, and a
   provenance record naming the controller commit and the builder revision that ran. What it is
@@ -381,15 +385,15 @@ are installed explicitly root-owned, so they were never affected.
   from `main` — and a provenance SHA that will not resolve is the first thing anyone reaches for
   on a bug report. Nothing here can prevent it (the SHA is resolved at job start; the rewrite
   happens afterwards), so the rule is simply: do not build against a commit you intend to rewrite.
-- **Cross-repo dependency:** the binary stacks only install when `lhpc-binaries` has artifacts
-  matching the resolved `main` manifest pins. If `main` outruns the channel the run fails those
-  stacks by design (no `--source pinned` workaround) — rebuild `lhpc-binaries`, then re-run.
+- **Cross-repo dependency:** if `lhpc-binaries` has no entry with the pins of `main`'s manifest,
+  `precheck` refuses the run ([Routine release](#routine-release)) — rebuild `lhpc-binaries`, then
+  re-run.
 - **Every controller release is followed by an image:** the artifacts and the pins are baked in,
   so a release without its image would leave new users on an older controller. Minor and patch
   alike.
 
 ## Dependencies to keep an eye on
-- `INVOCATION_ID`-unset operator path (delta-7 focused test): revalidate against new LHPC SHAs.
+- `INVOCATION_ID`-unset operator path: revalidate against new LHPC SHAs.
 - The base's first-user mechanism (userconf/custom.toml) — inspected per base, not hardcoded.
 
 ## Upstream asks (not implemented here)

@@ -46,4 +46,5 @@ cannot lock you out.
 
 ## Reaching the console from another machine
 
-Expose it deliberately, with a client certificate — see the repo README.
+Expose it deliberately, with a client certificate:
+https://github.com/makrohard/loraham-images/blob/main/docs/install-pi-image.md#7--make-the-web-guis-reachable-from-other-hosts

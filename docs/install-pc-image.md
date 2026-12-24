@@ -45,10 +45,10 @@ partition. Write it into the downloaded image after `xz -dk` and before `qemu-im
 (needs `mtools`):
 
 ```bash
-off=$(( $(partx -g -o START -n 15 lhpc-pc-headless-0.15.1.img) * 512 ))
+off=$(( $(partx -g -o START -n 15 lhpc-pc-headless-<version>.img) * 512 ))
 ```
 ```bash
-mcopy -i "lhpc-pc-headless-0.15.1.img@@$off" lhpc-config.txt ::
+mcopy -i "lhpc-pc-headless-<version>.img@@$off" lhpc-config.txt ::
 ```
 </details>
 

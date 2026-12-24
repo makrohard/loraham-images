@@ -43,7 +43,7 @@ A PC or a virtual machine instead: [PC (x86, headless)](install-pc-image.md).
 | **desktop** | a Pi with a screen. It joins **your** Wi-Fi/Ethernet and boots to a desktop. |
 
 Grab `lhpc-pi-headless-<version>.img.xz` **or** `lhpc-pi-desktop-<version>.img.xz` (the version is
-the controller release inside, e.g. `lhpc-pi-headless-0.15.1.img.xz`) from the
+the controller release inside) from the
 **→ [latest release](https://github.com/makrohard/loraham-images/releases/latest)**
 
 <details><summary><em>Check the download is intact (optional)</em></summary>
@@ -51,9 +51,9 @@ the controller release inside, e.g. `lhpc-pi-headless-0.15.1.img.xz`) from the
 Download the `.sha256` file for **your** image from the same release, put it beside the image, then:
 
 ```bash
-sha256sum -c lhpc-pi-headless-0.15.1.img.xz.sha256
+sha256sum -c lhpc-pi-headless-<version>.img.xz.sha256
 ```
-It should print `lhpc-pi-headless-0.15.1.img.xz: OK` (with your image's name and version).
+It should print `lhpc-pi-headless-<version>.img.xz: OK` (with your image's name and version).
 </details>
 
 ### 2 · Flash
@@ -230,7 +230,7 @@ source install (both noted in the table and below).
 | Stack | Login | Where it is stored |
 |---|---|---|
 | **Graywolf APRS** | `admin` | `state/graywolf/graywolf-admin.txt` — Graywolf itself creates it on first start |
-| **MeshCore** repeater dashboard | `admin` | `config/secrets/openhop_repeater_admin.txt` — created once **Mode** is `chat+repeater` or `repeater`; until then the Password section says so. To change it: stop the stack, delete the file, start a repeater mode again — a new one is minted. From 0.2.8 (the first release with the repeater modes) up to 0.10.0 an admin login over the air wrote this password (in hex) into the node's log; if you logged in over the air on 0.10.0 or earlier, change it once |
+| **MeshCore** repeater dashboard | `admin` | `config/secrets/openhop_repeater_admin.txt` — created once **Mode** is `chat+repeater` or `repeater`; until then the Password section says so. To change it: stop the stack, delete the file, start a repeater mode again — a new one is minted |
 | **MeshCom** | HMAC password, not a web login | `config/secrets/xr_pw` — changed only through the stack's HMAC actions, never by editing the file |
 
 <details><summary><em>CLI</em></summary>

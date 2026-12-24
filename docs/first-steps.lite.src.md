@@ -56,7 +56,7 @@ https://github.com/makrohard/loraham-images/blob/main/docs/install-pi-image.md
 The AP address @AP_ADDR@ and the AP-scoped console go away; **SSH stays reachable** on the new IP —
 which is why changing the password comes first. The Network panel offers to extend the console to
 the network you join, so it follows by itself; do that only with a client certificate in place, or
-the console stands open to everyone on that network (see the repo README). Click **Prefer** on the
+the console stands open to everyone on that network (step 7 of the walkthrough above). Click **Prefer** on the
 network once it works, or the box falls back to its own access point on every reboot. The console
 is then at **https://<hostname>.local:@CONSOLE_PORT@**. Then, **with internet for the first time**,
 update the OS:

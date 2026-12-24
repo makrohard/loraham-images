@@ -66,9 +66,9 @@ below; each project remains under its own license (notice files ship inside the 
   **[NomadNet](https://github.com/markqvist/NomadNet)** — © Mark Qvist · GPL-3.0.
 - **[Reticulum MeshChat](https://github.com/liamcottle/reticulum-meshchat)** — © Liam Cottle · MIT · the browser client for the Reticulum stack, shipped with its
   prebuilt web bundle; source for the pinned version is at the link.
-- **[MeshCom firmware](https://github.com/icssw-org/MeshCom-Firmware)** — © ICSSW · MIT · built
-  from the temporary fork [makrohard/MeshCom-Firmware](https://github.com/makrohard/MeshCom-Firmware),
-  branch `lhpc-speed`, which carries two speed fixes offered upstream until upstream has them.
+- **[MeshCom firmware](https://github.com/icssw-org/MeshCom-Firmware)** — © ICSSW · MIT · built from
+  the upstream commit LHPC pins, with the overlay of
+  [meshcom-qemu-raspi](https://github.com/makrohard/meshcom-qemu-raspi).
 - **[Espressif QEMU](https://github.com/espressif/qemu)** (`qemu-system-xtensa`, the emulator the
   MeshCom firmware runs in) — © QEMU contributors and Espressif · GPL-2.0 · shipped built, inside
   the prebuilt MeshCom artifact; source is the Espressif tag and commit pinned in
@@ -86,6 +86,10 @@ below; each project remains under its own license (notice files ship inside the 
 - **MeshCore clients** — MIT · [meshcore-webui](https://github.com/adradr/meshcore-webui), the
   browser client; [meshcore-cli](https://github.com/meshcore-dev/meshcore-cli).
 - **[RadioLib](https://github.com/jgromes/RadioLib)** — © Jan Gromeš · MIT.
+- **[libch341-spi-userspace](https://github.com/pine64/libch341-spi-userspace)** — GPL-2.0-or-later ·
+  inside the daemon's USB-stick library.
+- **[loraham-meshtastic-bridge](https://github.com/makrohard/loraham-meshtastic-bridge)** —
+  © makrohard · GPL-3.0.
 - **[LoRaHAM Pi Control](https://github.com/makrohard/loraham-pi-control)**, the KISS TNC, the
-  MeshCom bridge and QEMU tooling — © makrohard · MIT.
+  MeshCom bridge and QEMU tooling, the Reticulum LoRa interface — © makrohard · MIT.
 - Base system: Raspberry Pi OS / Debian — package licenses in `/usr/share/doc/` on the Pi.

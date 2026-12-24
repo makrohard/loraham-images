@@ -53,4 +53,5 @@ Step by step: https://github.com/makrohard/loraham-images/blob/main/docs/install
 
 ## Reaching the console from another machine without SSH
 
-Expose it deliberately, with a client certificate — see the repo README.
+Expose it deliberately, with a client certificate: "Open the web GUIs from your computer" in the
+step-by-step page above.

@@ -86,8 +86,9 @@ below; each project remains under its own license (notice files ship inside the 
 - **MeshCore clients** — MIT · [meshcore-webui](https://github.com/adradr/meshcore-webui), the
   browser client; [meshcore-cli](https://github.com/meshcore-dev/meshcore-cli).
 - **[RadioLib](https://github.com/jgromes/RadioLib)** — © Jan Gromeš · MIT.
-- **[libch341-spi-userspace](https://github.com/pine64/libch341-spi-userspace)** — GPL-2.0-or-later ·
-  inside the daemon's USB-stick library.
+- **[libch341-spi-userspace](https://github.com/makrohard/libch341-spi-userspace)** — GPL-2.0-or-later ·
+  inside the daemon's USB-stick library; a fork of
+  [pine64's library](https://github.com/pine64/libch341-spi-userspace).
 - **[loraham-meshtastic-bridge](https://github.com/makrohard/loraham-meshtastic-bridge)** —
   © makrohard · GPL-3.0.
 - **[LoRaHAM Pi Control](https://github.com/makrohard/loraham-pi-control)**, the KISS TNC, the

@@ -334,9 +334,10 @@ stat -c '%U:%G %n' / /etc /usr /usr/local/sbin/lhpc-firstboot   # all root:root
   together; the PC image's base is pinned in `config/pc-headless.env` and moves by hand. A
   base roll is the one change that can break provisioning silently — read the logs.
 - **Brittle external dependency (fail-closed):** `resolve-base.sh` scrapes the Raspberry Pi OS
-  autoindex HTML with two `curl | grep -oE` passes and has **no fallback**. If Raspberry Pi changes that page's format, **every build stops** until the
-  scraper is rewritten. This is intentional (a wrong base is far worse than no build), but it is the
-  single most fragile upstream coupling — check here first if all builds suddenly fail to resolve a base.
+  autoindex HTML with two `curl | grep -oE` passes and has **no fallback**. If Raspberry Pi
+  changes that page's format, **every Pi build stops** until the scraper is rewritten.
+  This is intentional (a wrong base is far worse than no build), but it is the
+  single most fragile upstream coupling — check here first if all Pi builds suddenly fail to resolve a base.
 - **Kernel/bootloader/firmware are PINNED to the base image**, not separately upgraded. They are held
   during the in-container `apt full-upgrade` (nspawn cannot regenerate an initramfs), so they stay at
   the base version and advance only when the base rolls. All other packages ARE brought current. The

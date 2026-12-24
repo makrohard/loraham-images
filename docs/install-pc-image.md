@@ -32,7 +32,8 @@ hand.
 ### Run it in a virtual machine
 
 Any hypervisor with UEFI firmware. Unpack the download first; a VM cannot boot the
-`.xz` (on Windows, 7-Zip unpacks it):
+`.xz` (on Windows, 7-Zip unpacks it). In every command on this page, first replace `<version>`
+with the one in your file's name:
 
 ```bash
 xz -dk lhpc-pc-headless-<version>.img.xz

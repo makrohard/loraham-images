@@ -48,12 +48,13 @@ the controller release inside) from the
 
 <details><summary><em>Check the download is intact (optional)</em></summary>
 
-Download the `.sha256` file for **your** image from the same release, put it beside the image, then:
+Download the `.sha256` file for **your** image from the same release, put it beside the image, then
+run this with your image's file name (replace `<version>` first):
 
 ```bash
 sha256sum -c lhpc-pi-headless-<version>.img.xz.sha256
 ```
-It should print `lhpc-pi-headless-<version>.img.xz: OK` (with your image's name and version).
+It should print `lhpc-pi-headless-<version>.img.xz: OK`, with your file name.
 </details>
 
 ### 2 · Flash
@@ -229,8 +230,8 @@ source install (both noted in the table and below).
 
 | Stack | Login | Where it is stored |
 |---|---|---|
-| **Graywolf APRS** | `admin` | `state/graywolf/graywolf-admin.txt` — Graywolf itself creates it on first start |
-| **MeshCore** repeater dashboard | `admin` | `config/secrets/openhop_repeater_admin.txt` — created once **Mode** is `chat+repeater` or `repeater`; until then the Password section says so. To change it: stop the stack, delete the file, start a repeater mode again — a new one is minted |
+| **Graywolf APRS** | `admin` | `state/r1/graywolf/graywolf-admin.txt` (`r1` = the radio it runs on) — Graywolf itself creates it on first start |
+| **MeshCore** repeater dashboard | `admin` | `state/r1/openhop/config.yaml`, openHop's own file — created once **Mode** is `chat+repeater` or `repeater`; until then the Password section says so. To change it: in openHop's dashboard while it runs, in LHPC's MeshCore **Settings** while it is stopped. Change it once if you ever logged in to the repeater over the air on 0.10.0 or earlier: those versions wrote it (in hex) into the node's log |
 | **MeshCom** | HMAC password, not a web login | `config/secrets/xr_pw` — changed only through the stack's HMAC actions, never by editing the file |
 
 <details><summary><em>CLI</em></summary>
@@ -241,7 +242,7 @@ lhpc stack start graywolf@r1
 No command prints a password — the value deliberately never reaches a log or an API. From a
 terminal, read the file itself:
 ```bash
-cat ~/loraham-pi-control/state/graywolf/graywolf-admin.txt
+cat ~/loraham-pi-control/state/r1/graywolf/graywolf-admin.txt
 ```
 </details>
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Refuse a stale binary index BEFORE the build, not an hour into provisioning.
 
-`provision.sh` runs a flagless `lhpc auto-install --yes`. The binary channel's pins-must-match
-gate refuses any artifact whose component commits differ from the manifest, and auto-install has
-no source fallback, so ONE un-republished pin fails every stack that depends on it and the run
-dies deep inside provisioning.
+`provision.sh` runs a flagless `lhpc auto-install --yes`, which installs the newest published entry
+at whatever commits it was built from. An image must carry the manifest's pinned commits
+(`check-composition.py` checks that inside it), so ONE un-republished pin would fail the run only
+after provisioning.
 
 Validation is driven FROM THE MANIFEST, not from the index: an index that is merely
 self-consistent can still be missing the stack or the component the build will ask for. For

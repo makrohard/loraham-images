@@ -239,8 +239,7 @@ source install (both noted in the table and below).
 ```bash
 lhpc stack start graywolf@r1
 ```
-No command prints a password — the value deliberately never reaches a log or an API. From a
-terminal, read the file itself:
+LHPC does not automatically print or log the password. To see it in a terminal, read the file:
 ```bash
 cat ~/loraham-pi-control/state/r1/graywolf/graywolf-admin.txt
 ```
